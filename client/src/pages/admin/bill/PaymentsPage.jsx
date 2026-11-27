@@ -337,7 +337,7 @@ export default function PaymentsPage() {
         }
 
 
-        return apiData?.data?.listPayment.map(item => {
+        return (apiData?.data?.listPayment || []).map(item => {
 
             // Parse month and year from description
             const descriptionParts = item?.firstPayment?.description.split(' ');

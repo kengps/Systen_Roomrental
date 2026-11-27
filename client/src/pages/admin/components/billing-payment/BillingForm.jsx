@@ -20,6 +20,7 @@ import {
     Space,
     Table,
     Typography,
+    message,
 } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
@@ -320,7 +321,23 @@ const BillingForm = ({
                          setOtherDescription,
                          otherAmount,
                          setOtherAmount,
+                         handleNotifyPayment: handleNotifyPaymentProp,
                      }) => {
+    // ปุ่ม "คัดลอก" บนหัวหน้า: เดิมเรียก handleNotifyPayment ที่ไม่มีอยู่ → หน้าพังทั้งแอป
+    // ถ้าหน้าแม่ไม่ได้ส่งฟังก์ชันมา ให้คัดลอกข้อความใบแจ้งยอดที่แสดงอยู่ (printRef) ไปวางส่งผู้เช่าได้
+    const handleNotifyPayment = handleNotifyPaymentProp || (async () => {
+        const text = (printRef?.current?.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+        if (!text) {
+            message.warning('ยังไม่มีข้อมูลใบแจ้งยอดให้คัดลอก');
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+            message.success('คัดลอกใบแจ้งยอดแล้ว');
+        } catch {
+            message.error('คัดลอกไม่สำเร็จ');
+        }
+    });
     const isWaterPerUnit = waterMeter?.billingType === 'perUnit';
     const isElectricPerUnit = electricMeter?.billingType === 'perUnit';
 

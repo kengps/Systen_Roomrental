@@ -309,7 +309,7 @@ const PaymentDrawerAdmin = ({
         },
     ];
 
-    const options = bankData?.result?.banks.map((item, index) => ({
+    const options = (bankData?.result?.banks || []).map((item, index) => ({
         key: index + 1,
         value: item.accountNumber,
         label: `${item.accountName} (${item.bankKey.toUpperCase()})`,

@@ -4,6 +4,7 @@ import { Link, useLocation, Outlet } from "react-router-dom";
 import { HomeOutlined } from '@ant-design/icons';
 import { getBreadcrumbTitle } from '../../../../../utilities/breadcrumbMap';
 import persistMiddleware from '../../../../../service/zustand/middleware/persistMiddleware';
+import PageErrorBoundary from '../../../../common/PageErrorBoundary';
 
 const { Content } = Layout;
 
@@ -70,7 +71,9 @@ function AppContent({ colorBg, borderLG }) {
           borderRadius: borderLG,
         }}
       >
-        <Outlet />
+        <PageErrorBoundary key={location.pathname}>
+          <Outlet />
+        </PageErrorBoundary>
       </div>
     </Content>
   );

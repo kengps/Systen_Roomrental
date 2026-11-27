@@ -25,22 +25,22 @@ const {getConnInfo} = require("@hono/node-server/conninfo");
 //       const { username, password, role } = req.body;
 
 
-//       // เธ•เธฃเธงเธเธชเธญเธเธเธฒเธเธเธฒเธเธเนเธญเธกเธนเธฅ admin เธเนเธญเธ
+//       // ตรวจสอบจากฐานข้อมูล admin ก่อน
 //       let user = await Profile.findOne({ username: { $regex: new RegExp(`^${username}$`, 'i') } }).populate('role', 'name');
 
 
 //       if (!user) {
-//         // เธ–เนเธฒเนเธกเนเน€เธเธญเนเธเธ—เธฑเนเธเธชเธญเธ เนเธซเนเธชเนเธ response เธเธฅเธฑเธเธงเนเธฒเนเธกเนเธเธ
+//         // ถ้าไม่เจอในทั้งสอง ให้ส่ง response กลับว่าไม่พบ
 //         return sendResponse(res, 400, "User not Found!!");
 //       }
 
 
-//       // เธ•เธฃเธงเธเธชเธญเธเธชเธ–เธฒเธเธฐ enabled
+//       // ตรวจสอบสถานะ enabled
 //       if (!user.enabled) {
 //         return sendResponse(res, 403, "Account is disabled");
 //       }
 
-//       // โ… เธ•เธฃเธงเธเธชเธญเธเธงเนเธฒเธกเธต Token เธ—เธตเนเธขเธฑเธเนเธกเนเธซเธกเธ”เธญเธฒเธขเธธเนเธ DB เธซเธฃเธทเธญเนเธกเน
+//       // ✅ ตรวจสอบว่ามี Token ที่ยังไม่หมดอายุใน DB หรือไม่
 //       let existingToken = await getExistingToken(
 //         user._id.toString(),
 //       );
@@ -64,7 +64,7 @@ const {getConnInfo} = require("@hono/node-server/conninfo");
 //           id: user._id,
 //         },
 //       };
-//       const expiresIn = 60 * 60 * 6; // เธญเธฒเธขเธธ 3 เธเธฑเนเธงเนเธกเธเธซเธเนเธญเธงเธข ms
+//       const expiresIn = 60 * 60 * 6; // อายุ 3 ชั่วโมงหน่อวย ms
 
 //       const token = jwt.sign(userPayLoad, "jwtSecret", { expiresIn: expiresIn });
 
@@ -106,7 +106,7 @@ exports.logged = async (c) => {
             return sendResponseHono(c, 400, "กรุณาระบุ username หรือ password", null);
         }
 
-        // เธ•เธฃเธงเธเธชเธญเธเธเธฒเธเธเธฒเธเธเนเธญเธกเธนเธฅ admin เธเนเธญเธ
+        // ตรวจสอบจากฐานข้อมูล admin ก่อน
         if (typeof username !== 'string' || typeof password !== 'string') {
             return sendResponseHono(c, 400, "username/password ไม่ถูกต้อง");
         }
@@ -117,12 +117,12 @@ exports.logged = async (c) => {
 
 
         if (!user) {
-            // เธ–เนเธฒเนเธกเนเน€เธเธญเนเธเธ—เธฑเนเธเธชเธญเธ เนเธซเนเธชเนเธ response เธเธฅเธฑเธเธงเนเธฒเนเธกเนเธเธ
+            // ถ้าไม่เจอในทั้งสอง ให้ส่ง response กลับว่าไม่พบ
             return sendResponseHono(c, 400, "User not Found!!");
         }
 
 
-        // เธ•เธฃเธงเธเธชเธญเธเธชเธ–เธฒเธเธฐ enabled
+        // ตรวจสอบสถานะ enabled
         if (!user.enabled) {
             return sendResponseHono(c, 403, "Account is disabled");
         }
@@ -150,12 +150,12 @@ exports.logged = async (c) => {
                 id: user._id,
             },
         };
-        const expiresIn = 60 * 60 * 6; // เธญเธฒเธขเธธ 3 เธเธฑเนเธงเนเธกเธเธซเธเนเธญเธงเธข ms
+        const expiresIn = 60 * 60 * 6; // อายุ 3 ชั่วโมงหน่อวย ms
         const refreshTokenExpireInSeconds = 60 * 60 * 24 * 7; // ให้ตรงกับอายุ JWT และ cookie (7 วัน)
         //const token = jwt.sign(userPayLoad, "jwtSecret", { expiresIn: expiresIn });
 
 
-        // เธชเธฃเนเธฒเธ Token
+        // สร้าง Token
         const token = jwt.sign(userPayLoad, process.env.JWT_SECRET, {expiresIn: "6h"});
         const refreshToken = jwt.sign(userPayLoad, process.env.JWT_REFRESH_SECRET, {expiresIn: "7d"});
 
@@ -168,7 +168,7 @@ exports.logged = async (c) => {
             // sameSite: process.env.NODE_ENV === 'production' ? 'Strict' : 'Lax',
             secure: String(process.env.MY_URL_FRONT || '').startsWith('https://'),
             sameSite: String(process.env.MY_URL_FRONT || '').startsWith('https://') ? 'None' : 'Lax',
-            maxAge: 7 * 24 * 60 * 60, // 7 เธงเธฑเธ
+            maxAge: 7 * 24 * 60 * 60, // 7 วัน
             path: '/',
         })
 
@@ -246,23 +246,23 @@ exports.refreshToken = async (c) => {
     try {
         const payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
 
-        // เธ•เธฃเธงเธเธชเธญเธเธงเนเธฒ Refresh Token เธขเธฑเธเธญเธขเธนเนเนเธ DB
+        // ตรวจสอบว่า Refresh Token ยังอยู่ใน DB
         const savedToken = await findeToken(refreshToken);
         if (!savedToken) {
 
             return c.json({error: "Invalid refresh token"}, 403);
         }
 
-        // เธชเธฃเนเธฒเธ Access Token เนเธซเธกเน
+        // สร้าง Access Token ใหม่
         const newAccessToken = jwt.sign(
             {
-                user: { // โ… เนเธซเนเธ•เธฃเธเธเธฑเธ structure เน€เธ”เธดเธก
+                user: { // ✅ ให้ตรงกับ structure เดิม
                     id: payload.user.id,
                     role: payload.user.role,
                     username: payload.user.username
                 }
             },
-            process.env.JWT_SECRET, // โ… เนเธเน string เน€เธ”เธตเธขเธงเธเธฑเธเธ—เธตเน login
+            process.env.JWT_SECRET, // ✅ ใช้ string เดียวกับที่ login
             {expiresIn: "15m"}
         );
 
