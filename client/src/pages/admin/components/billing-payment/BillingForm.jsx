@@ -464,7 +464,7 @@ const BillingForm = ({
                     {/* Heading */}
                     <PageHeader
                         icon={<HomeOutlined/>}
-                        title="ระบบแจ้งชำระเงิน"
+                        title="ออกบิล"
                         subtitle="สร้างและแจ้งยอดบิลค่าเช่าสำหรับอพาร์ทเมนท์"
                         action={
                             <Button type="primary" icon={<CopyOutlined/>} onClick={handleNotifyPayment} style={{fontWeight: 600}}>

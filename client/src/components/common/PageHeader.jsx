@@ -1,98 +1,40 @@
 import React from 'react';
-import { Typography, Card, Space, Divider } from 'antd';
 
-const { Title, Text } = Typography;
+/**
+ * แบนเนอร์หัวหน้า ตาม STYLE_GUIDE.md
+ * พื้น #0F172A มุม 20 ไอคอนในกรอบ 52px พื้น #1E2A4A, h1 26px/700 สีขาว, คำอธิบาย #A5B0C6
+ * - action: ปุ่มหรือป้ายด้านขวา (wrap ลงบรรทัดใหม่บนจอเล็ก)
+ * - children: เนื้อหาเพิ่มเติมใต้หัวข้อ (เช่น ตัวเลขสรุป)
+ * (props เดิม backgroundColor/titleColor/subtitleColor/style ยังรับได้ แต่ใช้แค่ style)
+ */
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
-const PageHeader = ({ 
-  title, 
-  subtitle, 
-  icon, 
-  backgroundColor = '#1a365d', // Dark blue like VWINLOTTO
-  titleColor = '#ffd700', // Gold color
-  subtitleColor = '#ffd700', // Gold color
-  style = {},
-  children 
-}) => {
-  const isMobile = window.innerWidth <= 768;
+const css = `
+.ph-banner { background: #0F172A; border-radius: 20px; padding: 24px 28px; margin-bottom: 24px; font-family: ${FONT};
+  display: flex; flex-direction: column; gap: 16px; }
+.ph-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.ph-icon { width: 52px; height: 52px; border-radius: 14px; background: #1E2A4A; color: #A5B4FC; font-size: 24px;
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.ph-title { margin: 0; font-size: 26px; font-weight: 700; color: #FFFFFF; line-height: 1.3; }
+.ph-sub { margin: 4px 0 0; font-size: 14px; color: #A5B0C6; }
+@media (max-width: 640px) { .ph-banner { padding: 20px; margin-bottom: 16px; } .ph-title { font-size: 22px; } }
+`;
 
-  return (
-    <Card
-      style={{
-        background: backgroundColor,
-        border: '2px solid #ffd700', // Gold border
-        borderRadius: '20px', // More rounded like VWINLOTTO
-        boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
-        marginBottom: isMobile ? '16px' : '24px',
-        position: 'relative',
-        overflow: 'hidden',
-        ...style
-      }}
-      styles={{
-        body: {
-          padding: isMobile ? '12px 16px' : '16px 24px',
-          textAlign: 'left',
-          position: 'relative',
-          zIndex: 1
-        }
-      }}
-    >
-      {/* Background pattern overlay */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'linear-gradient(45deg, rgba(255,215,0,0.1) 0%, rgba(255,215,0,0.05) 100%)',
-        zIndex: 0
-      }} />
-      
-      <Space direction="vertical" size={isMobile ? 'small' : 'middle'} style={{ width: '100%', position: 'relative', zIndex: 2 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: isMobile ? '8px' : '12px' }}>
-          {icon && (
-            <div style={{ 
-              fontSize: isMobile ? '20px' : '24px',
-              filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))'
-            }}>
-              {icon}
+const PageHeader = ({ title, subtitle, icon, action, style = {}, children }) => (
+    <header className="ph-banner" style={style}>
+        <style>{css}</style>
+        <div className="ph-row">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                {icon && <span className="ph-icon" aria-hidden="true">{icon}</span>}
+                <div style={{ minWidth: 0 }}>
+                    <h1 className="ph-title">{title}</h1>
+                    {subtitle && <p className="ph-sub">{subtitle}</p>}
+                </div>
             </div>
-          )}
-          
-          <Title 
-            level={isMobile ? 4 : 3} 
-            style={{ 
-              color: titleColor,
-              margin: 0,
-              fontWeight: '600',
-              fontSize: isMobile ? '18px' : '24px',
-              textShadow: '0 1px 2px rgba(0,0,0,0.3)',
-              letterSpacing: '0.3px'
-            }}
-          >
-            {title}
-          </Title>
+            {action && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{action}</div>}
         </div>
-        
-        {subtitle && (
-          <Text 
-            style={{ 
-              color: subtitleColor,
-              fontSize: isMobile ? '12px' : '14px',
-              display: 'block',
-              fontWeight: '400',
-              textShadow: '0 1px 2px rgba(0,0,0,0.3)',
-              opacity: 0.9,
-              textAlign: 'left'
-            }}
-          >
-            {subtitle}
-          </Text>
-        )}
-        
         {children}
-      </Space>
-    </Card>
-  );
-};
+    </header>
+);
 
 export default PageHeader;

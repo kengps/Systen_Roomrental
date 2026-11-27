@@ -1,254 +1,136 @@
-import React, { useState } from 'react'
-import {
-    Avatar,
-    Typography,
-    TextField,
-    Button,
-    Box,
-    InputAdornment,
-    OutlinedInput,
-    InputLabel,
-    FormControl,
-    Paper,
-    Container,
-    Fade,
-    Slide
-} from '@mui/material';
-import { LoadingButton } from '@mui/lab';
-import { Row, Col } from 'antd';
+import { EyeInvisibleOutlined, EyeOutlined, HomeOutlined, LockOutlined, UserOutlined, WarningOutlined } from '@ant-design/icons';
+import { Button, ConfigProvider } from 'antd';
+import React, { useState } from 'react';
 
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import IconButton from '@mui/material/IconButton';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
-import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
+/* ------------------------------------------------------------------ */
+/* Design tokens (ตาม STYLE_GUIDE.md)                                  */
+/* ------------------------------------------------------------------ */
+const C = {
+    ink: '#0F172A', raised: '#1E2A4A', page: '#F4F5F9', line: '#E6E8F0', muted: '#5B6478', muted2: '#A5B0C6',
+    sunken: '#F7F8FC', primary: '#4F46E5', softLine: '#C7CCF5', badBg: '#FFE4E9', badFg: '#9F1239',
+};
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
+const theme = { token: { colorPrimary: C.primary, borderRadius: 12, fontFamily: FONT, controlHeight: 48 } };
 
-import bg from '../../../img/pattern_h.png'
-import room_bg from '../../../img/room.jpeg'
+const css = `
+.lg-root { min-height: 100vh; display: flex; font-family: ${FONT}; color: ${C.ink}; background: ${C.page}; }
+.lg-photo { flex: 1 1 50%; background-size: cover; background-position: center; background-color: ${C.ink}; position: relative; }
+.lg-photo::after { content: ''; position: absolute; inset: 0; background: rgba(15,23,42,.35); }
+.lg-side { flex: 1 1 50%; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.lg-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
+.lg-brand { display: flex; align-items: center; gap: 12px; }
+.lg-mark { width: 52px; height: 52px; border-radius: 14px; background: ${C.primary}; color: #fff; font-size: 24px;
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.lg-form { background: #fff; border: 1px solid ${C.line}; border-radius: 20px; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px; }
+.lg-field { display: flex; flex-direction: column; gap: 8px; }
+.lg-label { font-size: 14px; font-weight: 600; }
+.lg-input-wrap { position: relative; display: flex; align-items: center; }
+.lg-input-wrap > .anticon { position: absolute; left: 14px; color: ${C.muted}; font-size: 16px; pointer-events: none; }
+.lg-input { width: 100%; height: 48px; box-sizing: border-box; border: 1px solid ${C.line}; border-radius: 12px; background: ${C.sunken};
+  padding: 0 14px 0 42px; font: inherit; font-size: 16px; color: ${C.ink}; outline: none; transition: border-color .15s, box-shadow .15s; }
+.lg-input:focus { border-color: ${C.primary}; box-shadow: 0 0 0 3px ${C.softLine}; background: #fff; }
+.lg-input[aria-invalid="true"] { border-color: #BE123C; }
+.lg-eye { position: absolute; right: 2px; width: 44px; height: 44px; border: 0; background: transparent; border-radius: 10px;
+  color: ${C.muted}; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.lg-eye:focus-visible { outline: 3px solid ${C.softLine}; }
+.lg-err { font-size: 13px; color: #BE123C; }
+.lg-alert { display: flex; gap: 10px; align-items: flex-start; background: ${C.badBg}; color: ${C.badFg}; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+@media (max-width: 767px) { .lg-photo { display: none; } .lg-side { align-items: flex-start; padding-top: 48px; } }
+`;
 
-import { LockOutlined, UserOutlined, PoweroffOutlined } from '@ant-design/icons';
-
-
-
-const LoginForm = ({ register, errors, handleSubmit, onSubmit, loadings, imgBg }) => {
-
-    const cardStyle = {
-        overflowX: "hidden",
-        backgroundImage: `url(${imgBg})`, // ใช้เส้นทางสัมพัทธ์
-        backgroundSize: 'cover',
-        backgroundRepeat: 'no-repeat',
-        boxShadow:
-            " rgba(17, 17, 26, 0.1) 0px 8px 24px, rgba(17, 17, 26, 0.1) 0px 16px 56px, rgba(17, 17, 26, 0.1) 0px 24px 80px",
-        backgroundColor: "#15283c",
-    }
-
-    const loginCardStyle = {
-        background: 'rgba(255, 255, 255, 0.95)',
-        backdropFilter: 'blur(10px)',
-        borderRadius: '20px',
-        padding: '40px',
-        boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
-        border: '1px solid rgba(255, 255, 255, 0.2)',
-        position: 'relative',
-        overflow: 'hidden',
-        '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: '4px',
-            background: 'linear-gradient(90deg, #667eea, #764ba2)',
-        }
-    }
-
-    //Toggle show password
+/**
+ * props เดิม: register, errors, handleSubmit, onSubmit, loadings, imgBg (react-hook-form)
+ * prop ใหม่: errorMessage — ข้อความผิดพลาดจาก server (เช่น รหัสผ่านไม่ถูกต้อง)
+ */
+const LoginForm = ({ register, errors, handleSubmit, onSubmit, loadings, imgBg, errorMessage }) => {
     const [showPassword, setShowPassword] = useState(false);
-    const handleClickShowPassword = () => setShowPassword((show) => !show);
-
-    const handleMouseDownPassword = (event) => {
-        event.preventDefault();
-    };
-    const handleMouseUpPassword = (event) => {
-        event.preventDefault();
-    };
-
 
     return (
-        <Box component="form" onSubmit={handleSubmit(onSubmit)}>
-            <Row style={{ height: '100vh', margin: 0 }}>
-                <Col xs={0} sm={12} md={12} style={cardStyle} />
+        <ConfigProvider theme={theme}>
+            <style>{css}</style>
+            <div className="lg-root">
+                <div className="lg-photo" style={{ backgroundImage: imgBg ? `url(${imgBg})` : undefined }} aria-hidden="true" />
 
-                <Col xs={24} sm={12} md={12} style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
-                    padding: '20px'
-                }}>
-                    <Fade in={true} timeout={800}>
-                        <Paper elevation={0} sx={loginCardStyle}>
-                            <Box sx={{ textAlign: 'center', mb: 4 }}>
-                                <Avatar sx={{
-                                    m: '0 auto 16px',
-                                    width: 64,
-                                    height: 64,
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    boxShadow: '0 8px 32px rgba(102, 126, 234, 0.3)'
-                                }}>
-                                    <LockOutlinedIcon sx={{ fontSize: 32 }} />
-                                </Avatar>
-                                <Typography component="h1" variant="h4" sx={{
-                                    fontWeight: 600,
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    backgroundClip: 'text',
-                                    WebkitBackgroundClip: 'text',
-                                    WebkitTextFillColor: 'transparent',
-                                    mb: 1
-                                }}>
-                                    Welcome Back
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Sign in to your account
-                                </Typography>
-                            </Box>
+                <div className="lg-side">
+                    <div className="lg-card">
+                        <div className="lg-brand">
+                            <span className="lg-mark" aria-hidden="true"><HomeOutlined /></span>
+                            <div>
+                                <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, lineHeight: 1.3 }}>ยินดีต้อนรับกลับ</h1>
+                                <p style={{ margin: '2px 0 0', fontSize: 14, color: C.muted }}>เข้าสู่ระบบห้องเช่าเพื่อจัดการบิลและการชำระเงิน</p>
+                            </div>
+                        </div>
 
-                            {/* Username Field */}
-                            <TextField
-                                fullWidth
-                                label="Username"
-                                margin="normal"
-                                {...register('username', {
-                                    required: 'Username is required',
-                                    minLength: {
-                                        value: 3,
-                                        message: 'Username must be at least 3 characters',
-                                    },
-                                })}
-                                error={!!errors.username}
-                                helperText={errors.username?.message}
-                                sx={{
-                                    '& .MuiOutlinedInput-root': {
-                                        borderRadius: '12px',
-                                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: '#667eea',
-                                        },
-                                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: '#667eea',
-                                            borderWidth: 2,
-                                        },
-                                    },
-                                    '& .MuiInputLabel-root.Mui-focused': {
-                                        color: '#667eea',
-                                    }
-                                }}
-                                slotProps={{
-                                    input: {
-                                        startAdornment: (
-                                            <InputAdornment position="start">
-                                                <AccountCircleOutlinedIcon sx={{ color: '#667eea' }} />
-                                            </InputAdornment>
-                                        ),
-                                    },
-                                }}
-                            />
+                        <form className="lg-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+                            <div className="lg-field">
+                                <label className="lg-label" htmlFor="lg-username">ชื่อผู้ใช้</label>
+                                <div className="lg-input-wrap">
+                                    <UserOutlined aria-hidden="true" />
+                                    <input
+                                        id="lg-username"
+                                        className="lg-input"
+                                        autoComplete="username"
+                                        autoCapitalize="none"
+                                        aria-invalid={!!errors.username}
+                                        aria-describedby={errors.username ? 'lg-username-err' : undefined}
+                                        {...register('username', {
+                                            required: 'กรุณากรอกชื่อผู้ใช้',
+                                            minLength: { value: 3, message: 'ชื่อผู้ใช้ต้องมีอย่างน้อย 3 ตัวอักษร' },
+                                        })}
+                                    />
+                                </div>
+                                {errors.username && <span id="lg-username-err" className="lg-err">{errors.username.message}</span>}
+                            </div>
 
-                            {/* Password Field */}
-                            <FormControl
-                                variant="outlined"
-                                fullWidth
-                                margin="normal"
-                                error={!!errors.password}
-                                sx={{
-                                    '& .MuiOutlinedInput-root': {
-                                        borderRadius: '12px',
-                                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: '#667eea',
-                                        },
-                                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: '#667eea',
-                                            borderWidth: 2,
-                                        },
-                                    },
-                                    '& .MuiInputLabel-root.Mui-focused': {
-                                        color: '#667eea',
-                                    }
-                                }}
-                            >
-                                <InputLabel htmlFor="outlined-adornment-password">Password</InputLabel>
-                                <OutlinedInput
-                                    id="outlined-adornment-password"
-                                    type={showPassword ? 'text' : 'password'}
-                                    {...register('password', {
-                                        required: 'Password is required',
-                                        minLength: {
-                                            value: 6,
-                                            message: 'Password must be at least 6 characters',
-                                        },
-                                    })}
-                                    startAdornment={
-                                        <InputAdornment position="start">
-                                            <LockOutlinedIcon sx={{ color: '#667eea' }} />
-                                        </InputAdornment>
-                                    }
-                                    endAdornment={
-                                        <InputAdornment position="end">
-                                            <IconButton
-                                                aria-label="toggle password visibility"
-                                                onClick={handleClickShowPassword}
-                                                onMouseDown={handleMouseDownPassword}
-                                                edge="end"
-                                                sx={{ color: '#667eea' }}
-                                            >
-                                                {showPassword ? <VisibilityOffOutlinedIcon /> : <VisibilityOutlinedIcon />}
-                                            </IconButton>
-                                        </InputAdornment>
-                                    }
-                                    label="Password"
-                                />
-                                {/* แสดง error ข้อความ */}
-                                {errors.password && (
-                                    <Typography variant="body2" color="error" sx={{ mt: 1, ml: 2 }}>
-                                        {errors.password.message}
-                                    </Typography>
-                                )}
-                            </FormControl>
+                            <div className="lg-field">
+                                <label className="lg-label" htmlFor="lg-password">รหัสผ่าน</label>
+                                <div className="lg-input-wrap">
+                                    <LockOutlined aria-hidden="true" />
+                                    <input
+                                        id="lg-password"
+                                        className="lg-input"
+                                        style={{ paddingRight: 52 }}
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        aria-invalid={!!errors.password}
+                                        aria-describedby={errors.password ? 'lg-password-err' : undefined}
+                                        {...register('password', {
+                                            required: 'กรุณากรอกรหัสผ่าน',
+                                            minLength: { value: 6, message: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' },
+                                        })}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="lg-eye"
+                                        aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                                        aria-pressed={showPassword}
+                                        onClick={() => setShowPassword((s) => !s)}
+                                    >
+                                        {showPassword ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                                    </button>
+                                </div>
+                                {errors.password && <span id="lg-password-err" className="lg-err">{errors.password.message}</span>}
+                            </div>
 
-                            {/* Submit Button */}
-                            <LoadingButton
-                                type="submit"
-                                fullWidth
-                                variant="contained"
-                                sx={{
-                                    mt: 3,
-                                    mb: 2,
-                                    py: 1.5,
-                                    borderRadius: '12px',
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    boxShadow: '0 8px 32px rgba(102, 126, 234, 0.3)',
-                                    textTransform: 'none',
-                                    fontSize: '16px',
-                                    fontWeight: 600,
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-                                        boxShadow: '0 12px 40px rgba(102, 126, 234, 0.4)',
-                                        transform: 'translateY(-2px)',
-                                    },
-                                    '&:active': {
-                                        transform: 'translateY(0px)',
-                                    },
-                                    transition: 'all 0.3s ease'
-                                }}
-                                loading={loadings}
-                            >
-                                Sign In
-                            </LoadingButton>
-                        </Paper>
-                    </Fade>
-                </Col>
-            </Row>
-        </Box>
-    )
-}
+                            {errorMessage && (
+                                <div className="lg-alert" role="alert">
+                                    <WarningOutlined style={{ marginTop: 3 }} aria-hidden="true" />
+                                    <span>{errorMessage}</span>
+                                </div>
+                            )}
 
-export default LoginForm
+                            <Button type="primary" htmlType="submit" size="large" block loading={loadings} style={{ fontWeight: 600 }}>
+                                เข้าสู่ระบบ
+                            </Button>
+                            <p style={{ margin: 0, fontSize: 13, color: C.muted, textAlign: 'center' }}>
+                                ลืมรหัสผ่าน? แจ้งผู้ดูแลหอพักให้รีเซ็ตให้
+                            </p>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </ConfigProvider>
+    );
+};
+
+export default LoginForm;

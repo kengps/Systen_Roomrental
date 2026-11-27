@@ -388,7 +388,7 @@ const BotTelegram = () => {
                     <header className="bt-banner">
                         <div className="bt-banner-icon" aria-hidden="true"><RobotOutlined /></div>
                         <div className="bt-banner-text">
-                            <h1>จัดการ Telegram Bot</h1>
+                            <h1>บอท Telegram</h1>
                             <p>เพิ่ม แก้ไข และจัดการ Telegram Bot สำหรับส่งการแจ้งเตือน</p>
                         </div>
                         <Button

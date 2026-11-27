@@ -26,6 +26,7 @@ const IndexForm = () => {
 
 
     const [loadings, setLoadings] = useState(false)
+    const [loginError, setLoginError] = useState('')
     const [imgBg, setImgBg] = useState(room_bg)
 
 
@@ -113,6 +114,7 @@ const IndexForm = () => {
     const onSubmit = async (value) => {
 
         setLoadings(true)
+        setLoginError('')
         try {
 
             const response = await Login(value);
@@ -134,25 +136,25 @@ const IndexForm = () => {
 
 
         } catch (error) {
-            toast(`🦄 ${error.response.data.message}`, {
-                position: "top-right",
-                autoClose: 5000,
-                hideProgressBar: false,
-                closeOnClick: true,
-                pauseOnHover: true,
-                draggable: true,
-                progress: undefined,
-                theme: "light",
-
-            });
-
+            // เดิมอ่าน error.response.data ตรงๆ → พังเมื่อเชื่อมต่อ server ไม่ได้ (ไม่มี response)
+            const status = error?.response?.status;
+            const msg = error?.response?.data?.message;
+            if (!error?.response) {
+                setLoginError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง');
+            } else if (status === 400 || status === 401) {
+                setLoginError('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+            } else if (status === 403) {
+                setLoginError('บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลหอพัก');
+            } else {
+                setLoginError(msg || 'เข้าสู่ระบบไม่สำเร็จ');
+            }
         } finally {
             setLoadings(false);
         }
     }
 
     return (
-        <LoginForm register={register} handleSubmit={handleSubmit} onSubmit={onSubmit} errors={errors} loadings={loadings} imgBg={imgBg} />
+        <LoginForm register={register} handleSubmit={handleSubmit} onSubmit={onSubmit} errors={errors} loadings={loadings} imgBg={imgBg} errorMessage={loginError} />
     );
 };
 

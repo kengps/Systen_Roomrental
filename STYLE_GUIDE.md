@@ -154,3 +154,13 @@ const theme = {
 4. คง props, ชื่อ field ของ react-hook-form, handler ทั้งหมด
 5. ตรวจเช็กลิสต์: ปุ่มหลัก `#4F46E5`, ช่องสูง 44px, มี `aria-label`, ไม่มี field ที่เดามั่ว
 6. สรุปผลเป็น 2 หัวข้อ: "ที่เปลี่ยน" / "ที่ต้องตรวจเอง"
+
+## 5. ของที่ใช้ร่วมกัน (อัปเดต 27 พ.ย. 2569)
+
+- **ธีมทั้งแอป**: `App.jsx` ครอบ `ConfigProvider` (locale ไทย `th_TH`, สี/ฟอนต์/มุมตามข้อ 2) หน้าที่มี `ConfigProvider` ของตัวเองยังทับได้
+- **ฟอนต์**: โหลด IBM Plex Sans Thai ใน `client/index.html` แล้ว (`lang="th"`, title "ระบบห้องเช่า")
+- **แบนเนอร์หัวหน้า**: `components/common/PageHeader.jsx` เป็นแบบ STYLE_GUIDE แล้ว (props: `icon`, `title`, `subtitle`, `action`, `children`)
+- **เมนู**: `components/form/dashboard/utilities/menuItems.jsx` — `menuItems` (แอดมิน, จัดกลุ่มด้วย `type: 'group'`) และ `menuItemsUser` (ผู้เช่า); `path` ต้องตรงกับ `routes.js`; `badge` = ชื่อตัวนับที่ส่งผ่าน prop `badges` ของ `AppSidebar`
+- **ชื่อหน้า**: หัวข้อแบนเนอร์ต้องตรงกับชื่อเมนูใน sidebar
+- **หน้าพัง**: `PageErrorBoundary` ครอบเนื้อหาใน `AppContent` แล้ว แต่ยังควร guard `.map` บน array ที่อาจไม่มี (`(x || []).map`)
+- **ผู้เช่าบนมือถือ**: ใช้แถบเมนูด้านล่าง (เขียนใน `AppSidebar`) เนื้อหาต้องไม่ใช้ `position: fixed` ชิดล่างทับแถบนี้

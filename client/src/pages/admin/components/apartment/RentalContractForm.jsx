@@ -134,7 +134,7 @@ export default function RentalContractForm({ onSubmit }) {
       <ConfigProvider theme={theme}>
         <style>{css}</style>
         <div className="rc-page">
-          <PageHeader icon={<FileTextOutlined />} title="เพิ่มสัญญาผู้เช่า" subtitle="กรอกข้อมูลสัญญาเช่าห้อง" />
+          <PageHeader icon={<FileTextOutlined />} title="สัญญาเช่า" subtitle="กรอกข้อมูลสัญญาเช่าห้อง" />
 
           <Form layout="vertical" className="rc-form" onFinish={handleSubmit(internalSubmit)}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>

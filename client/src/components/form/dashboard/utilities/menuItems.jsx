@@ -43,7 +43,7 @@ export const menuItems = [
         key: 'grp-users', type: 'group', label: 'ผู้ใช้งาน',
         children: [
             { key: 'users', icon: <UserOutlined />, label: 'จัดการผู้ใช้งาน', path: '/setting/manageUser' },
-            { key: 'log', icon: <HistoryOutlined />, label: 'บันทึกระบบ', path: '/system/log' },
+            { key: 'log', icon: <HistoryOutlined />, label: 'บันทึก Telegram', path: '/system/log' },
         ],
     },
 ];

@@ -11,6 +11,7 @@ import {
     Badge,
     Typography,
     Pagination,
+    ConfigProvider,
 } from 'antd'
 import { UserOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import { toast } from 'react-toastify'
@@ -29,6 +30,13 @@ const { Option } = Select
 const { confirm } = Modal
 
 const ROLE_LEVELS = { Developer: 4, Owner: 3, Admin: 2, User: 1 }
+// ชื่อ role ภาษาไทยสำหรับแสดงผล (ค่าที่บันทึกยังเป็นภาษาอังกฤษเหมือนเดิม)
+const ROLE_TH = { Developer: 'Developer', Owner: 'เจ้าของหอพัก', Admin: 'ผู้ดูแล', User: 'ผู้เช่า' }
+const roleTh = (r) => ROLE_TH[String(r || '').trim()] || r
+
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif"
+const theme = { token: { colorPrimary: '#4F46E5', borderRadius: 12, fontFamily: FONT, controlHeight: 44 } }
+const sectionStyle = { background: '#FFFFFF', border: '1px solid #E6E8F0', borderRadius: 20, padding: 24 }
 const ALL_ROLES = ['Developer', 'Owner', 'Admin', 'User']
 
 const allowedRolesFor = (currentRole) => {
@@ -186,7 +194,7 @@ const ManageUserForm = () => {
             dataIndex: 'role',
             key: 'role',
             width: 140,
-            render: (role) => role?.name || role || '-',
+            render: (role) => roleTh(role?.name || role) || '-',
         },
         {
             title: 'อพาร์ทเมนท์',
@@ -255,31 +263,38 @@ const ManageUserForm = () => {
     ]
 
     return (
-        <div style={{ padding: 24 }}>
+        <ConfigProvider theme={theme}>
+        <div style={{ fontFamily: FONT }}>
             <PageHeader
                 title="จัดการผู้ใช้งาน"
                 subtitle="สร้าง แก้ไข และกำหนดสถานะบัญชีผู้ใช้ในระบบ"
                 icon={<UserOutlined />}
+                action={
+                    <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={handleCreate}
+                        disabled={!roleOptions.length}
+                        style={{ fontWeight: 600 }}
+                    >
+                        เพิ่มผู้ใช้
+                    </Button>
+                }
             />
 
+            <section style={sectionStyle}>
             <div style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <Input
+                <Input.Search
                     placeholder="ค้นหาชื่อผู้ใช้"
+                    aria-label="ค้นหาชื่อผู้ใช้"
                     value={searchValue}
                     onChange={(e) => setSearchValue(e.target.value)}
-                    onPressEnter={() => fetchUsers()}
+                    onSearch={() => fetchUsers()}
                     allowClear
+                    style={{ maxWidth: 360 }}
                 />
-                <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={handleCreate}
-                    disabled={!roleOptions.length}
-                >
-                    เพิ่มผู้ใช้
-                </Button>
                 {roleOptions.length === 0 && (
-                    <Text style={{ color: '#faad14' }}>
+                    <Text style={{ color: '#92400E' }}>
                         บทบาทปัจจุบันไม่สามารถสร้างผู้ใช้บทบาทอื่นได้
                     </Text>
                 )}
@@ -297,6 +312,7 @@ const ManageUserForm = () => {
                 }}
                 scroll={{ x: 'max-content' }}
             />
+            </section>
 
             <Modal
                 title={editId ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}
@@ -331,7 +347,7 @@ const ManageUserForm = () => {
                         >
                             <Select placeholder="เลือกบทบาท">
                                 {roleOptions.map((r) => (
-                                    <Option key={r} value={r}>{r}</Option>
+                                    <Option key={r} value={r}>{roleTh(r)}</Option>
                                 ))}
                             </Select>
                         </Form.Item>
@@ -383,6 +399,7 @@ const ManageUserForm = () => {
                 </Form>
             </Modal>
         </div>
+        </ConfigProvider>
     )
 }
 

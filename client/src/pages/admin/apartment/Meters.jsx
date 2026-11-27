@@ -286,7 +286,7 @@ export default function MetersPages() {
                     <header className="mp-banner">
                         <div className="mp-banner-icon" aria-hidden="true"><ThunderboltOutlined/></div>
                         <div className="mp-banner-text">
-                            <h1 className="mp-banner-title">ตั้งค่าการคิดค่าน้ำ-ค่าไฟ</h1>
+                            <h1 className="mp-banner-title">อัตราค่าน้ำ-ไฟ</h1>
                             <p className="mp-banner-sub">กำหนดอัตราคำนวณค่าน้ำและค่าไฟสำหรับอพาร์ทเมนท์</p>
                         </div>
                         <span className="mp-badge-ink">

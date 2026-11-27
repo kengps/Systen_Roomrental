@@ -252,7 +252,7 @@ const BankAccountForm = () => {
                     <header className="bk-banner">
                         <div className="bk-banner-icon" aria-hidden="true"><BankOutlined /></div>
                         <div className="bk-banner-text">
-                            <h1>บัญชีธนาคารของฉัน</h1>
+                            <h1>บัญชีธนาคาร</h1>
                             <p>จัดการบัญชีธนาคารสำหรับรับชำระเงิน</p>
                         </div>
                         <Button type="primary" className="bk-btn" icon={<PlusOutlined />} onClick={handleShowAddModal}>

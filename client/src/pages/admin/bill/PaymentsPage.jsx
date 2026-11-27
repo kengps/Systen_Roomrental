@@ -927,7 +927,7 @@ export default function PaymentsPage() {
                             <AuditOutlined style={{fontSize: '24px', color: '#059669'}}/>
                         </div>
                         <div className="pp-banner-text">
-                            <h1 className="pp-banner-title">หน้าออกใบเสร็จรับเงิน</h1>
+                            <h1 className="pp-banner-title">ตรวจการชำระเงิน</h1>
                             <p className="pp-banner-sub">สำหรับห้องที่ชำระบิลแล้ว</p>
                         </div>
                         <span className="pp-badge-ink">ชำระแล้ว {completedPaymentsCount} รายการ</span>
