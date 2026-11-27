@@ -650,3 +650,5 @@ export const PayMent = () => {
         </div>
     );
 };
+// React.lazy ใน routes.js ต้องการ default export (เดิมไม่มี ทำให้หน้าชำระค่าเช่าเป็นหน้าขาว)
+export default PayMent;
