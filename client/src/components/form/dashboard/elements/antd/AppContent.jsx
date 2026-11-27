@@ -57,9 +57,12 @@ function AppContent({ colorBg, borderLG }) {
   };
 
   return (
-    <Content style={{ padding: '0 28px', margin: '20px 0 10px 0' }}>
+    <Content className="ac-content" style={{ padding: '0 28px', margin: '20px 0 10px 0' }}>
+      {/* จอเล็ก: ลด padding ซ้อนกัน (เดิม 28 + 24 px ทำให้การ์ดแคบมากบนมือถือ) */}
+      <style>{`@media (max-width: 899px) { .ac-content { padding: 0 12px !important; margin: 12px 0 8px 0 !important; } .ac-inner { padding: 12px !important; } }`}</style>
       <Breadcrumb items={getBreadcrumbItems()} />
       <div
+        className="ac-inner"
         style={{
           padding: 24,
           minHeight: "90%",

@@ -8,9 +8,13 @@ function AppFooter() {
         <Footer
             style={{
                 textAlign: 'center',
+                color: '#5B6478',
+                fontSize: 13,
+                fontFamily: "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif",
+                background: 'transparent',
             }}
         >
-            Ant Design ©{new Date().getFullYear()} Created by Ant UED
+            ระบบห้องเช่า ©{new Date().getFullYear()}
         </Footer>
     );
 }

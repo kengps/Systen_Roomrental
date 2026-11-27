@@ -3,7 +3,7 @@ import {Button, ConfigProvider, Drawer, Layout, Menu, Select, Tooltip} from 'ant
 import React, {startTransition, useMemo} from 'react';
 import {useLocation} from 'react-router-dom';
 import {useMobile} from '../../../../../contexts/MobileContext';
-import {findActiveItem} from '../../utilities/menuItems';
+import {findActiveItem, flattenMenu} from '../../utilities/menuItems';
 
 const {Sider} = Layout;
 
@@ -78,6 +78,14 @@ const css = `
 .as-icon-btn { transition: background .15s ease, color .15s ease; }
 .as-icon-btn:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; }
 .as-logout:hover { background: rgba(251,113,133,0.12) !important; color: ${C.danger} !important; }
+.as-tab { flex: 1; min-height: 56px; border: 0; background: transparent; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 12px; color: #5B6478; position: relative; border-radius: 12px; }
+.as-tab[aria-current="page"] { color: ${C.primary}; font-weight: 600; }
+.as-tab .anticon { font-size: 22px; }
+.as-tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 999px; background: #BE123C; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.as-tabbar .as-tab:focus-visible { outline: 3px solid #C7D2FE; outline-offset: -3px; }
 .as-root button:focus-visible, .as-root .ant-menu-item:focus-visible, .as-mobile-bar button:focus-visible {
   outline: 2px solid ${C.icon}; outline-offset: 2px; }
 `;
@@ -85,6 +93,10 @@ const css = `
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
+// ชื่อ role ภาษาไทยสำหรับแสดงผล
+const ROLE_TH = {User: 'ผู้เช่า', Owner: 'เจ้าของหอพัก', Admin: 'ผู้ดูแล', Developer: 'Developer'};
+const roleLabel = (role) => ROLE_TH[String(role || '').trim()] || role;
+
 const resolveUserData = (user) => {
     if (user?.userPayLoad?.user) {
         return {username: user.userPayLoad.user.username, role: user.userPayLoad.user.role};
@@ -106,7 +118,7 @@ const resolveUserData = (user) => {
  */
 const toAntdItems = (items, badges, collapsed) =>
     items.map((it) => {
-        const {path, badge, children, ...rest} = it;
+        const {path, badge, short, children, ...rest} = it;
         const count = badge ? Number(badges?.[badge] || 0) : 0;
         const label = count > 0
             ? (
@@ -215,7 +227,7 @@ const ProfileRow = ({displayName, username, role, collapsed, onLogout}) => (
                 >
                     {username || displayName}
                 </span>
-                <span style={{color: C.primaryTint, fontSize: 12}}>{role}</span>
+                <span style={{color: C.primaryTint, fontSize: 12}}>{roleLabel(role)}</span>
             </div>
         )}
         <Tooltip title="ออกจากระบบ" placement={collapsed ? 'right' : 'top'}>
@@ -282,6 +294,73 @@ const AppSidebar = ({
             onAdd={onAddApartment}
         />
     );
+
+    /* ===================== Mobile (ผู้เช่า) ===================== */
+    // ผู้เช่ามีเมนูแค่ 3 อย่าง → แถบเมนูด้านล่าง (กดด้วยนิ้วโป้งได้) แทน drawer
+    if (isMobile && isTenant) {
+        const tabs = flattenMenu(menuItems);
+        return (
+            <ConfigProvider theme={menuTheme}>
+                <style>{css}</style>
+                <div
+                    className="as-mobile-bar"
+                    style={{
+                        position: 'fixed', top: 0, left: 0, right: 0, height: MOBILE_HEADER_HEIGHT, zIndex: 1000,
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                        padding: '0 12px 0 16px', background: C.ink, fontFamily: FONT,
+                    }}
+                >
+                    <div style={{display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1}}>
+                        <BrandMark size={36}/>
+                        <div style={{display: 'flex', flexDirection: 'column', minWidth: 0}}>
+                            <span style={{color: C.text, fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                {active?.label || 'ระบบห้องเช่า'}
+                            </span>
+                            <span style={{color: C.muted, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                {displayName}
+                            </span>
+                        </div>
+                    </div>
+                    <Button
+                        type="text"
+                        aria-label="ออกจากระบบ"
+                        icon={<LogoutOutlined/>}
+                        onClick={handleLogoutClick}
+                        className="as-logout"
+                        style={{width: 44, height: 44, borderRadius: 12, color: C.danger, border: `1px solid ${C.raised}`}}
+                    />
+                </div>
+
+                <nav
+                    aria-label="เมนูผู้เช่า"
+                    className="as-tabbar"
+                    style={{
+                        position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1000, display: 'flex', gap: 4,
+                        padding: '6px 8px calc(6px + env(safe-area-inset-bottom))', background: '#FFFFFF',
+                        borderTop: '1px solid #E6E8F0', fontFamily: FONT,
+                    }}
+                >
+                    {tabs.map((t) => {
+                        const count = t.badge ? Number(badges?.[t.badge] || 0) : 0;
+                        const current = active?.key === t.key;
+                        return (
+                            <button
+                                key={t.key}
+                                type="button"
+                                className="as-tab"
+                                aria-current={current ? 'page' : undefined}
+                                onClick={() => handleItemClick({key: t.key})}
+                            >
+                                {t.icon}
+                                <span>{t.short || t.label}</span>
+                                {count > 0 && <span className="as-tab-badge" aria-label={`${count} รายการรอ`}>{count > 99 ? '99+' : count}</span>}
+                            </button>
+                        );
+                    })}
+                </nav>
+            </ConfigProvider>
+        );
+    }
 
     /* ============================ Mobile ============================ */
     if (isMobile) {

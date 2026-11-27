@@ -50,17 +50,17 @@ export const menuItems = [
 
 // เมนูของผู้เช่า — path ต้องตรงกับ route ใน routes.js (/member/homepage, /member/listbills/*)
 export const menuItemsUser = [
-    { key: 'home', icon: <HomeOutlined />, label: 'ข้อมูลหอพัก', path: '/member/homepage' },
+    { key: 'home', icon: <HomeOutlined />, label: 'ข้อมูลหอพัก', short: 'หอพัก', path: '/member/homepage' },
     {
-        key: 'payments',
-        icon: <WalletOutlined />,
-        label: 'การชำระเงิน',
+        key: 'grp-pay', type: 'group', label: 'การชำระเงิน',
         children: [
-            { key: 'bill', label: 'ชำระค่าเช่า', path: '/member/listbills/bills' },
-            { key: 'history', label: 'ประวัติการชำระเงิน', path: '/member/listbills/history' },
-        ]
+            // badge 'bills' = จำนวนบิลที่ยังต้องชำระ (FormMember ส่งมาทาง prop badges)
+            { key: 'bill', icon: <WalletOutlined />, label: 'ชำระค่าเช่า', short: 'ชำระค่าเช่า', path: '/member/listbills/bills', badge: 'bills' },
+            { key: 'history', icon: <HistoryOutlined />, label: 'ประวัติการชำระเงิน', short: 'ประวัติ', path: '/member/listbills/history' },
+        ],
     },
 ];
+
 
 
 
