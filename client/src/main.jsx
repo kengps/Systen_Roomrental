@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import './service/api' // ตั้งค่า axios interceptor (แนบ token ทุก request)
+import { registerServiceWorker } from './pwa'
+
+registerServiceWorker() // PWA: ทำงานเฉพาะตอน build จริง
 
 import {Provider} from 'react-redux'
 import { configureStore } from "@reduxjs/toolkit";

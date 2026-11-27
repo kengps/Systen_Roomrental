@@ -1,9 +1,10 @@
-import {LogoutOutlined, MenuOutlined, PlusOutlined} from '@ant-design/icons';
+import {DownloadOutlined, LogoutOutlined, MenuOutlined, PlusOutlined} from '@ant-design/icons';
 import {Button, ConfigProvider, Drawer, Layout, Menu, Select, Tooltip} from 'antd';
 import React, {startTransition, useMemo} from 'react';
 import {useLocation} from 'react-router-dom';
 import {useMobile} from '../../../../../contexts/MobileContext';
 import {findActiveItem, flattenMenu} from '../../utilities/menuItems';
+import {useInstallPrompt} from '../../../../../pwa';
 
 const {Sider} = Layout;
 
@@ -202,6 +203,42 @@ const ApartmentSwitcher = ({apartments, currentApartmentId, onApartmentChange, o
     );
 };
 
+// ปุ่ม "ติดตั้งแอป" (PWA) — แสดงเมื่อเบราว์เซอร์อนุญาตให้ติดตั้งเท่านั้น
+const InstallAppButton = ({collapsed}) => {
+    const {canInstall, install} = useInstallPrompt();
+    if (!canInstall) return null;
+    return (
+        <div style={{padding: collapsed ? '0 12px 8px' : '0 16px 8px', flexShrink: 0}}>
+            <Tooltip title={collapsed ? 'ติดตั้งแอป' : ''} placement="right">
+                <Button
+                    block
+                    icon={<DownloadOutlined/>}
+                    onClick={install}
+                    aria-label="ติดตั้งแอปลงเครื่อง"
+                    style={{height: 44, borderRadius: 12, background: C.raised, borderColor: C.raised, color: C.primaryTint, fontWeight: 600}}
+                >
+                    {!collapsed && 'ติดตั้งแอป'}
+                </Button>
+            </Tooltip>
+        </div>
+    );
+};
+
+const TenantInstallIcon = () => {
+    const {canInstall, install} = useInstallPrompt();
+    if (!canInstall) return null;
+    return (
+        <Button
+            type="text"
+            aria-label="ติดตั้งแอปลงเครื่อง"
+            icon={<DownloadOutlined/>}
+            onClick={install}
+            className="as-icon-btn"
+            style={{width: 44, height: 44, borderRadius: 12, color: C.primaryTint, border: `1px solid ${C.raised}`}}
+        />
+    );
+};
+
 const ProfileRow = ({displayName, username, role, collapsed, onLogout}) => (
     <div
         style={{
@@ -321,14 +358,17 @@ const AppSidebar = ({
                             </span>
                         </div>
                     </div>
-                    <Button
-                        type="text"
-                        aria-label="ออกจากระบบ"
-                        icon={<LogoutOutlined/>}
-                        onClick={handleLogoutClick}
-                        className="as-logout"
-                        style={{width: 44, height: 44, borderRadius: 12, color: C.danger, border: `1px solid ${C.raised}`}}
-                    />
+                    <div style={{display: 'flex', gap: 8}}>
+                        <TenantInstallIcon/>
+                        <Button
+                            type="text"
+                            aria-label="ออกจากระบบ"
+                            icon={<LogoutOutlined/>}
+                            onClick={handleLogoutClick}
+                            className="as-logout"
+                            style={{width: 44, height: 44, borderRadius: 12, color: C.danger, border: `1px solid ${C.raised}`}}
+                        />
+                    </div>
                 </div>
 
                 <nav
@@ -419,6 +459,7 @@ const AppSidebar = ({
                                 setMobileMenuOpen(false);
                             }, false)}
                         </div>
+                        <InstallAppButton/>
                         <ProfileRow
                             displayName={displayName}
                             username={userData.username}
@@ -452,6 +493,7 @@ const AppSidebar = ({
                     <div className="as-scroll" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 8}}>
                         {menu(handleItemClick, collapsed)}
                     </div>
+                    <InstallAppButton collapsed={collapsed}/>
                     <ProfileRow
                         displayName={displayName}
                         username={userData.username}
