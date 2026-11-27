@@ -1,9 +1,9 @@
 import axios from "axios";
 
 
-export const getRoom = async (profileId) => {
+export const getRoom = async (profileId, apartmentId) => {
     const res = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/listroom`, {
-        params: { profileId }
+        params: { profileId, apartmentId }
     })
     return res.data
 }

@@ -34,20 +34,68 @@ export const addressApartmant = async (value) => {
 
 }
 
-export const getDataApartment = async (profileId) => {
-
+export const getDataApartment = async (profileId, apartmentId) => {
+    const token = getToken();
 
     const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/apartment`, {
-        params: {profileId}
-
+        params: { profileId, apartmentId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
     })
-
 
     return re
 }
-export const getTenants = async (accountId, { page = 1, limit = 10, status } = {}) => {
+
+export const listApartments = async (accountId) => {
+    const token = getToken();
+
+    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/apartments`, {
+        params: { accountId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
+    });
+
+    return re.data;
+};
+
+export const getApartmentById = async (accountId, apartmentId) => {
+    const token = getToken();
+
+    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/apartments/${apartmentId}`, {
+        params: { accountId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
+    });
+
+    return re.data;
+};
+
+export const createApartment = async (value) => {
+    const token = getToken();
+
+    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/apartments`, value, {
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
+    });
+
+    return re.data;
+};
+export const getTenants = async (accountId, { page = 1, limit = 10, status, apartmentId } = {}) => {
+    const token = getToken();
     const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/get-tenant`, {
-        params: { accountId, page, limit, status },
+        params: { accountId, page, limit, status, apartmentId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
     });
     return re.data;
 };
@@ -62,15 +110,16 @@ export const addMeters = async (value) => {
 
     return re.data
 }
-export const getMeters = async (accountId) => {
+export const getMeters = async (accountId, apartmentId) => {
+    const token = getToken();
 
-
-    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/get-meter`,
-        {
-            params: {accountId}
+    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/get-meter`, {
+        params: { accountId, apartmentId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
         }
-    )
-
+    })
 
     return re.data.data
 }
@@ -85,11 +134,16 @@ export const addServices = async (value) => {
 
     return re.data
 }
-export const getServices = async (accountId) => {
+export const getServices = async (accountId, apartmentId) => {
+    const token = getToken();
 
     const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/get-services`,
         {
-            params: {accountId}
+            params: { accountId, apartmentId },
+            withCredentials: true,
+            headers: {
+                ...(token && { Authorization: `Bearer ${token}` })
+            }
         }
     )
 
@@ -114,15 +168,24 @@ export const deleteServiceUsage = async (value) => {
 
 
 export const createBankAccount = async (value) => {
-
-    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/bank-account`, value)
-
+    const token = getToken();
+    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/bank-account`, value, {
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
+    })
     return re
 }
-export const listBankAccount = async (accountId) => {
-
-    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${accountId}`)
-
+export const listBankAccount = async (accountId, apartmentId) => {
+    const token = getToken();
+    const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${accountId}`, {
+        params: { apartmentId },
+        withCredentials: true,
+        headers: {
+            ...(token && { Authorization: `Bearer ${token}` })
+        }
+    })
     return re.data
 }
 

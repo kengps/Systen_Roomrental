@@ -5,7 +5,7 @@ import persistMiddleware from '../service/zustand/middleware/persistMiddleware';
 
 const ProtectedRoutes = () => {
     const { isAuthenticated, user } = persistMiddleware();
-    const { ok, setOk } = useState(false)
+    const [ok, setOk] = useState(false)
     const location = useLocation();
   
 

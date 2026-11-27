@@ -6,7 +6,11 @@ const {
     updateStatusRoom,
     BankAccount,
     getBankAccount,
-    deleteBankAccountId
+    deleteBankAccountId,
+    listApartments,
+    getApartmentById,
+    createApartment,
+    apartmentData
 } = require("../repositories/apartment");
 const {RegistersWithTenant} = require("./registerController");
 
@@ -32,7 +36,8 @@ const addTenants = handleRequestError(async (c) => {
         profileId,
         username,
         password,
-        roomId
+        roomId,
+        apartmentId
     } = await c.req.json()
 
 
@@ -72,6 +77,12 @@ const addTenants = handleRequestError(async (c) => {
 
         const ownerId = await findOwner(profileId)
 
+        // resolve apartment (ดึง apartment หลัก หากยังไม่ส่งมา)
+        let resolvedApartmentId = apartmentId;
+        if (!resolvedApartmentId) {
+            const defaultApartment = await apartmentData(ownerId);
+            resolvedApartmentId = defaultApartment?._id || null;
+        }
 
         const newUser = await RegistersWithTenant(value)
         const newProfile = newUser._id
@@ -89,7 +100,8 @@ const addTenants = handleRequestError(async (c) => {
             contractDuration,
             moveInDate,
             newProfile,
-            profileId
+            profileId,
+            apartmentId: resolvedApartmentId
         }
         const tenant = await createTenant(valuesTenant);
 
@@ -163,7 +175,7 @@ const editTenants = handleRequestError(async (c) => {
 
 
 const getTenantParent = handleRequestError(async (c) => {
-    const {accountId, page = '1', limit = '10'} = c.req.query()
+    const {accountId, page = '1', limit = '10', apartmentId} = c.req.query()
 
     let ownerId = await findOwner(accountId)
 
@@ -183,7 +195,8 @@ const getTenantParent = handleRequestError(async (c) => {
     const result = await getTeanantInParent(
         ownerId,
         currentPage,
-        pageLimit
+        pageLimit,
+        apartmentId
     )
 
     return sendResponseHono(c, 200, "data Tenant", result)
@@ -223,7 +236,7 @@ const updateTenancy = handleRequestError(async (c) => {
 
 const addBankAccount = handleRequestError(async (c) => {
 
-    const {accountId, accountName, accountNumber, bankKey} = await c.req.json()
+    const {accountId, accountName, accountNumber, bankKey, apartmentId} = await c.req.json()
 
 
     let ownerId = await findOwner(accountId)
@@ -234,7 +247,7 @@ const addBankAccount = handleRequestError(async (c) => {
         ownerId = accountId
     }
 
-    const db = await BankAccount(ownerId, bankKey, accountNumber, accountName)
+    const db = await BankAccount(ownerId, bankKey, accountNumber, accountName, apartmentId)
 
     await SubmitLogs(
         {
@@ -253,6 +266,7 @@ const addBankAccount = handleRequestError(async (c) => {
 const getBanksAccount = handleRequestError(async (c) => {
 
     const {accountId} = await c.req.param()
+    const {apartmentId} = await c.req.query()
 
 
     let ownerId = await findOwner(accountId)
@@ -263,7 +277,7 @@ const getBanksAccount = handleRequestError(async (c) => {
         ownerId = accountId
     }
 
-    const db = await getBankAccount(ownerId)
+    const db = await getBankAccount(ownerId, apartmentId)
 
 
     return sendResponseHono(c, 201, "save account bank successfully", db);
@@ -293,6 +307,63 @@ const deleteBanksAccount = handleRequestError(async (c) => {
 })
 
 
+// ดึงรายการ apartment ทั้งหมดของ owner (รองรับ multi-property)
+const listMyApartments = handleRequestError(async (c) => {
+    const { accountId } = c.req.query();
+    let ownerId = await findOwner(accountId);
+
+    if (!ownerId || Array.isArray(ownerId) && ownerId.length === 0) {
+        ownerId = accountId;
+    }
+
+    const data = await listApartments(ownerId);
+    return sendResponseHono(c, 200, 'apartments', data);
+});
+
+// ดึง apartment เดี่ยวตาม id (ตรวจสอบ ownership)
+const getMyApartment = handleRequestError(async (c) => {
+    const { apartmentId } = c.req.param();
+    const { accountId } = c.req.query();
+
+    let ownerId = await findOwner(accountId);
+    if (!ownerId || Array.isArray(ownerId) && ownerId.length === 0) {
+        ownerId = accountId;
+    }
+
+    const data = await getApartmentById(ownerId, apartmentId);
+    if (!data) {
+        return sendResponseHono(c, 404, 'Apartment not found');
+    }
+
+    return sendResponseHono(c, 200, 'apartment', data);
+});
+
+// สร้าง apartment ใหม่ของ owner เดิม
+const createMyApartment = handleRequestError(async (c) => {
+    const body = await c.req.json();
+    const { accountId, ...apartmentFields } = body;
+
+    let ownerId = await findOwner(accountId);
+    if (!ownerId || Array.isArray(ownerId) && ownerId.length === 0) {
+        ownerId = accountId;
+    }
+
+    const data = await createApartment({
+        profileId: ownerId,
+        ...apartmentFields
+    });
+
+    await SubmitLogs({
+        ipAddress: 0 || '',
+        action: 'createApartment',
+        actor: accountId,
+        details: data
+    });
+
+    return sendResponseHono(c, 201, 'apartment created', data);
+});
+
 module.exports = {
-    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount
+    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount,
+    listMyApartments, getMyApartment, createMyApartment
 }

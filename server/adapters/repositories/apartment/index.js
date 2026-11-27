@@ -7,6 +7,7 @@ const banks = require("../../../frameworks/database/mongoDB/models/apartments/ba
 
 exports.addressApartment = async (value) => {
     const {
+        apartmentId,
         apartmentName,
         zipCode,
         tambon,
@@ -20,6 +21,31 @@ exports.addressApartment = async (value) => {
 
 
     try {
+        // หากมี apartmentId ให้แก้ไข apartment นั้น ๆ โดยผูกกับ owner เดิม
+        if (apartmentId) {
+            const updated = await ApartmentSchemaModel.findOneAndUpdate(
+                {_id: apartmentId, owner: profileId},
+                {
+                    $set: {
+                        apartmentName,
+                        addressLine,
+                        province,
+                        amphure,
+                        tambon,
+                        zipCode,
+                        billingSettings,
+                        phones
+                    }
+                },
+                {new: true}
+            );
+
+            if (updated) {
+                return updated;
+            }
+        }
+
+        // ถ้าไม่มี apartmentId ใช้พฤติกรรมเดิม: สร้าง/อัปเดต apartment หลักของ owner
         const updated = await ApartmentSchemaModel.findOneAndUpdate(
             {owner: profileId},
             {
@@ -44,12 +70,70 @@ exports.addressApartment = async (value) => {
         throw error
     }
 }
-exports.apartmentData = async (profileId) => {
+exports.listApartments = async (ownerId) => {
+    try {
+        return await ApartmentSchemaModel.find({ owner: ownerId })
+            .sort({ createdAt: -1 })
+            .exec();
+    } catch (error) {
+        throw error;
+    }
+};
+
+exports.getApartmentById = async (ownerId, apartmentId) => {
+    try {
+        return await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).exec();
+    } catch (error) {
+        throw error;
+    }
+};
+
+exports.createApartment = async (value) => {
+    const {
+        apartmentName,
+        zipCode,
+        tambon,
+        amphure,
+        province,
+        phones,
+        addressLine,
+        profileId,
+        billingSettings,
+    } = value;
+
+    try {
+        const created = new ApartmentSchemaModel({
+            owner: profileId,
+            apartmentName,
+            addressLine,
+            province,
+            amphure,
+            tambon,
+            zipCode,
+            billingSettings,
+            phones,
+        });
+
+        return await created.save();
+    } catch (error) {
+        throw error;
+    }
+};
+
+exports.apartmentData = async (profileId, apartmentId = null) => {
 
 
-    const data = await ApartmentSchemaModel.findOne({
-        owner: profileId
-    }).exec();
+    let data;
+    if (apartmentId) {
+        data = await ApartmentSchemaModel.findOne({
+            _id: apartmentId,
+            owner: profileId
+        }).exec();
+    } else {
+        data = await ApartmentSchemaModel.findOne({
+            owner: profileId
+        }).sort({ createdAt: 1 }).exec();
+    }
 
 
     if (data && data.meters) {
@@ -98,13 +182,14 @@ exports.updateStatusRoom = async (roomId, statusTenancy) => {
     }
 
 }
-exports.addServicesInApartment = async (accountId, services) => {
+exports.addServicesInApartment = async (accountId, services, apartmentId = null) => {
 
     try {
 
-        const data = await ApartmentSchemaModel.findOne({
-            owner: accountId
-        }).exec();
+        const data = await ApartmentSchemaModel.findOne(apartmentId
+            ? { _id: apartmentId, owner: accountId }
+            : { owner: accountId }
+        ).sort({ createdAt: 1 }).exec();
 
 
         if (!data) {
@@ -137,11 +222,14 @@ exports.addServicesInApartment = async (accountId, services) => {
     }
 
 }
-exports.getServicesInApartment = async (accountId) => {
+exports.getServicesInApartment = async (accountId, apartmentId = null) => {
 
     try {
 
-        const data = await ApartmentSchemaModel.findOne({owner: accountId}).select('services -_id').exec();
+        const data = await ApartmentSchemaModel.findOne(apartmentId
+            ? { _id: apartmentId, owner: accountId }
+            : { owner: accountId }
+        ).sort({ createdAt: 1 }).select('services -_id').exec();
 
 
         if (!data) {
@@ -159,9 +247,11 @@ exports.getServicesInApartment = async (accountId) => {
     }
 
 }
-exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName) => {
+exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName, apartmentId = null) => {
     try {
-        const apartment = await ApartmentSchemaModel.findOne({owner: ownerId}).select('_id');
+        const apartment = apartmentId
+            ? await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).select('_id')
+            : await ApartmentSchemaModel.findOne({ owner: ownerId }).sort({ createdAt: 1 }).select('_id');
 
         if (!apartment) {
             return sendError('ไม่พบ', 'No apartments');
@@ -185,7 +275,7 @@ exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName) => {
     }
 };
 
-// exports.getBankAccount = async (ownerId) => {
+// exports.getBankAccount = async (ownerId, apartmentId = null) => {
 
 
 //     try {
@@ -226,7 +316,7 @@ exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName) => {
 //     }
 // };
 
-exports.getBankAccount = async (ownerId) => {
+exports.getBankAccount = async (ownerId, apartmentId = null) => {
     try {
         const listBank = await banks.aggregate([
             // ขั้นตอนที่ 1: เชื่อมต่อข้อมูล bank กับ apartment
@@ -243,6 +333,7 @@ exports.getBankAccount = async (ownerId) => {
             {
                 $match: {
                     'apartmentData.owner': new mongoose.Types.ObjectId(ownerId),
+                    ...(apartmentId ? { apartmentId: new mongoose.Types.ObjectId(apartmentId) } : {}),
                 }
             },
 

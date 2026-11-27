@@ -21,6 +21,14 @@ const AdminRoutes = () => {
         if (user && user.token && user.token === lastTokenRef.current) return;
 
         const checkAdmin = async () => {
+            // ลูกค้า (User) ไม่ต้องเรียก /current-admin เลย ส่งกลับหน้าของลูกค้า
+            if (user?.userPayLoad?.user?.role === 'User') {
+                setOk(false);
+                setLoading(false);
+                navigate('/member/homepage', {replace: true});
+                return;
+            }
+
             if (user && user.token) {
                 lastTokenRef.current = user.token;
                 try {

@@ -9,19 +9,24 @@ import {
     Empty,
     Form,
     Input,
+    InputNumber,
     List,
     Modal,
     Radio,
     Select,
     Space,
     Tag,
+    Tooltip,
     Typography,
-    InputNumber,
-    Switch,
 } from 'antd';
 import {
-    DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined, SafetyCertificateOutlined, SaveOutlined, CloseOutlined,
-    CheckOutlined,
+    CloseOutlined,
+    DeleteOutlined,
+    EditOutlined,
+    KeyOutlined,
+    PlusOutlined,
+    SafetyCertificateOutlined,
+    SaveOutlined,
 } from '@ant-design/icons';
 import {Controller, useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -29,16 +34,18 @@ import {useEffect, useState} from 'react';
 import dayjs from 'dayjs';
 import {editTenantSchema} from "../../apartment/validations/tenants-valid.js";
 import {useFloorRoomSelector} from "../../../../contexts/selectedFloorContext.jsx";
+import {formatDuration} from "../../../../utils/formatDuration.js";
+import {resetPasswordTenant} from "../../../../service/api/users.js";
+import {toast} from "react-toastify";
 
 const {Text} = Typography;
 const {Option} = Select;
-
+formatDuration
 // --- ฟอร์มแก้ไขรายละเอียดผู้เช่า (EditTenantDrawer) ---
 const EditTenantForm = ({
                             tenant, open, onClose, onUpdate, onUpdateServices, onUpdateBasicInfo, servicesData, rooms
 
                         }) => {
-    console.log("🚀 ~ EditTenantForm ~ tenant: ", rooms);
 
 
     const [isMobile, setIsMobile] = useState(false);
@@ -46,7 +53,6 @@ const EditTenantForm = ({
     const [newPassword, setNewPassword] = useState('');
     const [isEditingBasicInfo, setIsEditingBasicInfo] = useState(false);
     const [isMoveOut, setIsMoveOut] = useState(false);
-    console.log("🚀 ~ EditTenantForm ~ isMoveOut: ", isMoveOut);
 
     // Form for basic info editing
     const {
@@ -75,7 +81,7 @@ const EditTenantForm = ({
     };
 
     // Handle reset password
-    const handleResetPassword = () => {
+    const handleResetPassword = async () => {
         if (!newPassword.trim()) {
             Modal.error({
                 title: 'ข้อผิดพลาด', content: 'กรุณากรอกรหัสผ่านใหม่',
@@ -83,12 +89,9 @@ const EditTenantForm = ({
             return;
         }
 
-        console.log('Reset password for:', tenant.accountId.username, 'New password:', newPassword);
-        // TODO: Implement reset password API call
+        const res = await resetPasswordTenant(tenant.accountId._id, newPassword)
 
-        Modal.success({
-            title: 'สำเร็จ', content: 'รีเซ็ตรหัสผ่านเรียบร้อยแล้ว',
-        });
+        toast.success(res.message || "รีเซ็ตรหัสผ่านเรียบร้อยแล้ว");
 
         setShowPasswordReset(false);
         setNewPassword('');
@@ -96,8 +99,7 @@ const EditTenantForm = ({
 
     // Handle save basic info
     const handleSaveBasicInfo = (data) => {
-        console.log("🚀 ~ handleSaveBasicInfo ~ data: ", data);
-        ;
+
 
         if (onUpdateBasicInfo) {
             onUpdateBasicInfo(tenant._id, data);
@@ -205,7 +207,13 @@ const EditTenantForm = ({
         const now = dayjs();
 
         if (now.isAfter(endDate)) {
-            return <Text type="danger">ครบสัญญาแล้ว</Text>;
+            return (
+                <Tooltip title="ครบระยะเวลาขั้นต่ำตามสัญญาแล้ว สามารถอยู่ต่อภายใต้สัญญาเดิมได้">
+                    <Text type="success">
+                        ครบระยะขั้นต่ำ (อยู่มาแล้ว {formatDuration(dayjs(tenant.moveInDate), now)})
+                    </Text>
+                </Tooltip>
+            );
         }
 
         const totalMonths = endDate.diff(now, "month");

@@ -4,7 +4,7 @@ const meter = require("../../../frameworks/database/mongoDB/models/apartments/me
 const profile = require("../../../frameworks/database/mongoDB/models/profile");
 const mongoose = require('mongoose');
 
-exports.addMeters = async (accountId, metersData) => {
+exports.addMeters = async (accountId, metersData, apartmentId = null) => {
     try {
         if (!accountId) {
             const error = new Error("accountId is required");
@@ -19,9 +19,9 @@ exports.addMeters = async (accountId, metersData) => {
         }
 
         // หา apartment
-        const apartment = await ApartmentSchemaModel.findOne({
-            owner: new mongoose.Types.ObjectId(accountId),
-        });
+        const apartment = apartmentId
+            ? await ApartmentSchemaModel.findOne({ _id: new mongoose.Types.ObjectId(apartmentId), owner: new mongoose.Types.ObjectId(accountId) })
+            : await ApartmentSchemaModel.findOne({ owner: new mongoose.Types.ObjectId(accountId) }).sort({ createdAt: 1 });
 
         if (!apartment) {
             const error = new Error("Apartment not found");
@@ -160,12 +160,12 @@ exports.addMeters = async (accountId, metersData) => {
 
 
 
-exports.getMeters = async (accountId) => {
+exports.getMeters = async (accountId, apartmentId = null) => {
     try {
 
-        const apartment = await ApartmentSchemaModel.findOne({
-            owner: new mongoose.Types.ObjectId(accountId),
-        }).populate('meters').select('meters -_id');
+        const apartment = (apartmentId
+            ? ApartmentSchemaModel.findOne({ _id: new mongoose.Types.ObjectId(apartmentId), owner: new mongoose.Types.ObjectId(accountId) })
+            : ApartmentSchemaModel.findOne({ owner: new mongoose.Types.ObjectId(accountId) }).sort({ createdAt: 1 })).populate('meters').select('meters -_id');
 
         return apartment
         //const result  = await meter.find()

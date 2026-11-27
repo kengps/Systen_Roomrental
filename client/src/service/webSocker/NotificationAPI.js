@@ -1,4 +1,4 @@
-import api from "../api";
+import api, { getAuthToken } from "../api";
 
 // API service for notification operations
 class NotificationAPI {
@@ -8,7 +8,7 @@ class NotificationAPI {
 
     // Get authorization header
     getAuthHeaders() {
-        const token = localStorage.getItem('token');
+        const token = getAuthToken();
 
         return {
             'Authorization': `Bearer ${token}`,

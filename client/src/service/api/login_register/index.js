@@ -28,7 +28,7 @@ export const currentUser = async (authtoken) => {
 
 
 export const currentAdmin = async (authtoken) => {
-    return await api.post(`${import.meta.env.VITE_REACT_APP_API}/current-admin `, {},
+    return await api.post(`${import.meta.env.VITE_REACT_APP_API}/current-admin`, {},
         {
             headers: {
                 'Content-Type': 'application/json',

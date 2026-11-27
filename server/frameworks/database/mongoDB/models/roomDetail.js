@@ -8,8 +8,12 @@ const roomSchema = new Schema({
     owner: {
         type: Schema.Types.ObjectId, ref: 'Account', required: true
     },
+    apartmentId: {
+        type: Schema.Types.ObjectId, ref: 'Apartment',
+        index: true,
+    },
     floor: { type: Number },
-    roomNumber: { type: Number },
+    roomNumber: { type: String, trim: true },
 
     price: { type: Number, default: 0 },
 

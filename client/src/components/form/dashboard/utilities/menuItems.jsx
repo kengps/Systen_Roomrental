@@ -1,4 +1,4 @@
-import { LogoutOutlined, MailOutlined, UploadOutlined, UserOutlined, BankOutlined, SettingOutlined } from '@ant-design/icons';
+import { LogoutOutlined, MailOutlined, UploadOutlined, UserOutlined, BankOutlined, SettingOutlined, HomeOutlined, WalletOutlined } from '@ant-design/icons';
 import { School } from 'lucide-react';
 
 export const menuItems = [
@@ -91,44 +91,19 @@ export const menuItems = [
 
 
 
+// เมนูของผู้เช่า — path ต้องตรงกับ route ใน routes.js (/member/homepage, /member/listbills/*)
 export const menuItemsUser = [
-    { key: 'info', label: 'ข้อมูลหอพัก', path: '/member/payments/apartmentInformations' },
+    { key: 'home', icon: <HomeOutlined />, label: 'ข้อมูลหอพัก', path: '/member/homepage' },
     {
         key: 'payments',
-        // icon: 'DollarSign',
+        icon: <WalletOutlined />,
         label: 'การชำระเงิน',
         children: [
-            { key: 'history', label: 'ประวัติการชำระเงิน', path: '/member/payments/history' },
             { key: 'bill', label: 'ชำระค่าเช่า', path: '/member/listbills/bills' },
-            // { key: 'info', label: 'ข้อมูลหอพัก', path: '/member/payments/apartmentInformations' }
+            { key: 'history', label: 'ประวัติการชำระเงิน', path: '/member/listbills/history' },
         ]
     },
-    {
-        key: '3',
-        label: 'ระบบ',
-        type: 'group',
-        children: [
-            {
-                key: 'sub3',
-                label: 'system',
-                icon: <MailOutlined />,
-                children: [
-                    { key: '31', label: 'Table', path: '/system/table/v2' },
-                    { key: '32', label: 'HomePage', path: '/admin/dashboard/home' },
-                    { key: '33', label: 'MainPage', path: '/admin/dashboard/mainpage' },
-                    { key: '34', label: 'Option 4', path: '/admin/dashboard/option4' },
-                ],
-            },
-        ],
-    },
-    {
-        key: 'announcements',
-        icon: 'Bell',
-        label: 'ข่าวสาร',
-        path: '/member/announcements'
-    },
-    { key: 'profile', icon: 'User', label: 'โปรไฟล์', path: '/member/profile' },
-    // { key: 'logout', icon: 'LogOut', label: 'ออกจากระบบ' }
 ];
+
 
 

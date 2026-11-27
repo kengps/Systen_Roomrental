@@ -9,7 +9,7 @@ import persistMiddleware from '../service/zustand/middleware/persistMiddleware'
  * @returns {Object} - { data, isLoading, isError, error }
  */
 export const useListRoom = () => {
-    const { user } = persistMiddleware()
+    const { user, currentApartmentId } = persistMiddleware()
     const profileId = user?.userPayLoad?.user?.id
 
     const {
@@ -21,8 +21,8 @@ export const useListRoom = () => {
         isFetching,
         isSuccess
     } = useQuery({
-        queryKey: ['listRoom', profileId],
-        queryFn: () => getRoom(profileId),
+        queryKey: ['listRoom', profileId, currentApartmentId],
+        queryFn: () => getRoom(profileId, currentApartmentId),
         enabled: !!profileId, // เรียก API เฉพาะเมื่อมี profileId
         staleTime: 5 * 60 * 1000, // 5 นาที - ข้อมูลจะไม่ stale
         cacheTime: 10 * 60 * 1000, // 10 นาที - เก็บใน cache

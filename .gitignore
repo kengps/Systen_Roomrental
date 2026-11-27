@@ -48,3 +48,12 @@ Thumbs.db
 *.mov
 *.wmv
 
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# local backups / git worktrees
+_backup_before_fix/
+.worktrees/

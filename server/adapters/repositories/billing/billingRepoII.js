@@ -47,7 +47,7 @@ const englishMonthMap = {
 // };
 
 
-exports.ListBill = async (ownerId, month, year) => {
+exports.ListBill = async (ownerId, month, year, apartmentId = null) => {
     try {
         const billApartment = await Bill.aggregate([
             {
@@ -62,7 +62,8 @@ exports.ListBill = async (ownerId, month, year) => {
                 $match: {
                     'apartmentData.owner': new mongoose.Types.ObjectId(ownerId),
                     'billingPeriod.month': Number(month),
-                    'billingPeriod.year': Number(year)
+                    'billingPeriod.year': Number(year),
+                    ...(apartmentId ? { apartment: new mongoose.Types.ObjectId(apartmentId) } : {})
                 }
             },
             {
@@ -330,11 +331,13 @@ exports.ListBill = async (ownerId, month, year) => {
 //     }
 // };
 
-exports.getListPayments = async (ownerId, page = 1, limit = 10, from) => {
+exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentId = null) => {
     try {
         const skip = (page - 1) * limit;
 
-        const apartment = await ApartmentSchemaModel.findOne({ owner: ownerId });
+        const apartment = apartmentId
+            ? await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId })
+            : await ApartmentSchemaModel.findOne({ owner: ownerId }).sort({ createdAt: 1 });
         if (!apartment) {
             throw new Error('Apartment not found');
         }

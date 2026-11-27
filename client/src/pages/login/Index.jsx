@@ -75,7 +75,9 @@ const IndexForm = () => {
 
     useEffect(() => {
         if (user) {
-            GetDataApartment(userId)
+            Promise.resolve(GetDataApartment(userId)).catch((error) => {
+                console.warn('apartment data skipped:', error?.message || error);
+            });
         }
     }, [user])
 

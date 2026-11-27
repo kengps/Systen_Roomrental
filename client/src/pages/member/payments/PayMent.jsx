@@ -125,7 +125,7 @@ const printReceipt = (bill) => {
 export const PayMent = () => {
     const [open, setOpen] = useState(false);
     const [selectedBill, setSelectedBill] = useState(null);
-    console.log(`⩇⩇:⩇⩇🚨 ~ selectedBill :`, selectedBill);
+
 
 
 

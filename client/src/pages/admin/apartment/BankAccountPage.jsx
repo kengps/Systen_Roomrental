@@ -137,14 +137,14 @@ const BankAccountForm = () => {
     const [editingBank, setEditingBank] = useState(null);
 
 
-    const { user } = persistMiddleware()
+    const { user, currentApartmentId } = persistMiddleware()
     const accId = user?.userPayLoad?.user?.id
 
 
 
     const { data } = useQuery({
-        queryKey: ['listBankAccount'],
-        queryFn: () => listBankAccount(accId),
+        queryKey: ['listBankAccount', accId, currentApartmentId],
+        queryFn: () => listBankAccount(accId, currentApartmentId),
         enabled: !!accId
     })
 

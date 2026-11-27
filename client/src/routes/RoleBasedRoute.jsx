@@ -14,7 +14,7 @@ const RoleBasedRoute = () => {
         const checkRole = async () => {
             if (user && user.token) {
                 try {
-                    if (user.role === 'admin') {
+                    if (user.role === 'Admin' || user.role === 'Developer' || user.role === 'Owner') {
                         const res = await currentAdmin(user.token);
                     }
                     // ถ้าเป็น user จะมี logic ตรวจสิทธิ์ของ user เอง เช่น call currentUser()

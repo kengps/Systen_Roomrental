@@ -172,24 +172,24 @@ const TenantManagementPage = () => {
     const [editDrawerVisible, setEditDrawerVisible] = useState(false);
     const [selectedTenant, setSelectedTenant] = useState(null);
 
-    const {user} = persistMiddleware();
+    const {user, currentApartmentId} = persistMiddleware();
     const authtoken = user?.token;
     const profileId = user?.userPayLoad?.user?.id;
 
     const {data: roomData, isLoading: isLoadingRooms} = useQuery({
-        queryKey: ["listRoom", profileId], queryFn: () => getRoom(profileId), enabled: !!profileId,
+        queryKey: ["listRoom", profileId, currentApartmentId], queryFn: () => getRoom(profileId, currentApartmentId), enabled: !!profileId,
     });
 
     const {
         data: tenantData, isLoading: isLoadingTenants, refetch: refetchTenants,
     } = useQuery({
-        queryKey: ["listTenant", profileId], queryFn: () => getTenants(profileId), enabled: !!profileId,
+        queryKey: ["listTenant", profileId, currentApartmentId], queryFn: () => getTenants(profileId, { apartmentId: currentApartmentId }), enabled: !!profileId,
     });
 
     const {
         data: servicesData, isLoading: isLoadingServices, refetch: refetchServices,
     } = useQuery({
-        queryKey: ["listServices", profileId], queryFn: () => getServices(profileId), enabled: !!profileId,
+        queryKey: ["listServices", profileId, currentApartmentId], queryFn: () => getServices(profileId, currentApartmentId), enabled: !!profileId,
     });
 
     const rooms = roomData?.result || [];
@@ -197,7 +197,9 @@ const TenantManagementPage = () => {
 
     const handleAddNewTenant = async (values) => {
         const newTenantPayload = {
-            profileId: profileId, ...values,
+            profileId: profileId,
+            apartmentId: currentApartmentId,
+            ...values,
             moveInDate: dayjs(values.moveInDate).format("YYYY-MM-DD"),
             tenancyStatus: "renting",
             moveOutDate: null,

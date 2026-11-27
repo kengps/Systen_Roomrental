@@ -19,11 +19,13 @@ const ApartmentInformations = () => {
         enabled: !!accountId
     });
 
-    if (isLoading) return <p>Loading...</p>;
-    if (isError) return <p>Error loading data</p>;
+    if (isLoading) return <p>กำลังโหลด...</p>;
+    if (isError) return <p>โหลดข้อมูลหอพักไม่สำเร็จ</p>;
 
-    // // ใช้ข้อมูล Mock โดยตรงเพื่อการแสดงผล
-    const { apartment, bank } = data?.data?.informations;
+    const { apartment, bank = [], room } = data?.data?.informations || {};
+    if (!apartment) {
+        return <Card><Text type="secondary">ยังไม่มีข้อมูลหอพักของคุณ กรุณาติดต่อผู้ดูแลหอพัก</Text></Card>;
+    }
 
     const banks = [
         { _id: 'promptpay_mock', bankKey: 'promptpay', accountNumber: '081-234-5678', accountName: 'พร้อมเพย์: นายสมชาย ใจดี', branch: 'N/A' },
@@ -84,7 +86,7 @@ const ApartmentInformations = () => {
                             hyphens: 'auto'
                         }}
                     >
-                        {apartment.apartmentName} (ห้อง 101)
+                        {apartment.apartmentName}{room?.roomNumber ? ` (ห้อง ${room.roomNumber})` : ''}
                     </Title>
 
                     <Space

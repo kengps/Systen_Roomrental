@@ -4,7 +4,20 @@ const { Hono } = require('hono');
 const { UploadFiles ,DeleteFiles} = require('../../../adapters/controllers/uploadFilesController');
 
 
+const {auth} = require('../middleware/auth');
+
 const appUploads = new Hono()
+
+// อนุญาตเฉพาะรูปภาพ/PDF (สลิป, โลโก้, เอกสารสัญญา) และจำกัดขนาด
+const ALLOWED_TYPES = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'application/pdf': 'pdf',
+};
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+const UPLOAD_PREFIX = 'apartments/uploads/';
 
 
 
@@ -13,7 +26,7 @@ const appUploads = new Hono()
 // appRooms.get('/apartment', apartmantData);
 
 
-appUploads.post('/upload', async (c) => {
+appUploads.post('/upload', auth, async (c) => {
     const body = await c.req.parseBody();
 
     // ถ้าไม่รู้ว่า key คืออะไร
@@ -21,6 +34,13 @@ appUploads.post('/upload', async (c) => {
 
     if (!file || typeof file === 'string') {
         return c.json({ error: 'File not found or invalid' }, 400);
+    }
+
+    if (!ALLOWED_TYPES[file.type]) {
+        return c.json({ error: 'ไฟล์ต้องเป็นรูปภาพ (jpg, png, webp, gif) หรือ PDF เท่านั้น' }, 400);
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+        return c.json({ error: 'ไฟล์ใหญ่เกิน 10 MB' }, 400);
     }
 
     const result = await UploadFiles(file)
@@ -31,9 +51,15 @@ appUploads.post('/upload', async (c) => {
 
 });
 
-appUploads.delete('/upload/file', async (c) => {
+// ลูกค้าก็ใช้ลบสลิปที่เพิ่งอัปโหลดได้ (จากหน้า preview) จึงไม่ใส่ adminCheck
+appUploads.delete('/upload/file', auth, async (c) => {
 
     const { key } = await c.req.query()
+
+    // ลบได้เฉพาะไฟล์ในโฟลเดอร์ upload ของระบบ และห้ามมี '..'
+    if (typeof key !== 'string' || !key.startsWith(UPLOAD_PREFIX) || key.includes('..')) {
+        return c.json({ error: 'Invalid key' }, 400);
+    }
     // // ถ้าไม่รู้ว่า key คืออะไร
     // const file = body.file ?? Object.values(body)[0]; // ใช้ key แรกถ้าไม่มี 'file'
 

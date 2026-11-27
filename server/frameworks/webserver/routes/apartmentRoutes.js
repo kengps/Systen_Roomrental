@@ -1,6 +1,9 @@
+const {adminCheck} = require('../middleware/adminCheck');
+const {scope, ownsDoc, developerOnly} = require('../middleware/scope');
 const express = require('express')
 const {
-    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount
+    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount,
+    listMyApartments, getMyApartment, createMyApartment
 } = require('../../../adapters/controllers/apartmentController')
 const {Hono} = require('hono')
 const {auth} = require('../middleware/auth')
@@ -19,68 +22,77 @@ const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/c
 
 
 const appApartment = new Hono()
-//เพิ่มหอ
-appApartment.post('/apartment-address', auth, apartmant);
+// เพิ่มหอหลัก
+appApartment.post('/apartment-address', auth, adminCheck, scope, apartmant);
+
+// multi-property: รายการ apartment ของ owner
+appApartment.get('/apartments', auth, adminCheck, scope, listMyApartments);
+
+// multi-property: รายละเอียด apartment
+appApartment.get('/apartments/:apartmentId', auth, adminCheck, scope, getMyApartment);
+
+// multi-property: สร้าง apartment ใหม่
+appApartment.post('/apartments', auth, adminCheck, scope, createMyApartment);
 
 appApartment.post('/image-logo', ImageLogo);
 
-appApartment.post('/add-services', addServices);
+appApartment.post('/add-services', auth, adminCheck, scope, addServices);
 
 
-appApartment.get('/apartment', apartmantData);
+appApartment.get('/apartment', auth, scope, apartmantData);
 
-appApartment.get('/get-services', getServices);
+appApartment.get('/get-services', auth, adminCheck, scope, getServices);
 
-appApartment.post('/tenants/:tenantId/services', assignServicesTenant);
+appApartment.post('/tenants/:tenantId/services', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), assignServicesTenant);
 
-appApartment.patch('/tenants/:tenantId/serviceUsage/:serviceUsageId', deleteServicesTenant);
+appApartment.patch('/tenants/:tenantId/serviceUsage/:serviceUsageId', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), deleteServicesTenant);
 
 //เพิ่มข้อมูลผู้เช่าใหม่ พร้อมสร้าง username
-appApartment.post('/add-tenant', addTenants)
+appApartment.post('/add-tenant', auth, adminCheck, scope, addTenants)
 
-appApartment.post('/edit-tenant', auth, editTenants)
+appApartment.post('/edit-tenant', auth, adminCheck, scope, ownsDoc('Tenant', 'id', {source: 'body', ownerField: 'owner'}), editTenants)
 
-appApartment.get('/get-tenant', getTenantParent)
+appApartment.get('/get-tenant', auth, adminCheck, scope, getTenantParent)
 
-appApartment.put('/update-tenancy/:tenantId', updateTenancy)
+appApartment.put('/update-tenancy/:tenantId', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), updateTenancy)
 
 
 //บัญชีธนาคารของฉัน
-appApartment.post('/bank-account', addBankAccount)
-appApartment.get('/bank-account/:accountId', getBanksAccount)
-appApartment.delete('/bank-account/:bankId', deleteBanksAccount)
+appApartment.post('/bank-account', auth, adminCheck, scope, addBankAccount)
+appApartment.get('/bank-account/:accountId', auth, scope, getBanksAccount)
+appApartment.delete('/bank-account/:bankId', auth, adminCheck, scope, ownsDoc('bank', 'bankId'), deleteBanksAccount)
 
 //bill ดึงข้อมูลที่ต้องใช้ในการแจ้งชำระ
-appApartment.post('/billing', addBilling)
-appApartment.get('/data-billing/:accountId', getDataBilling)
-appApartment.get('/billing/:accountId', Billing)
+appApartment.post('/billing', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {source: 'body', ownerField: 'owner', optional: true}), addBilling)
+appApartment.get('/data-billing/:accountId', auth, adminCheck, scope, getDataBilling)
+appApartment.get('/billing/:accountId', auth, adminCheck, scope, Billing)
 
 //payment
-appApartment.get('/payments/:accountId', ListPayments)
-appApartment.post('/payments/confirm', confirmPayments);
-appApartment.post('/checkslip', checkSlip);
+appApartment.get('/payments/:accountId', auth, adminCheck, scope, ListPayments)
+appApartment.post('/payments/confirm', auth, adminCheck, scope, ownsDoc('Bill', 'billId', {source: 'body', apartmentField: 'apartment', ownerField: 'owner'}), confirmPayments);
+appApartment.post('/checkslip', auth, adminCheck, scope, ownsDoc('Bill', 'billId', {source: 'body', apartmentField: 'apartment', ownerField: 'owner'}), checkSlip);
 
-appApartment.patch('/payments/cancel/:paymentId', canclePayments);
+appApartment.patch('/payments/cancel/:paymentId', auth, adminCheck, scope, ownsDoc('Payment', 'paymentId', {by: 'paymentId', apartmentField: 'apartment'}), canclePayments);
 
 
 //*---------------------------Tenants------------------------------*//
 // ข้อมูลฝั่งผู้เช่า
-appApartment.get('/tenant/information-apartment/:accountId', informationApartmentForTenant);
-appApartment.get('/tenant/billing/:accountId', BillingTenant);
-appApartment.post('/tenant/payments', PayMentsTenant);
+appApartment.get('/tenant/information-apartment/:accountId', auth, scope, informationApartmentForTenant);
+appApartment.get('/tenant/billing/:accountId', auth, scope, BillingTenant);
+appApartment.post('/tenant/payments', auth, scope, PayMentsTenant);
 
 
-appApartment.get('/key', fullkey);
+appApartment.get('/key', auth, developerOnly, fullkey);
 
-appApartment.post('/checkBotUpdate', checkBotUpdate);
-appApartment.post('/add-social-account', addSocialAccount);
-appApartment.post('/send-message', auth, sendMessage);
+appApartment.post('/checkBotUpdate', auth, adminCheck, scope, checkBotUpdate);
+appApartment.post('/add-social-account', auth, adminCheck, scope, addSocialAccount);
+appApartment.post('/send-message', auth, adminCheck, scope, sendMessage);
 
 // Bot Telegram CRUD
-appApartment.get('/bots', listBots);
-appApartment.post('/bots', createBot);
-appApartment.put('/bots/:id', updateBot);
-appApartment.delete('/bots/:id', deleteBot);
+appApartment.get('/bots', auth, adminCheck, scope, listBots);
+appApartment.post('/bots', auth, adminCheck, scope, createBot);
+appApartment.put('/bots/:id', auth, adminCheck, scope, ownsDoc('Bot', 'id', {apartmentField: 'apartmantId'}), updateBot);
+appApartment.delete('/bots/:id', auth, adminCheck, scope, ownsDoc('Bot', 'id', {apartmentField: 'apartmantId'}), deleteBot);
 
 
 // appApartment.get('/notifications',auth ,getNotifications);

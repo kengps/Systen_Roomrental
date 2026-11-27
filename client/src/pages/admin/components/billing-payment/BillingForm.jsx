@@ -287,7 +287,6 @@ const UtilityCard = ({kind, title, icon, color, soft, meter, usage, cost, contro
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 const BillingForm = ({
-                         handleNotifyPayment,
                          control,
                          tenantDataForUI,
                          formData,

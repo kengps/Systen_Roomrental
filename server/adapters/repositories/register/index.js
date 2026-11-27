@@ -87,15 +87,16 @@ exports.hashPassword = async (password, cfPassword) => {
 }
 
 exports.registerUser = async (profiles) => {
-    const {username, password, role, enable, parent, lineage} = profiles
+    const {username, password, role, enabled, parent, lineage, apartmentId} = profiles
 
     const data = new Profile({
         username,
         password,
         role,
-        enable,
-        parent,
-        lineage,
+        enabled: enabled !== undefined ? enabled : true,
+        parent: parent || null,
+        apartmentId: apartmentId || null,
+        lineage: lineage || [],
     });
     return await data.save();
 }

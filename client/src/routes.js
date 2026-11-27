@@ -115,32 +115,42 @@ const routes = [
         ],
     },
 
+    // หน้าแรก "/" → ส่งไปหน้าตาม role ของผู้ใช้ (ลูกค้าไป /member, แอดมินไป /admin)
+    { path: '/', element: NavigateToDb },
+
     // Admin routes
+    // หมายเหตุ: ห้ามใส่ index / '*' ไว้ใน layout นี้ ไม่งั้น URL ที่ไม่ตรง (เช่นของลูกค้า)
+    // จะตกมาที่ AdminRoutes แล้วไปเรียก /current-admin ทำให้ลูกค้าโดนเด้งออก
     {
         element: AdminRoutes,
         children: [
-            { index: true, element: NavigateToDb },
             createAdminRoute('/admin/dashboard', 'Dashboard'),
             createAdminRoute('/setting', 'Setting'),
             createAdminRoute('/system', 'System'),
             createAdminRoute('/apartment', 'Apartment'),
-            { path: '*', element: PageNotFound }
         ],
     },
 
-    // Member routes
+    // Member routes (ผู้เช่า)
     {
         element: MemberRoutes,
         children: [
-            { index: true, element: NavigateToDb },
-            createUserRoute('/member/homepage', 'HomePage'),
-            createUserRoute('/member/listbills', 'Payments'),
-            { path: '*', element: PageNotFound }
+            // หน้าแรกของผู้เช่า = ข้อมูลหอพัก
+            createRoute('/member/homepage', 'HomePage', MemberPage, [
+                { index: true, element: ApartmentInformations },
+            ]),
+            // /member/listbills/bills, /member/listbills/history, ...
+            createRoute('/member/listbills', 'Payments', MemberPage, [
+                { index: true, element: PayMent },
+                ...memberRouteConfig,
+            ]),
+            // URL เก่าในเมนูเดิม /member/payments/* → ใช้หน้าเดียวกัน
+            createUserRoute('/member/payments', 'Payments'),
         ],
     },
 
-    // Catch-all route
-    { path: '*', element: ProtectedRoutes },
+    // Catch-all route: URL ที่ไม่มีอยู่จริง → ส่งกลับหน้าตาม role
+    { path: '*', element: NavigateToDb },
 ];
 
 export default routes;

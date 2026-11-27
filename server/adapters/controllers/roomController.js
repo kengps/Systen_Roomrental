@@ -15,7 +15,7 @@ const {assignServices, deleteServices} = require("../repositories/tenant/tanantR
 
 const createRoom = handleRequestError(async (c) => {
     const {value} = await c.req.json();
-    const {rooms, profileId} = value;
+    const {rooms, profileId, apartmentId} = value;
 
 
     try {
@@ -48,6 +48,7 @@ const createRoom = handleRequestError(async (c) => {
 
         const roomResult = await Room.insertMany(newRooms.map(room => ({
             owner: profileId,
+            apartmentId: apartmentId || null,
             floor: room.floor,
             roomNumber: room.roomNumber,
             status: 'available'
@@ -186,7 +187,7 @@ const addRentDetails = handleRequestError(async (c) => {
 
 const listRoom = handleRequestError(async (c) => {
 
-    const {profileId} = await c.req.query()
+    const {profileId, apartmentId} = await c.req.query()
 
     try {
 
@@ -197,8 +198,21 @@ const listRoom = handleRequestError(async (c) => {
             ownerId = profileId
         }
 
+        const query = { owner: ownerId };
+        if (apartmentId) {
+            query.apartmentId = apartmentId;
 
-        const listRoom = await Room.find({owner: ownerId});
+            // migration fallback: ถ้า apartment นี้ยังไม่มีห้อง แต่มีห้องเดิมที่ยังไม่ผูก apartment ให้ผูกทั้งหมดก่อน
+            const scopedRooms = await Room.find(query);
+            if (scopedRooms.length === 0) {
+                await Room.updateMany(
+                    { owner: ownerId, $or: [{ apartmentId: null }, { apartmentId: { $exists: false } }] },
+                    { $set: { apartmentId } }
+                );
+            }
+        }
+
+        const listRoom = await Room.find(query);
 
 
         return sendResponseHono(c, 200, 'Get room success', listRoom, listRoom.length)
@@ -295,7 +309,7 @@ const apartmant = handleRequestError(async (c) => {
 const apartmantData = handleRequestError(async (c) => {
 
 
-    const {profileId} = await c.req.query()
+    const {profileId, apartmentId} = await c.req.query()
 
 
     let ownerId = await findOwner(profileId)
@@ -306,7 +320,7 @@ const apartmantData = handleRequestError(async (c) => {
     }
 
 
-    const result = await apartmentData(ownerId)
+    const result = await apartmentData(ownerId, apartmentId)
 
     return c.json({message: 'data', result})
 })
@@ -315,7 +329,7 @@ const apartmantData = handleRequestError(async (c) => {
 const addServices = handleRequestError(async (c) => {
 
 
-    const {accountId, ...services} = await c.req.json()
+    const {accountId, apartmentId, ...services} = await c.req.json()
 
 
     let ownerId = await findOwner(accountId)
@@ -326,7 +340,7 @@ const addServices = handleRequestError(async (c) => {
     }
 
 
-    const data = await addServicesInApartment(ownerId, services);
+    const data = await addServicesInApartment(ownerId, services, apartmentId);
 
 
     await SubmitLogs(
@@ -344,7 +358,7 @@ const addServices = handleRequestError(async (c) => {
 const getServices = handleRequestError(async (c) => {
 
 
-    const {accountId} = await c.req.query()
+    const {accountId, apartmentId} = await c.req.query()
 
 
     let ownerId = await findOwner(accountId)
@@ -355,7 +369,7 @@ const getServices = handleRequestError(async (c) => {
     }
 
 
-    const data = await getServicesInApartment(ownerId);
+    const data = await getServicesInApartment(ownerId, apartmentId);
 
 
     return sendResponseHono(c, 201, 'get data successfully', data.services)

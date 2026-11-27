@@ -6,13 +6,14 @@ import CreateRoomPage from '../../components/form/dashboard/rooms/CreateRoomPage
 import {toast} from 'react-toastify';
 import persistMiddleware from '../../service/zustand/middleware/persistMiddleware';
 import axios from 'axios';
+import {getAuthToken} from '../../service/api';
 import {useQuery} from '@tanstack/react-query';
 
 const {Panel} = Collapse;
 
-let getRooms = async (profileId) => {
+let getRooms = async (profileId, apartmentId) => {
     return await axios.get(`${import.meta.env.VITE_REACT_APP_API}/listroom`, {
-        params: {profileId}
+        params: { profileId, apartmentId }
 
     })
 }
@@ -23,13 +24,13 @@ const CreateRoom = () => {
     const [count, setCount] = useState(3);
     const [price, setPrice] = useState(3500);
     const [rooms, setRooms] = useState([]);
-    const {user} = persistMiddleware()
+    const {user, currentApartmentId} = persistMiddleware()
 
     const profileId = user?.userPayLoad?.user?.id
 
     const {data: existingRooms} = useQuery({
-        queryKey: ['existingRooms'],
-        queryFn: () => getRooms(profileId)
+        queryKey: ['existingRooms', profileId, currentApartmentId],
+        queryFn: () => getRooms(profileId, currentApartmentId)
     })
 
 
@@ -39,13 +40,15 @@ const CreateRoom = () => {
 
         try {
 
-            const {floor, price, roomPerFloor, count} = value
+            const {floor, price, roomPerFloor, count, roomPrefix} = value
+
+            const prefix = (roomPrefix || '').trim().toUpperCase();
 
             const newRooms = [];
 
 
             // สร้างอาเรย์ที่เก็บหมายเลขห้องที่มีอยู่
-            const existingRoomNumbers = existingRooms?.data?.result.map(room => room.roomNumber);
+            const existingRoomNumbers = (existingRooms?.data?.result || []).map(room => String(room.roomNumber));
 
             for (let i = 1; i <= floor; i++) {
                 console.log(`⩇⩇:⩇⩇🚨 ~ i :`, i);
@@ -54,13 +57,14 @@ const CreateRoom = () => {
                 for (let j = 1; j <= roomPerFloor; j++) {
 
                     //const roomNumber = i * 10 ** (count - 1) + (j - 1); //! เริ่มจาก xx0
-                    const roomNumber = i * 10 ** (count - 1) + j
+                    const baseNumber = i * 10 ** (count - 1) + j
+                    const roomNumber = prefix ? `${prefix}${baseNumber}` : String(baseNumber)
 
 
                     // newRooms.push({ floor: i, roomNumber: i * 10 ** (count - 1) + (j - 1), price });
 
                     // ตรวจสอบว่าห้องที่ต้องการสร้างมีอยู่แล้วหรือไม่
-                    if (!existingRoomNumbers.includes(roomNumber)) {
+                    if (!existingRoomNumbers.includes(String(roomNumber))) {
                         newRooms.push({floor: i, roomNumber,});
                     }
                 }
@@ -80,6 +84,7 @@ const CreateRoom = () => {
 
         const value = {
             profileId: userId,
+            apartmentId: currentApartmentId,
             rooms
 
         }
@@ -90,8 +95,10 @@ const CreateRoom = () => {
 
             const response = await fetch(`${import.meta.env.VITE_REACT_APP_API}/create-rooms`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
                 },
                 body: JSON.stringify({value}),
             });

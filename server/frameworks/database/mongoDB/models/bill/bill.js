@@ -74,7 +74,7 @@ const BillSchema = new Schema({
         ref: 'Tenant',
         required: true
     },
-    roomNumber: Number,
+    roomNumber: String,
     fiscalYear: {
         type: Number,
         // required: true,

@@ -108,7 +108,7 @@ const Section = ({ icon, title, children }) => (
 const label = (text) => <span className="rf-label">{text}</span>;
 const prefixStyle = { color: '#9AA3B8' };
 
-const RegisterForm = ({ form, handleSubmit, handleSelectAllChange, handlePermissionChange, permissions, loading }) => {
+const RegisterForm = ({ form, handleSubmit, handleSelectAllChange, handlePermissionChange, permissions, loading, roleOptions = ['Owner', 'Admin', 'User'] }) => {
     return (
         <ConfigProvider theme={theme}>
             <style>{css}</style>
@@ -147,9 +147,9 @@ const RegisterForm = ({ form, handleSubmit, handleSelectAllChange, handlePermiss
                                         rules={[{ required: true, message: 'กรุณาเลือกบทบาท' }]}
                                     >
                                         <Select placeholder="เลือกบทบาท" style={{ width: '100%' }}>
-                                            <Option value="Master">Master</Option>
-                                            <Option value="Admin">Admin</Option>
-                                            <Option value="Member">Member</Option>
+                                            {roleOptions.map((r) => (
+                                                <Option key={r} value={r}>{r}</Option>
+                                            ))}
                                         </Select>
                                     </Form.Item>
 

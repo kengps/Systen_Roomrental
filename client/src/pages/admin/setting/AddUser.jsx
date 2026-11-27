@@ -4,11 +4,14 @@ import { UserOutlined, LockOutlined, TeamOutlined } from "@ant-design/icons";
 import { toast } from "react-toastify";
 import PageHeader from "../../../components/common/PageHeader";
 import RegisterForm from "./components/RegisterForm";
-import { createUser } from "../../../service/api/login_register";
+import { createUser as createManagedUser } from "../../../service/api/users";
 import persistMiddleware from "../../../service/zustand/middleware/persistMiddleware";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+
+const ROLE_LEVELS = { Developer: 4, Owner: 3, Admin: 2, User: 1 };
+const ALL_ROLES = ['Developer', 'Owner', 'Admin', 'User'];
 
 export default function AddUserPage() {
   const [form] = Form.useForm();
@@ -20,22 +23,24 @@ export default function AddUserPage() {
     update: false,
   });
 
-  const { user } = persistMiddleware();
-  const profileId = user?.userPayLoad?.user?.id
+  const { user, currentApartmentId } = persistMiddleware();
+  const currentRole = String(user?.userPayLoad?.user?.role || '').trim();
+  const currentLevel = ROLE_LEVELS[currentRole] || 0;
+  const roleOptions = ALL_ROLES.filter((r) => ROLE_LEVELS[r] < currentLevel);
 
   const handleSubmit = async (values) => {
     setLoading(true);
     try {
-      // TODO: เรียก API สำหรับสร้าง user
-
       const data = {
-        ...values,
-        permissions: permissions,
-        profileId: profileId,
-      }
+        username: values.username,
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+        role: values.role,
+        enabled: true,
+        apartmentId: currentApartmentId || undefined,
+      };
 
-
-      const res = await createUser(data);
+      const res = await createManagedUser(data);
 
 
 
@@ -52,7 +57,8 @@ export default function AddUserPage() {
         update: false,
       });
     } catch (error) {
-      toast.error("เกิดข้อผิดพลาดในการสร้างผู้ใช้");
+      // toast.error("เกิดข้อผิดพลาดในการสร้างผู้ใช้");
+      toast.error(error?.response?.data?.message || "เกิดข้อผิดพลาด");
       console.error('Error:', error);
     } finally {
       setLoading(false);
@@ -90,6 +96,7 @@ export default function AddUserPage() {
       handlePermissionChange={handlePermissionChange}
       permissions={permissions}
       loading={loading}
+      roleOptions={roleOptions}
     />
 
   );

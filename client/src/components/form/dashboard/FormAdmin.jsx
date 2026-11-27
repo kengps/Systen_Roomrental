@@ -24,7 +24,7 @@ const FormAdmin = () => {
 
     const navigate = useNavigate(); // ใช้ useNavigate เพื่อเปลี่ยนเส้นทาง
     const location = useLocation();
-    const {Logout, user, apartmentData} = persistMiddleware()
+    const {Logout, user, apartmentData, apartments, currentApartmentId, LoadApartments, SetCurrentApartment, GetDataApartment} = persistMiddleware()
 
 
     // ตรวจสอบและนำทางไปยัง /admin/home เมื่ออยู่ที่ /admin
@@ -35,6 +35,18 @@ const FormAdmin = () => {
     }, [navigate, location.pathname]);
 
     const userId = user?.userPayLoad?.user?.id
+
+    useEffect(() => {
+        if (userId) {
+            LoadApartments(userId);
+        }
+    }, [userId])
+
+    useEffect(() => {
+        if (userId && currentApartmentId) {
+            GetDataApartment(userId, currentApartmentId);
+        }
+    }, [userId, currentApartmentId])
 
     const [collapsed, setCollapsed] = useState(false);
     const [openKeys, setOpenKeys] = useState([]); // Initial open key for submenu
@@ -256,6 +268,9 @@ const FormAdmin = () => {
                                 collapsed={collapsed}
                                 colorBg={colorBgContainer}
                                 apartmentData={apartmentData}
+                                apartments={apartments}
+                                currentApartmentId={currentApartmentId}
+                                onApartmentChange={SetCurrentApartment}
                             />
                             <AppContent
                                 colorBg={colorBgContainer}

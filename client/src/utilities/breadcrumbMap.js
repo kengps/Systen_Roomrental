@@ -64,7 +64,11 @@ export const titleBreadcrumbMap = {
   // Member Routes
   'member': 'สมาชิก',
   'members': 'สมาชิก',
-  'history': 'ประวัติ',
+  'history': 'ประวัติการชำระเงิน',
+  'homepage': 'ข้อมูลหอพัก',
+  'listbills': 'การชำระเงิน',
+  'bills': 'ชำระค่าเช่า',
+  'apartmentInformations': 'ข้อมูลหอพัก',
   'informations': 'ข้อมูล',
   'information': 'ข้อมูล',
 

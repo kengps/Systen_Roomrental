@@ -34,8 +34,11 @@ class UploadService {
 
     async uploadFile(file) {
 
-        const fileExtension = file.name.split('.').pop();
-        const filename = `${Date.now()}.${fileExtension}`; // ใช้ Date.now() เสมอ
+        // ตั้งนามสกุลจากชนิดไฟล์จริง ไม่ใช้นามสกุลจากชื่อไฟล์ที่ผู้ใช้ส่งมา
+        const EXT = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf'};
+        const fileExtension = EXT[file.type] || 'bin';
+        const rand = Math.random().toString(36).slice(2, 8);
+        const filename = `${Date.now()}-${rand}.${fileExtension}`;
 
         const buffer = await file.arrayBuffer(); // Hono file is a Blob
 

@@ -3,11 +3,15 @@ import { Layout, Breadcrumb } from 'antd';
 import { Link, useLocation, Outlet } from "react-router-dom";
 import { HomeOutlined } from '@ant-design/icons';
 import { getBreadcrumbTitle } from '../../../../../utilities/breadcrumbMap';
+import persistMiddleware from '../../../../../service/zustand/middleware/persistMiddleware';
 
 const { Content } = Layout;
 
 function AppContent({ colorBg, borderLG }) {
   const location = useLocation();
+  const { user } = persistMiddleware();
+  // หน้าแรกตาม role: ผู้เช่าไป /member/homepage (เดิมลิงก์ไป /admin/dashboard ทุกคน)
+  const homePath = user?.userPayLoad?.user?.role === 'User' ? '/member/homepage' : '/admin/dashboard';
 
   const getBreadcrumbItems = () => {
     const { pathname } = location;
@@ -20,7 +24,7 @@ function AppContent({ colorBg, borderLG }) {
     // ✅ เพิ่มหน้าแรกเป็นไอคอน
     items.push({
       title: (
-        <Link to="/admin/dashboard">
+        <Link to={homePath}>
           <HomeOutlined />
         </Link>
       ),

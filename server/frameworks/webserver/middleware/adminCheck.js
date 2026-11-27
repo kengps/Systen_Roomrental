@@ -8,11 +8,8 @@ const { sendResponse, sendResponseHono } = require("../utils/responseMessage");
 
 
 exports.adminCheck = async (c, next) => {
-
     const req = c.get('user')
-
     try {
-
 
         // ค้นหา profile และ populate role ด้วย
         const user = await profile
@@ -21,21 +18,26 @@ exports.adminCheck = async (c, next) => {
             .populate("role") // <-- เพิ่ม populate role
             .exec();
 
-       
-
         // ตรวจสอบว่า user.role ถูก populate มาจริง ๆ
         if (!user || !user.role || !user.role.name) {
-            return sendResponseHono(c, 404, "Role data not found");
+            return sendResponseHono(c, 403, "Role data not found");
+        }
+
+        if (user.enabled === false) {
+            return sendResponseHono(c, 403, "Account is disabled");
         }
 
         // เช็คว่า role ใน req.user และ role ใน DB ตรงกันหรือไม่
-        if (req.role !== user.role.name) {
-            return sendResponseHono(c, 404, "Role mismatch");
+        const dbName = String(user.role.name || '').trim();
+        const reqRole = String(req.role || '').trim();
+
+        if (reqRole !== dbName) {
+            return sendResponseHono(c, 403, "Role mismatch");
         }
 
-        // อนุญาตเฉพาะ master และ admin
-        if (user.role.name !== "Owner" && user.role.name !== "Admin") {
-            return sendResponseHono(c, 404, "Role access denied!!!!!");
+        // อนุญาตเฉพาะ Developer, Owner, Admin
+        if (dbName !== "Developer" && dbName !== "Owner" && dbName !== "Admin") {
+            return sendResponseHono(c, 403, "Role access denied");
         }
 
         return await next();

@@ -25,6 +25,11 @@ const Profile = mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Account',
     },
+    apartmentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Apartment',
+        index: true,
+    },
     lineage: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Account',

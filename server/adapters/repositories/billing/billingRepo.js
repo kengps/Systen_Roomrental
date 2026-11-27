@@ -50,7 +50,7 @@ exports.getDataBillingRepo2 = async (accountId) => {
 
     return values
 }
-exports.getDataBillingRepo = async (accountId) => {
+exports.getDataBillingRepo = async (accountId, apartmentId = null) => {
     const result = await Tenant.aggregate([
         {
             $match: {
@@ -182,7 +182,11 @@ exports.getDataBillingRepo = async (accountId) => {
         },
     ]);
 
-    return result[0] || { apartment: null, tenants: [] };
+    if (apartmentId && Array.isArray(result)) {
+        const matched = result.find((r) => String(r?.apartment?._id) === String(apartmentId));
+        if (matched) return matched;
+    }
+    return (Array.isArray(result) ? result[0] : result) || { apartment: null, tenants: [] };
 };
 
 // Helper functions

@@ -178,7 +178,7 @@ const CalculationExample = ({utilityType, billingType, rate, flatRate}) => {
 
 export default function MetersPages() {
     const [activeUtility, setActiveUtility] = useState('electric');
-    const {user, apartMentData, GetDataApartment} = persistMiddleware();
+    const {user, apartMentData, GetDataApartment, currentApartmentId} = persistMiddleware();
     const accountId = user?.userPayLoad?.user?.id
 
     // แยก form สำหรับแต่ละ utility - ไม่มี electric.billingType หรือ water.billingType
@@ -191,17 +191,17 @@ export default function MetersPages() {
     });
 
     const {data, isLoading, refetch} = useQuery({
-        queryKey: ['listMeter'],
-        queryFn: () => getMeters(accountId),
+        queryKey: ['listMeter', accountId, currentApartmentId],
+        queryFn: () => getMeters(accountId, currentApartmentId),
         enabled: !!accountId,
     });
 
     // โหลดข้อมูลอพาร์ทเมนท์เมื่อ component mount
     useEffect(() => {
-        if (accountId && !apartMentData) {
-            GetDataApartment(accountId);
+        if (accountId && currentApartmentId) {
+            GetDataApartment(accountId, currentApartmentId);
         }
-    }, [accountId, apartMentData, GetDataApartment]);
+    }, [accountId, currentApartmentId, GetDataApartment]);
 
     // เลือกใช้ข้อมูลจาก apartMentData.meters ก่อน ถ้าไม่มีค่อยใช้จาก data.meters
     const metersData = apartMentData?.meters || data?.meters;
@@ -236,6 +236,7 @@ export default function MetersPages() {
         const {billingType, rate, flatRate} = formData;
         const payload = {
             accountId,
+            apartmentId: currentApartmentId,
             [activeUtility]: billingType === 'perUnit'
                 ? {billingType, rate}
                 : {billingType, flatRate}
@@ -246,7 +247,7 @@ export default function MetersPages() {
         try {
             await addMeters(payload);
             await refetch(); // รีเฟรชข้อมูลจาก API
-            await GetDataApartment(accountId); // รีเฟรชข้อมูลอพาร์ทเมนท์
+            await GetDataApartment(accountId, currentApartmentId); // รีเฟรชข้อมูลอพาร์ทเมนท์
             message.success(`บันทึกการตั้งค่า${activeUtility === 'electric' ? 'ค่าไฟฟ้า' : 'ค่าน้ำ'}สำเร็จ!`);
         } catch (error) {
             message.error('เกิดข้อผิดพลาดในการบันทึก');

@@ -4,6 +4,7 @@ import { ConfigProvider, Input, Button, Form } from 'antd';
 import {
     ApartmentOutlined,
     NumberOutlined,
+    FontColorsOutlined,
     AppstoreAddOutlined,
     DeleteOutlined,
     SaveOutlined,
@@ -224,6 +225,7 @@ const CreateRoomPage = ({
     const totalRooms = floors.reduce((sum, f) => sum + groupedRooms[f].length, 0);
 
     const fields = [
+        { name: 'roomPrefix', label: 'ตัวอักษรนำหน้า (ไม่บังคับ)', required: false, type: 'text', icon: <FontColorsOutlined /> },
         { name: 'floor', label: 'จำนวนชั้น', required: 'กรุณาระบุจำนวนชั้น', icon: <ApartmentOutlined /> },
         { name: 'roomPerFloor', label: 'จำนวนห้องต่อชั้น', required: 'กรุณาระบุจำนวนห้องต่อชั้น', icon: <AppstoreAddOutlined /> },
         { name: 'count', label: 'หลักของเลขห้อง', required: 'กรุณาระบุหลักของเลขห้อง', icon: <NumberOutlined /> },
@@ -254,11 +256,13 @@ const CreateRoomPage = ({
                                         <Controller
                                             name={f.name}
                                             control={control}
-                                            rules={{ required: f.required, min: 1 }}
+                                            rules={f.type === 'text'
+                                                ? { required: false }
+                                                : { required: f.required, min: 1 }}
                                             render={({ field }) => (
                                                 <Input
                                                     {...field}
-                                                    type="number"
+                                                    type={f.type || 'number'}
                                                     placeholder={f.label}
                                                     prefix={f.icon}
                                                     status={errors[f.name] ? 'error' : ''}

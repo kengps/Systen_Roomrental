@@ -125,7 +125,7 @@ const ApartmentSchema = new Schema(
 );
 
 
-//ApartmentSchema.index({ owner: 1 });
+ApartmentSchema.index({ owner: 1 });
 ApartmentSchema.index({ _id: 1, owner: 1 });
 ApartmentSchema.index({ apartmentName: 1, owner: 1 });
 ApartmentSchema.index({ "addressLine": "text", "apartmentName": "text" });

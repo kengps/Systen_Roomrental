@@ -8,6 +8,11 @@ const http = require('http')
 
 const PORT = Number(process.env.MY_PORT) || 6000
 
+if (!process.env.JWT_SECRET || !process.env.JWT_REFRESH_SECRET) {
+    console.error('Missing JWT_SECRET or JWT_REFRESH_SECRET in environment');
+    process.exit(1);
+}
+
 const userRoute = require('./frameworks/webserver/routes/userRoutes');
 const adminRoute = require('./frameworks/webserver/routes/adminRoutes');
 const loginRoute = require('./frameworks/webserver/routes/login');
@@ -36,16 +41,7 @@ const {connectDatabases} = require('./frameworks/database/mongoDB/connectMongoos
 // app.use(`/${process.env.MY_API}`, register)
 
 
-app.post('/asdf', (req, res) => {
-    console.log(`⩇⩇:⩇⩇🚨  file: server.js:28  req :`, req.body);
-
-
-})
-
-
-app.get('/test', (req, res) => {
-    res.end('suc')
-})
+// (ลบ route ทดสอบ /asdf, /test ของ Express เดิมออกแล้ว — server ใช้ Hono ด้านล่าง)
 
 
 // app.use('/img', express.static('Frameworks/uploads'));

@@ -20,9 +20,9 @@ const withBoundary = (Component) => (
 
 const renderRoutes = (list, depth = 0) =>
     list.map((route, index) => {
-        // index route ของ child → redirect เหมือนเดิม
+        // index route ของ child → แสดง element ของ route นั้น (เดิม redirect ไป /admin/dashboard ทุกกรณี ทำให้ลูกค้าเด้งไปหน้าแอดมิน)
         if (depth > 0 && route.index) {
-            return <Route key={index} index element={<Navigate to="/admin/dashboard"/>}/>;
+            return <Route key={index} index element={withBoundary(route.element)}/>;
         }
 
         const element = depth === 0 ? <route.element/> : withBoundary(route.element);

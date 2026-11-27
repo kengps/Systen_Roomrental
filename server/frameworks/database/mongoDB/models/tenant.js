@@ -6,6 +6,11 @@ const tenantSchema = new mongoose.Schema({
         ref: 'Account',
         // required: true,
     },
+    apartmentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Apartment',
+        index: true,
+    },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Account',

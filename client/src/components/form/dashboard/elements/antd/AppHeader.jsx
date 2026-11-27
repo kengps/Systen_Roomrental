@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Avatar, Badge, ConfigProvider, Layout, Tooltip, Typography} from 'antd';
+import {Avatar, Badge, ConfigProvider, Layout, Select, Tooltip, Typography} from 'antd';
 import {
     BellOutlined,
     MenuFoldOutlined,
@@ -77,9 +77,16 @@ function AppHeader({
                        setCollapsed,
                        collapsed,
                        apartmentData,
+                       apartments,
+                       currentApartmentId,
+                       onApartmentChange,
                        onNotificationClick,
                        onUserClick,
                    }) {
+    const apartmentOptions = (apartments || []).map((item) => ({
+        value: item._id,
+        label: item.apartmentName || 'ยังไม่ตั้งชื่อ'
+    }));
     const unreadCount = useNotificationCount();
     const navigate = useNavigate();
 
@@ -151,10 +158,20 @@ function AppHeader({
                 </button>
 
                 {/* Center */}
-                <div className={`ah-title${missingApartment ? ' ah-title--missing' : ''}`}>
-                    <Typography.Title level={4}>
-                        {apartmentData?.result?.apartmentName ?? 'กรุณาตั้งค่าอพาร์ทเมนต์ของคุณ'}
-                    </Typography.Title>
+                <div className={`ah-title${missingApartment ? ' ah-title--missing' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {apartmentOptions.length > 1 ? (
+                        <Select
+                            value={currentApartmentId}
+                            options={apartmentOptions}
+                            onChange={onApartmentChange}
+                            style={{ minWidth: 220, maxWidth: 320 }}
+                            size="large"
+                        />
+                    ) : (
+                        <Typography.Title level={4}>
+                            {apartmentData?.result?.apartmentName ?? 'กรุณาตั้งค่าอพาร์ทเมนต์ของคุณ'}
+                        </Typography.Title>
+                    )}
                 </div>
 
                 {/* Right */}

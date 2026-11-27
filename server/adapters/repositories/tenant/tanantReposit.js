@@ -24,7 +24,8 @@ exports.createTenant = async (valuesTenant) => {
         deposit,
         phoneNumber,
         contractDuration,
-        moveInDate
+        moveInDate,
+        apartmentId
     } = valuesTenant
 
 
@@ -40,6 +41,7 @@ exports.createTenant = async (valuesTenant) => {
             owner: owner,
             createdBy: profileId,
             accountId: newProfile,
+            apartmentId: apartmentId || null,
             room: roomIds,
             prefix, firstName, lastName, deposit, contractDuration,
             phone: phoneNumber,
@@ -86,17 +88,35 @@ exports.editTenant = async (valuesTenant) => {
 }
 
 
-exports.getTeanantInParent = async (owner, page = 1, limit = 10) => {
+exports.getTeanantInParent = async (owner, page = 1, limit = 10, apartmentId = null) => {
     const skip = (page - 1) * limit
 
+    const query = {owner};
+    if (apartmentId) {
+        query.apartmentId = apartmentId;
+
+        // migration fallback: if no scoped tenants but unscoped legacy tenants exist, backfill them
+        const scopedCount = await Tenant.countDocuments({owner, apartmentId});
+        if (scopedCount === 0) {
+            const unscoped = await Tenant.find({owner, $or: [{apartmentId: null}, {apartmentId: {$exists: false}}]});
+            if (unscoped.length > 0) {
+                await Tenant.updateMany(
+                    {owner, $or: [{apartmentId: null}, {apartmentId: {$exists: false}}]},
+                    {$set: {apartmentId: apartmentId}}
+                );
+            }
+        }
+    }
+
     const [result, total] = await Promise.all([
-        Tenant.find({ owner })
-            .populate({ path: 'room' })
-            .populate({ path: 'accountId' })
+        Tenant.find(query)
+            .populate({path: 'room'})
+            .populate({path: 'accountId', select: '-password'})
+
             .skip(skip)
             .limit(limit),
 
-        Tenant.countDocuments({ owner })
+        Tenant.countDocuments(query)
     ])
 
     return {
@@ -195,6 +215,30 @@ exports.deleteServices = async (tenantId, serviceUsageId) => {
 
 }
 
+
+/**
+ * ข้อมูลหอพักของผู้เช่าที่ล็อกอินอยู่ (เฉพาะอพาร์ทเมนท์ที่ตัวเองพักอยู่)
+ * คืน { apartment, bank: [...], room } หรือ null ถ้าไม่พบผู้เช่า
+ */
+exports.informationForTenantAccount = async (accountId) => {
+    const tenant = await Tenant.findOne({accountId: new mongoose.Types.ObjectId(accountId)})
+        .populate('room', 'roomNumber floor price')
+        .lean();
+    if (!tenant) return null;
+
+    const apartmentId = tenant.apartmentId || tenant.room?.apartmentId;
+    const Apartment = mongoose.model('Apartment');
+    const apartment = apartmentId
+        ? await Apartment.findById(apartmentId).select('-meters').lean()
+        : await Apartment.findOne({owner: tenant.owner}).select('-meters').lean();
+    if (!apartment) return {apartment: null, bank: [], room: tenant.room || null};
+
+    const bank = await banks.find({apartmentId: apartment._id})
+        .select('bankKey accountNumber accountName apartmentId')
+        .lean();
+
+    return {apartment, bank, room: tenant.room || null};
+}
 
 exports.informationApartmentForTenants = async (ownerId) => {
     try {

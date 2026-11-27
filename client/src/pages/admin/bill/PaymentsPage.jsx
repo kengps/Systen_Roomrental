@@ -165,7 +165,7 @@ let slipResults = {
 }
 // --- Main component for the page ---
 export default function PaymentsPage() {
-    const {user, apartmentData} = persistMiddleware();
+    const {user, apartmentData, currentApartmentId} = persistMiddleware();
 
 
     const accountId = user?.userPayLoad?.user?.id;
@@ -211,16 +211,16 @@ export default function PaymentsPage() {
 
     // --- API call with pagination and date filtering ---
     const {data: apiData, isLoading, error, refetch} = useQuery({
-        queryKey: ['listpayment', accountId, currentPage, pageSize, fromDate, toDate],
-        queryFn: () => getListPayments(accountId, currentPage, pageSize, fromDate, toDate),
+        queryKey: ['listpayment', accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId],
+        queryFn: () => getListPayments(accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId),
         enabled: !!accountId,
         keepPreviousData: true, // Keep previous data while loading new data
     });
 
 
     const {data: dataBank} = useQuery({
-        queryKey: ['listBankAccount'],
-        queryFn: () => listBankAccount(accountId),
+        queryKey: ['listBankAccount', accountId, currentApartmentId],
+        queryFn: () => listBankAccount(accountId, currentApartmentId),
         enabled: !!accountId
     })
 

@@ -1,3 +1,6 @@
+const {auth} = require('../middleware/auth');
+const {adminCheck} = require('../middleware/adminCheck');
+const {scope} = require('../middleware/scope');
 const express = require('express');
 const { createRoom, addRentDetails, listRentDetails, listRoom, collectRent, addTenetRoom, updatePrice, updateUnitMeter, apartmant, apartmantData } = require('../../../adapters/controllers/roomController');
 const { Hono } = require('hono');
@@ -6,23 +9,23 @@ const { Hono } = require('hono');
 const appRooms = new Hono()
 
 
-appRooms.post('/create-rooms', createRoom);
+appRooms.post('/create-rooms', auth, adminCheck, scope, createRoom);
 
-appRooms.put('/update-price', updatePrice);
-appRooms.put('/update-unit-meter', updateUnitMeter);
-
-
-appRooms.post('/collect', collectRent);
+appRooms.put('/update-price', auth, adminCheck, scope, updatePrice);
+appRooms.put('/update-unit-meter', auth, adminCheck, scope, updateUnitMeter);
 
 
-appRooms.post('/collectrent', addRentDetails);
-
-appRooms.get('/listroom', listRoom)
-
-appRooms.get('/listrent', listRentDetails)
+appRooms.post('/collect', auth, adminCheck, scope, collectRent);
 
 
-appRooms.put('/update', addTenetRoom)
+appRooms.post('/collectrent', auth, adminCheck, scope, addRentDetails);
+
+appRooms.get('/listroom', auth, adminCheck, scope, listRoom)
+
+appRooms.get('/listrent', auth, adminCheck, scope, listRentDetails)
+
+
+appRooms.put('/update', auth, adminCheck, scope, addTenetRoom)
 
 
 //apartmentName

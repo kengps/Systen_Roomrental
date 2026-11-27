@@ -6,10 +6,12 @@ const { ListBill, getListPayments, confirmBillAndPayment, cancelPayment } = requ
 const { SubmitLogs } = require("../repositories/logactions/logactionsRepository")
 const { NotificationsRepository } = require("../repositories/noti")
 const { findOwner } = require("../repositories/register")
+const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
 
 
 exports.getDataBilling = handleRequestError(async (c) => {
     const { accountId } = await c.req.param()
+    const { apartmentId } = await c.req.query()
 
     let ownerId = await findOwner(accountId)
 
@@ -18,7 +20,7 @@ exports.getDataBilling = handleRequestError(async (c) => {
     }
 
 
-    const resultBill = await getDataBillingRepo(ownerId)
+    const resultBill = await getDataBillingRepo(ownerId, apartmentId)
 
     return c.json(resultBill)
 })
@@ -125,7 +127,7 @@ exports.addBilling = handleRequestError(async (c) => {
 
 exports.Billing = handleRequestError(async (c) => {
     const { accountId } = await c.req.param()
-    const { month, year } = await c.req.query()
+    const { month, year, apartmentId } = await c.req.query()
 
 
 
@@ -135,14 +137,14 @@ exports.Billing = handleRequestError(async (c) => {
         ownerId = accountId;
     }
 
-    const data = await ListBill(ownerId, month, year)
+    const data = await ListBill(ownerId, month, year, apartmentId)
 
     return c.json({ data })
 
 });
 exports.ListPayments = handleRequestError(async (c) => {
     const { accountId } = await c.req.param()
-    const { page, limit, from } = await c.req.query()
+    const { page, limit, from, apartmentId } = await c.req.query()
 
 
 
@@ -153,18 +155,40 @@ exports.ListPayments = handleRequestError(async (c) => {
         ownerId = accountId;
     }
 
-    const data = await getListPayments(ownerId, page, limit, from)
+    const data = await getListPayments(ownerId, page, limit, from, apartmentId)
 
     return c.json({ status: 200, message: 'get payment successfully', data })
 
 });
 exports.confirmPayments = handleRequestError(async (c) => {
-    const { accountId, newRemainingAmount, newPaidAmount, isFullPayment, tenant, paymentId, billNumber, billId, description, reference, paymentMethod, paymentAmount } = await c.req.json()
+    const { tenant, paymentId, billNumber, billId, description, reference, paymentMethod } = await c.req.json()
+    // ผู้ยืนยัน = คนที่ล็อกอินอยู่ (ไม่เชื่อ accountId จาก body)
+    const accountId = c.get('user')?.id
+
+    // ---- คำนวณยอดที่ฝั่ง server เอง ไม่เชื่อ newRemainingAmount / isFullPayment จากหน้าเว็บ ----
+    const paymentAmount = Number((await c.req.json()).paymentAmount)
+    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+        return c.json({ status: 400, message: 'ยอดชำระไม่ถูกต้อง' }, 400)
+    }
+    const bill = await Bill.findById(billId).lean()
+    if (!bill) {
+        return c.json({ status: 404, message: 'Bill not found' }, 404)
+    }
+    if (bill.status === 'paid') {
+        return c.json({ status: 400, message: 'บิลนี้ชำระครบแล้ว' }, 400)
+    }
+    const outstanding = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0) - (Number(bill.paidAmount) || 0)
+    const remainingAfter = outstanding - paymentAmount
+    const isFullPayment = remainingAfter <= 0
+    const newRemainingAmount = Math.max(0, remainingAfter)
+    const newPaidAmount = (Number(bill.paidAmount) || 0) + paymentAmount
 
 
     // ตรวจสอบ transRef ก่อน ว่ามี slipUpload แล้วหรือยัง ถ้ามีค่อย update
 
-    const result = await confirmBillAndPayment(accountId, newRemainingAmount, newPaidAmount, isFullPayment, tenant, paymentId, billNumber, billId, description, reference, paymentMethod, paymentAmount)
+    // กรณีจ่ายครบ repo เก็บค่านี้เป็น `excess` (ยอดที่จ่ายเกิน)
+    const remainingOrExcess = isFullPayment ? Math.max(0, -remainingAfter) : newRemainingAmount
+    const result = await confirmBillAndPayment(accountId, remainingOrExcess, newPaidAmount, isFullPayment, tenant, paymentId, billNumber, billId, description, reference, paymentMethod, paymentAmount)
 
 
     await NotificationService.paymentConfirmed(result, paymentAmount)
@@ -185,7 +209,8 @@ exports.confirmPayments = handleRequestError(async (c) => {
 
 
 exports.canclePayments = handleRequestError(async (c) => {
-    const { accountId, tenant, billNumber, billId, description, reason, customNote, timestamp } = await c.req.json()
+    const { tenant, billNumber, billId, description, reason, customNote, timestamp } = await c.req.json()
+    const accountId = c.get('user')?.id
     const { paymentId } = await c.req.param()
 
 
