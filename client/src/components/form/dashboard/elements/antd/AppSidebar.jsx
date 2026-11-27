@@ -1,32 +1,33 @@
-import {LogoutOutlined, MenuOutlined, UserOutlined} from '@ant-design/icons';
-import {Avatar, Button, ConfigProvider, Drawer, Layout, Menu, Typography} from 'antd';
-import React, {startTransition, useEffect, useState} from 'react';
+import {LogoutOutlined, MenuOutlined, PlusOutlined} from '@ant-design/icons';
+import {Button, ConfigProvider, Drawer, Layout, Menu, Select, Tooltip} from 'antd';
+import React, {startTransition, useMemo} from 'react';
+import {useLocation} from 'react-router-dom';
 import {useMobile} from '../../../../../contexts/MobileContext';
+import {findActiveItem} from '../../utilities/menuItems';
 
 const {Sider} = Layout;
-const {Text} = Typography;
 
-const SIDEBAR_WIDTH = 260;
+const SIDEBAR_WIDTH = 264;
 const SIDEBAR_COLLAPSED_WIDTH = 80;
 const MOBILE_HEADER_HEIGHT = 64;
 
 /* ------------------------------------------------------------------ */
-/* Design tokens (ชุดเดียวกับหน้า ListRoom / BillingForm)              */
+/* Design tokens (ตาม STYLE_GUIDE.md)                                  */
 /* ------------------------------------------------------------------ */
 const C = {
     ink: '#0F172A',
     raised: '#1E2A4A',
-    line: '#1E2A4A',
     text: '#FFFFFF',
     muted: '#A5B0C6',
     primary: '#4F46E5',
     primaryTint: '#C7D2FE',
+    icon: '#A5B4FC',
     danger: '#FB7185',
 };
 
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
-// ธีมเมนูเฉพาะใน sidebar — ไม่กระทบเมนูส่วนอื่นของแอป
+// ธีมเมนูเฉพาะใน sidebar — ไม่กระทบส่วนอื่นของแอป
 const menuTheme = {
     token: {fontFamily: FONT, colorPrimary: C.primary},
     components: {
@@ -39,13 +40,22 @@ const menuTheme = {
             darkItemHoverColor: C.text,
             darkItemSelectedBg: C.raised,
             darkItemSelectedColor: C.text,
+            darkGroupTitleColor: C.muted,
+            groupTitleFontSize: 12,
             itemBorderRadius: 12,
             itemHeight: 44,
             itemMarginInline: 12,
             itemMarginBlock: 2,
             iconSize: 18,
             collapsedIconSize: 20,
-            groupTitleColor: '#7C879D',
+            fontSize: 15,
+        },
+        Select: {
+            colorBgContainer: C.raised,
+            colorBorder: C.raised,
+            colorText: C.text,
+            colorTextPlaceholder: C.muted,
+            optionSelectedBg: '#EEF0FF',
         },
     },
 };
@@ -54,11 +64,22 @@ const css = `
 .as-scroll { scrollbar-width: thin; scrollbar-color: ${C.raised} transparent; }
 .as-scroll::-webkit-scrollbar { width: 6px; }
 .as-scroll::-webkit-scrollbar-thumb { background: ${C.raised}; border-radius: 3px; }
-.as-logout { transition: background .15s ease, border-color .15s ease; }
-.as-logout:hover { background: rgba(251,113,133,0.12) !important; border-color: rgba(251,113,133,0.45) !important; color: ${C.danger} !important; }
-.as-icon-btn { transition: background .15s ease; }
+.as-root .ant-menu-item-group-title { padding: 16px 24px 6px !important; font-weight: 600; letter-spacing: .3px; }
+.as-root .ant-menu-inline-collapsed .ant-menu-item-group-title { padding: 12px 0 4px !important; text-align: center; font-size: 0 !important; }
+.as-root .ant-menu-inline-collapsed .ant-menu-item-group-title::after { content: ''; display: block; height: 1px; margin: 0 20px; background: ${C.raised}; }
+.as-root .ant-menu-item-selected { font-weight: 600; }
+.as-root .ant-menu-item-selected .anticon { color: ${C.icon}; }
+.as-badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+  background: ${C.danger}; color: ${C.ink}; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
+.as-label { display: flex; align-items: center; gap: 8px; width: 100%; }
+.as-apt .ant-select-selector { border-radius: 12px !important; height: 44px !important; align-items: center; }
+.as-apt .ant-select-selection-item { font-weight: 600; }
+.as-apt .ant-select-arrow { color: ${C.muted}; }
+.as-icon-btn { transition: background .15s ease, color .15s ease; }
 .as-icon-btn:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; }
-.as-sider button:focus-visible, .as-mobile-bar button:focus-visible { outline: 2px solid #818CF8; outline-offset: 2px; }
+.as-logout:hover { background: rgba(251,113,133,0.12) !important; color: ${C.danger} !important; }
+.as-root button:focus-visible, .as-root .ant-menu-item:focus-visible, .as-mobile-bar button:focus-visible {
+  outline: 2px solid ${C.icon}; outline-offset: 2px; }
 `;
 
 /* ------------------------------------------------------------------ */
@@ -66,24 +87,41 @@ const css = `
 /* ------------------------------------------------------------------ */
 const resolveUserData = (user) => {
     if (user?.userPayLoad?.user) {
-        return {
-            username: user.userPayLoad.user.username,
-            role: user.userPayLoad.user.role,
-        };
+        return {username: user.userPayLoad.user.username, role: user.userPayLoad.user.role};
     }
     try {
         const store = JSON.parse(localStorage.getItem('auth-storage'));
-        if (store?.state?.user?.userPayLoad?.user) {
-            return {
-                username: store.state.user.userPayLoad.user.username,
-                role: store.state.user.userPayLoad.user.role,
-            };
-        }
+        const u = store?.state?.user?.userPayLoad?.user;
+        if (u) return {username: u.username, role: u.role};
     } catch {
-        return {username: '', role: ''};
+        /* ignore */
     }
     return {username: '', role: ''};
 };
+
+/**
+ * แปลง config เมนู (มี path, badge) → items ของ antd Menu
+ * - ตัด field ที่ไม่ใช่ของ antd ออก (เดิมส่ง `path` ลง DOM)
+ * - ใส่ตัวนับ badge ต่อท้าย label
+ */
+const toAntdItems = (items, badges, collapsed) =>
+    items.map((it) => {
+        const {path, badge, children, ...rest} = it;
+        const count = badge ? Number(badges?.[badge] || 0) : 0;
+        const label = count > 0
+            ? (
+                <span className="as-label">
+                    <span style={{overflow: 'hidden', textOverflow: 'ellipsis'}}>{it.label}</span>
+                    {!collapsed && <span className="as-badge" aria-label={`${count} รายการรอ`}>{count > 99 ? '99+' : count}</span>}
+                </span>
+            )
+            : it.label;
+        return {
+            ...rest,
+            label,
+            ...(children ? {children: toAntdItems(children, badges, collapsed)} : {}),
+        };
+    });
 
 /* ------------------------------------------------------------------ */
 /* Small pieces                                                        */
@@ -92,98 +130,156 @@ const BrandMark = ({size = 40}) => (
     <span
         aria-hidden="true"
         style={{
-            flex: '0 0 auto', width: size, height: size, borderRadius: size * 0.3, background: C.primary,
-            color: '#fff', fontSize: size * 0.5, fontWeight: 800, lineHeight: 1,
+            flex: '0 0 auto', width: size, height: size, borderRadius: 12, background: C.primary,
+            color: '#fff', fontSize: size * 0.45, fontWeight: 700, lineHeight: 1,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
     >
-        G
+        ห
     </span>
 );
 
-const RolePill = ({role}) =>
-    role ? (
-        <span
-            style={{
-                display: 'inline-block', marginTop: 2, padding: '1px 8px', borderRadius: 999,
-                background: 'rgba(99,102,241,0.2)', color: C.primaryTint, fontSize: 11, fontWeight: 600, lineHeight: '18px',
-            }}
-        >
-            {role}
-        </span>
-    ) : null;
-
-const UserBlock = ({name, role, username, compact}) => (
-    <div style={{display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, justifyContent: compact ? 'center' : 'flex-start'}}>
-        <Avatar
-            size={compact ? 36 : 40}
-            icon={<UserOutlined/>}
-            style={{flex: '0 0 auto', background: C.raised, color: '#A5B4FC'}}
-        />
-        {!compact && (
-            <div style={{minWidth: 0, flex: 1}}>
-                <Text
-                    title={username}
-                    style={{
-                        color: C.text, fontSize: 14, fontWeight: 600, display: 'block', lineHeight: 1.3,
-                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    }}
-                >
-                    {name}
-                </Text>
-                <RolePill role={role}/>
+const Brand = ({subtitle, collapsed}) => (
+    <div
+        style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            padding: collapsed ? '16px 0' : '16px 20px 12px', justifyContent: collapsed ? 'center' : 'flex-start',
+        }}
+    >
+        <BrandMark/>
+        {!collapsed && (
+            <div style={{display: 'flex', flexDirection: 'column', minWidth: 0}}>
+                <span style={{color: C.text, fontSize: 15, fontWeight: 700, lineHeight: 1.3}}>ระบบห้องเช่า</span>
+                <span style={{color: C.muted, fontSize: 12}}>{subtitle}</span>
             </div>
         )}
     </div>
 );
 
-const LogoutButton = ({onClick, collapsed}) => (
-    <Button
-        type="text"
-        icon={<LogoutOutlined/>}
-        onClick={onClick}
-        block
-        aria-label="ออกจากระบบ"
-        className="as-logout"
+const ApartmentSwitcher = ({apartments, currentApartmentId, onApartmentChange, onAdd}) => {
+    const options = (apartments || []).map((a) => ({value: a._id, label: a.apartmentName || 'ยังไม่ตั้งชื่อ'}));
+    return (
+        <div style={{padding: '0 12px 8px'}}>
+            <div style={{background: C.raised, borderRadius: 14, padding: '8px 4px 4px'}}>
+                <label htmlFor="as-apt" style={{display: 'block', padding: '0 10px 2px', fontSize: 12, color: C.muted}}>
+                    อพาร์ทเมนท์ที่กำลังจัดการ
+                </label>
+                <Select
+                    id="as-apt"
+                    className="as-apt"
+                    variant="borderless"
+                    value={currentApartmentId || undefined}
+                    placeholder="ยังไม่มีอพาร์ทเมนท์"
+                    options={options}
+                    onChange={onApartmentChange}
+                    style={{width: '100%'}}
+                    popupMatchSelectWidth={false}
+                    dropdownRender={(menu) => (
+                        <>
+                            {menu}
+                            {onAdd && (
+                                <Button type="text" icon={<PlusOutlined/>} onClick={onAdd} block style={{textAlign: 'left', marginTop: 4}}>
+                                    เพิ่มอพาร์ทเมนท์
+                                </Button>
+                            )}
+                        </>
+                    )}
+                />
+            </div>
+        </div>
+    );
+};
+
+const ProfileRow = ({displayName, username, role, collapsed, onLogout}) => (
+    <div
         style={{
-            height: 48, borderRadius: 12, color: C.danger, fontWeight: 600,
-            display: 'flex', alignItems: 'center', gap: 8,
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            paddingInline: collapsed ? 0 : 16,
-            border: '1px solid rgba(251,113,133,0.25)',
+            flexShrink: 0, borderTop: `1px solid ${C.raised}`, padding: collapsed ? '12px 0' : '12px 16px',
+            display: 'flex', alignItems: 'center', gap: 10,
+            flexDirection: collapsed ? 'column' : 'row', justifyContent: 'center',
         }}
     >
-        {!collapsed && <span>ออกจากระบบ</span>}
-    </Button>
+        <span
+            aria-hidden="true"
+            style={{
+                width: 36, height: 36, borderRadius: 999, background: C.raised, color: C.primaryTint,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flex: 'none',
+            }}
+        >
+            {(displayName || '?').charAt(0).toUpperCase()}
+        </span>
+        {!collapsed && (
+            <div style={{display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0}}>
+                <span
+                    title={username}
+                    style={{color: C.text, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}
+                >
+                    {username || displayName}
+                </span>
+                <span style={{color: C.primaryTint, fontSize: 12}}>{role}</span>
+            </div>
+        )}
+        <Tooltip title="ออกจากระบบ" placement={collapsed ? 'right' : 'top'}>
+            <Button
+                type="text"
+                aria-label="ออกจากระบบ"
+                icon={<LogoutOutlined/>}
+                onClick={onLogout}
+                className="as-logout"
+                style={{width: 40, height: 40, borderRadius: 10, color: C.danger, border: `1px solid ${C.raised}`, flex: 'none'}}
+            />
+        </Tooltip>
+    </div>
 );
 
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
-const AppSidebar = ({collapsed, handleMenuClick, menuItems, onOpenChange, openKeys, user}) => {
+/**
+ * props เดิม: collapsed, handleMenuClick, menuItems, onOpenChange, openKeys, user
+ * props ใหม่ (ไม่บังคับ):
+ *  - apartments, currentApartmentId, onApartmentChange, onAddApartment → ตัวเลือกอพาร์ทเมนท์ (ฝั่งแอดมิน)
+ *  - badges → ตัวนับบนเมนู เช่น { payments: 3 }
+ */
+const AppSidebar = ({
+                        collapsed, handleMenuClick, menuItems, onOpenChange, openKeys, user,
+                        apartments, currentApartmentId, onApartmentChange, onAddApartment, badges,
+                    }) => {
     const {isMobile, mobileMenuOpen, setMobileMenuOpen} = useMobile();
-    const [userData, setUserData] = useState({username: '', role: ''});
+    const location = useLocation();
 
-    useEffect(() => {
-        setUserData(resolveUserData(user));
-    }, [user]);
+    const userData = useMemo(() => resolveUserData(user), [user]);
+    const displayName = (userData.username || '').split('@')[0];
+    const isTenant = userData.role === 'User';
+    const subtitle = isTenant ? 'สำหรับผู้เช่า' : 'สำหรับเจ้าของหอพัก';
+    const showSwitcher = !isTenant && Array.isArray(apartments) && typeof onApartmentChange === 'function';
+
+    const active = useMemo(() => findActiveItem(menuItems, location.pathname), [menuItems, location.pathname]);
+    const selectedKeys = active ? [active.key] : [];
 
     const handleLogoutClick = () => handleMenuClick({key: 'logout'});
-
-    // ถ้าหน้าปลายทางเป็น lazy route (โหลดไฟล์ครั้งแรก) ให้ React คงหน้าเดิมไว้จนกว่าจะพร้อม
-    // แทนที่จะโชว์ Suspense fallback แวบหนึ่ง
+    // ถ้าหน้าปลายทางเป็น lazy route ให้ React คงหน้าเดิมไว้จนกว่าจะพร้อม แทนการโชว์ fallback แวบหนึ่ง
     const handleItemClick = (e) => startTransition(() => handleMenuClick(e));
-    const displayName = (userData.username || '').split('@')[0];
 
-    const menu = (onClick) => (
+    const menu = (onClick, isCollapsed) => (
         <Menu
             mode="inline"
             theme="dark"
             onClick={onClick}
-            items={menuItems}
+            items={toAntdItems(menuItems, badges, isCollapsed)}
+            selectedKeys={selectedKeys}
             onOpenChange={onOpenChange}
             openKeys={openKeys}
+            inlineCollapsed={isCollapsed}
             style={{border: 'none', background: 'transparent'}}
+        />
+    );
+
+    const switcher = showSwitcher && (
+        <ApartmentSwitcher
+            apartments={apartments}
+            currentApartmentId={currentApartmentId}
+            onApartmentChange={onApartmentChange}
+            onAdd={onAddApartment}
         />
     );
 
@@ -198,43 +294,29 @@ const AppSidebar = ({collapsed, handleMenuClick, menuItems, onOpenChange, openKe
                     style={{
                         position: 'fixed', top: 0, left: 0, right: 0, height: MOBILE_HEADER_HEIGHT, zIndex: 1000,
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                        padding: '0 16px', background: C.ink, borderBottom: `1px solid ${C.line}`, fontFamily: FONT,
+                        padding: '0 12px 0 16px', background: C.ink, fontFamily: FONT,
                     }}
                 >
-                    <div style={{display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1}}>
+                    <div style={{display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1}}>
                         <BrandMark size={36}/>
-                        <div style={{minWidth: 0}}>
-                            <Text
-                                title={userData.username}
-                                style={{
-                                    color: C.text, fontSize: 14, fontWeight: 600, display: 'block', lineHeight: 1.3,
-                                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                }}
-                            >
+                        <div style={{display: 'flex', flexDirection: 'column', minWidth: 0}}>
+                            <span style={{color: C.text, fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                                {active?.label || 'ระบบห้องเช่า'}
+                            </span>
+                            <span style={{color: C.muted, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
                                 {displayName}
-                            </Text>
-                            <Text style={{color: C.muted, fontSize: 12}}>{userData.role}</Text>
+                            </span>
                         </div>
                     </div>
-
-                    <div style={{display: 'flex', gap: 8}}>
-                        <Button
-                            type="text"
-                            aria-label="เปิดเมนู"
-                            icon={<MenuOutlined/>}
-                            onClick={() => setMobileMenuOpen(true)}
-                            className="as-icon-btn"
-                            style={{width: 44, height: 44, borderRadius: 12, color: C.muted, border: `1px solid ${C.raised}`}}
-                        />
-                        <Button
-                            type="text"
-                            aria-label="ออกจากระบบ"
-                            icon={<LogoutOutlined/>}
-                            onClick={handleLogoutClick}
-                            className="as-logout"
-                            style={{width: 44, height: 44, borderRadius: 12, color: C.danger, border: '1px solid rgba(251,113,133,0.25)'}}
-                        />
-                    </div>
+                    <Button
+                        type="text"
+                        aria-label="เปิดเมนู"
+                        aria-expanded={mobileMenuOpen}
+                        icon={<MenuOutlined/>}
+                        onClick={() => setMobileMenuOpen(true)}
+                        className="as-icon-btn"
+                        style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`}}
+                    />
                 </div>
 
                 <Drawer
@@ -242,36 +324,28 @@ const AppSidebar = ({collapsed, handleMenuClick, menuItems, onOpenChange, openKe
                     onClose={() => setMobileMenuOpen(false)}
                     placement="left"
                     closeIcon={false}
-                    width={SIDEBAR_WIDTH}
+                    width={SIDEBAR_WIDTH + 16}
                     styles={{
                         body: {padding: 0, background: C.ink},
                         header: {display: 'none'},
                         mask: {backgroundColor: 'rgba(15,23,42,0.5)'},
                     }}
-                    style={{marginTop: MOBILE_HEADER_HEIGHT}}
                 >
-                    <div
-                        style={{
-                            height: `calc(100vh - ${MOBILE_HEADER_HEIGHT}px)`, display: 'flex', flexDirection: 'column',
-                            background: C.ink, fontFamily: FONT,
-                        }}
-                    >
-                        <div style={{padding: 16, flexShrink: 0}}>
-                            <div style={{padding: 12, borderRadius: 16, border: `1px solid ${C.line}`, background: 'rgba(255,255,255,0.03)'}}>
-                                <UserBlock name={displayName} role={userData.role} username={userData.username}/>
-                            </div>
-                        </div>
-
+                    <div className="as-root" style={{height: '100%', display: 'flex', flexDirection: 'column', background: C.ink, fontFamily: FONT}}>
+                        <Brand subtitle={subtitle}/>
+                        {switcher}
                         <div className="as-scroll" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden'}}>
                             {menu((e) => {
                                 handleItemClick(e);
                                 setMobileMenuOpen(false);
-                            })}
+                            }, false)}
                         </div>
-
-                        <div style={{padding: 16, flexShrink: 0, borderTop: `1px solid ${C.line}`}}>
-                            <LogoutButton onClick={handleLogoutClick}/>
-                        </div>
+                        <ProfileRow
+                            displayName={displayName}
+                            username={userData.username}
+                            role={userData.role}
+                            onLogout={handleLogoutClick}
+                        />
                     </div>
                 </Drawer>
             </ConfigProvider>
@@ -284,63 +358,29 @@ const AppSidebar = ({collapsed, handleMenuClick, menuItems, onOpenChange, openKe
             <style>{css}</style>
 
             <Sider
-                className="as-sider"
+                className="as-root"
                 theme="dark"
                 trigger={null}
                 collapsible
                 collapsed={collapsed}
                 width={SIDEBAR_WIDTH}
                 collapsedWidth={SIDEBAR_COLLAPSED_WIDTH}
-                style={{
-                    height: '100vh', position: 'sticky', top: 0, left: 0,
-                    background: C.ink, borderRight: `1px solid ${C.line}`, fontFamily: FONT,
-                }}
+                style={{height: '100vh', position: 'sticky', top: 0, left: 0, background: C.ink, fontFamily: FONT}}
             >
-                <div style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
-                    {/* Brand */}
-                    <div
-                        style={{
-                            flexShrink: 0, height: 72, display: 'flex', alignItems: 'center', gap: 12,
-                            padding: collapsed ? 0 : '0 24px', justifyContent: collapsed ? 'center' : 'flex-start',
-                            borderBottom: `1px solid ${C.line}`,
-                        }}
-                    >
-                        <BrandMark/>
-                        {!collapsed && (
-                            <span style={{color: C.text, fontSize: 16, fontWeight: 700, letterSpacing: '0.02em'}}>
-                                DASHBOARD
-                            </span>
-                        )}
+                <nav aria-label="เมนูหลัก" style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
+                    <Brand subtitle={subtitle} collapsed={collapsed}/>
+                    {!collapsed && switcher}
+                    <div className="as-scroll" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 8}}>
+                        {menu(handleItemClick, collapsed)}
                     </div>
-
-                    {/* Profile */}
-                    <div style={{flexShrink: 0, padding: collapsed ? '16px 0' : 16}}>
-                        <div
-                            style={{
-                                padding: collapsed ? 0 : 12, borderRadius: 16,
-                                border: collapsed ? 'none' : `1px solid ${C.line}`,
-                                background: collapsed ? 'transparent' : 'rgba(255,255,255,0.03)',
-                            }}
-                        >
-                            <UserBlock
-                                name={displayName}
-                                role={userData.role}
-                                username={userData.username}
-                                compact={collapsed}
-                            />
-                        </div>
-                    </div>
-
-                    {/* Menu */}
-                    <div className="as-scroll" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden'}}>
-                        {menu(handleItemClick)}
-                    </div>
-
-                    {/* Footer */}
-                    <div style={{flexShrink: 0, padding: collapsed ? '16px 12px' : 16, borderTop: `1px solid ${C.line}`}}>
-                        <LogoutButton onClick={handleLogoutClick} collapsed={collapsed}/>
-                    </div>
-                </div>
+                    <ProfileRow
+                        displayName={displayName}
+                        username={userData.username}
+                        role={userData.role}
+                        collapsed={collapsed}
+                        onLogout={handleLogoutClick}
+                    />
+                </nav>
             </Sider>
         </ConfigProvider>
     );

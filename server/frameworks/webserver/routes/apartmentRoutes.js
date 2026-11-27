@@ -19,6 +19,7 @@ const {
 const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapters/controllers/slipuploadController')
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
+const {dashboardSummary} = require('../../../adapters/controllers/dashboardController')
 
 
 const appApartment = new Hono()
@@ -27,6 +28,9 @@ appApartment.post('/apartment-address', auth, adminCheck, scope, apartmant);
 
 // multi-property: รายการ apartment ของ owner
 appApartment.get('/apartments', auth, adminCheck, scope, listMyApartments);
+
+// ข้อมูลสรุปหน้า "ภาพรวม" ของแอดมิน
+appApartment.get('/dashboard/summary', auth, adminCheck, scope, dashboardSummary);
 
 // multi-property: รายละเอียด apartment
 appApartment.get('/apartments/:apartmentId', auth, adminCheck, scope, getMyApartment);

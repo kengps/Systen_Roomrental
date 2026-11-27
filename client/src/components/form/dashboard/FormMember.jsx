@@ -84,7 +84,8 @@ const FormMember = () => {
                         user={user}
                     />
                     <Layout>
-                        <AppHeader setCollapsed={setCollapsed} collapsed={collapsed} colorBg={colorBgContainer} apartmentData={apartmentData} />
+                        <AppHeader setCollapsed={setCollapsed} collapsed={collapsed} colorBg={colorBgContainer} apartmentData={apartmentData}
+                            title={apartmentData?.result?.apartmentName || 'ระบบห้องเช่า'} />
                         <AppContent colorBg={colorBgContainer} borderLG={borderRadiusLG} />
                         <AppFooter />
                     </Layout>

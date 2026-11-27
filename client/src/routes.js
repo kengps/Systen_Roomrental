@@ -48,6 +48,7 @@ const ProtectedRoutes = React.lazy(() => import("./routes/ProtectedRoutes"));
 const AdminRoutes = React.lazy(() => import("./routes/AdminRoutes"));
 const MemberRoutes = React.lazy(() => import("./routes/MemberRoutes"));
 const NavigateToDb = React.lazy(() => import("./utilities/Navigate/NavigateToDb"));
+const Dashboard = React.lazy(() => import("./pages/admin/Dashboard"));
 // const RedirectToDashboard = () => {
 //     return <Navigate to="/admin/dashboard" replace />;
 // };
@@ -124,7 +125,11 @@ const routes = [
     {
         element: AdminRoutes,
         children: [
-            createAdminRoute('/admin/dashboard', 'Dashboard'),
+            // /admin/dashboard = หน้า "ภาพรวม" (เดิมเป็นหน้าว่าง)
+            createRoute('/admin/dashboard', 'Dashboard', AdminPages, [
+                { index: true, element: Dashboard },
+                ...adminRouteConfig,
+            ]),
             createAdminRoute('/setting', 'Setting'),
             createAdminRoute('/system', 'System'),
             createAdminRoute('/apartment', 'Apartment'),

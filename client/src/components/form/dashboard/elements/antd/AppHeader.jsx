@@ -55,7 +55,7 @@ const css = `
 .ah-btn--avatar:hover { background: ${C.primarySoft}; border-color: ${C.primary}; }
 
 .ah-title {
-  flex: 1; min-width: 0; text-align: center; padding: 0 12px;
+  flex: 1; min-width: 0; text-align: left; padding: 0 16px;
 }
 .ah-title h4.ant-typography {
   margin: 0 !important; color: ${C.ink} !important;
@@ -82,6 +82,7 @@ function AppHeader({
                        onApartmentChange,
                        onNotificationClick,
                        onUserClick,
+                       title,
                    }) {
     const apartmentOptions = (apartments || []).map((item) => ({
         value: item._id,
@@ -158,8 +159,10 @@ function AppHeader({
                 </button>
 
                 {/* Center */}
-                <div className={`ah-title${missingApartment ? ' ah-title--missing' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {apartmentOptions.length > 1 ? (
+                <div className={`ah-title${missingApartment ? ' ah-title--missing' : ''}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+                    {title ? (
+                        <Typography.Title level={4}>{title}</Typography.Title>
+                    ) : apartmentOptions.length > 1 ? (
                         <Select
                             value={currentApartmentId}
                             options={apartmentOptions}

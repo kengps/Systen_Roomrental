@@ -6,7 +6,7 @@
 export const titleBreadcrumbMap = {
   // Admin Routes
   'admin': 'แอดมิน',
-  'dashboard': 'แดชบอร์ด',
+  'dashboard': 'ภาพรวม',
   'home': 'หน้าแรก',
   'mainpage': 'หน้าแรก',
 

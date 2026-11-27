@@ -1,95 +1,52 @@
-import { LogoutOutlined, MailOutlined, UploadOutlined, UserOutlined, BankOutlined, SettingOutlined, HomeOutlined, WalletOutlined } from '@ant-design/icons';
-import { School } from 'lucide-react';
+import {
+    BankOutlined, CheckSquareOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
+    HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
+    ThunderboltOutlined, UserOutlined, WalletOutlined,
+} from '@ant-design/icons';
 
+/*
+ * เมนูแอดมิน (Owner / Admin / Developer)
+ * - type: 'group' = หัวข้อกลุ่ม (ไม่พับ)
+ * - path ต้องตรงกับ route ใน routes.js
+ * - badge: ชื่อตัวนับที่ AppSidebar รับผ่าน prop `badges` (เช่น { payments: 3 })
+ */
 export const menuItems = [
+    { key: 'dashboard', icon: <DashboardOutlined />, label: 'ภาพรวม', path: '/admin/dashboard' },
     {
-        key: '1',
-        label: 'ห้องพัก',
-        type: 'group',
+        key: 'grp-rooms', type: 'group', label: 'ห้องพักและผู้เช่า',
         children: [
-            {
-                key: 'sub1',
-                label: 'จัดการห้องพัก',
-                icon: <SettingOutlined />,
-                children: [
-                    { key: 'r1', label: 'เพิ่มห้องพัก', path: '/admin/dashboard/addroom' },
-                    { key: 'r2', label: 'ห้องพัก', path: '/admin/dashboard/listroom' },
-                    { key: 'r3', label: 'เพิ่มผู้เช่า', path: '/admin/dashboard/tenantManagement' },
-                    // { key: 'r4', label: 'stepper', path: '/admin/dashboard/stepper' },
-                    // { key: '13', label: 'MainPage', path: '/admin/dashboard/create' },
-                    // { key: '14', label: 'Option 4', path: '/admin/dashboard/option4' },
-                ],
-            },
+            { key: 'rooms', icon: <HomeOutlined />, label: 'ห้องพัก', path: '/admin/dashboard/listroom' },
+            { key: 'addroom', icon: <PlusSquareOutlined />, label: 'เพิ่มห้องพัก', path: '/admin/dashboard/addroom' },
+            { key: 'tenants', icon: <TeamOutlined />, label: 'ผู้เช่า', path: '/admin/dashboard/tenantManagement' },
+            { key: 'contract', icon: <FileTextOutlined />, label: 'สัญญาเช่า', path: '/setting/leaseAgreement' },
         ],
     },
     {
-        key: '2',
-        label: 'ตั้งค่า',
-        type: 'group',
+        key: 'grp-money', type: 'group', label: 'การเงิน',
         children: [
-            {
-                key: 'sub2',
-                label: 'ตั้งค่า',
-                icon: <UserOutlined />,
-                children: [
-                    { key: 'g1', label: 'เพิ่มผู้ใช้งาน', path: '/setting/addUser' },
-                    { key: 'g2', label: 'จัดการผู้ใช้งาน', path: '/setting/manageUser' },
-                    { key: 'g3', label: 'ค่าน้ำ-ค่าไฟปัจจุบัน', path: '/setting/unitMeter' },
-                    { key: 'g4', label: 'สัญญาเช่า', path: '/setting/leaseAgreement/' },
-                    { key: 'g5', label: 'ตั้งค่าการคิดค่าเช่า', path: '/setting/rent' },
-                    { key: 'g6', label: 'ตั้งค่าการคิดค่าน้ำ-ค่าไฟ', path: '/setting/meters' },
-                    { key: 'g7', label: 'ตั้งค่าการคิดค่าบริการ', path: '/setting/services' },
-                    { key: 'g8', label: 'ตั้งค่าการคิดค่าเช่า', path: '/setting/rent' },
-                    { key: 'g9', label: 'ตั้งค่าการคิดค่าน้ำ-ค่าไฟ', path: '/setting/meters' },
-                    { key: 'g10', label: 'ตั้งค่าการคิดค่าบริการ', path: '/setting/services' },
-                    { key: 'g11', label: 'ตั้งค่าการคิดค่าเช่า', path: '/setting/rent' },
-                ],
-            },
-        ],
-    }, {
-        key: '3',
-        label: 'ระบบ',
-        type: 'group',
-        children: [
-            {
-                key: 'sub3',
-                label: 'system',
-                icon: <MailOutlined />,
-                children: [
-                    { key: 's1', label: 'log', path: '/system/log' },
-                    { key: 's2', label: 'HomePage', path: '/admin/dashboard/home' },
-                    { key: 's3', label: 'MainPage', path: '/admin/dashboard/mainpage' },
-                    { key: 's4', label: 'Option 4', path: '/admin/dashboard/option4' },
-                ],
-            },
-
+            { key: 'billing', icon: <ProfileOutlined />, label: 'ออกบิล', path: '/apartment/billing' },
+            { key: 'payments', icon: <CheckSquareOutlined />, label: 'ตรวจการชำระเงิน', path: '/apartment/payment', badge: 'payments' },
+            { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'จดมิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter' },
         ],
     },
     {
-        key: '4',
-        label: 'หอพัก',
-        type: 'group',
+        key: 'grp-apartment', type: 'group', label: 'ตั้งค่าหอพัก',
         children: [
-            {
-                key: 'sub4',
-                label: 'rental',
-                icon: <MailOutlined />,
-                children: [
-                    { key: 'b1', label: 'ตั้งค่าหอพัก', path: '/apartment/setting' },
-                    { key: 'b2', label: 'บัญชี', path: '/apartment/bank' },
-                    { key: 'b7', label: 'บอท', path: '/apartment/botTelegram' },
-                    { key: 'b3', label: 'ค่าน้ำ-ค่าไฟ', path: '/apartment/meters' },
-                    { key: 'b4', label: 'ค่าบริการ', path: '/apartment/sevices' },
-                    { key: 'b5', label: 'แจ้งชำระ', path: '/apartment/billing' },
-                    { key: 'b6', label: 'ออกบิล', path: '/apartment/payment' },
-
-                ],
-            },
+            { key: 'apartment_setting', icon: <SettingOutlined />, label: 'ข้อมูลหอพัก', path: '/apartment/setting' },
+            { key: 'bank', icon: <BankOutlined />, label: 'บัญชีธนาคาร', path: '/apartment/bank' },
+            { key: 'meters', icon: <ExperimentOutlined />, label: 'อัตราค่าน้ำ-ไฟ', path: '/apartment/meters' },
+            { key: 'services', icon: <TagsOutlined />, label: 'ค่าบริการเพิ่มเติม', path: '/apartment/sevices' },
+            { key: 'bot', icon: <SendOutlined />, label: 'บอท Telegram', path: '/apartment/botTelegram' },
+        ],
+    },
+    {
+        key: 'grp-users', type: 'group', label: 'ผู้ใช้งาน',
+        children: [
+            { key: 'users', icon: <UserOutlined />, label: 'จัดการผู้ใช้งาน', path: '/setting/manageUser' },
+            { key: 'log', icon: <HistoryOutlined />, label: 'บันทึกระบบ', path: '/system/log' },
         ],
     },
 ];
-
-
 
 // เมนูของผู้เช่า — path ต้องตรงกับ route ใน routes.js (/member/homepage, /member/listbills/*)
 export const menuItemsUser = [
@@ -107,3 +64,20 @@ export const menuItemsUser = [
 
 
 
+
+
+/** คืน item ทั้งหมดแบบแบน (ข้ามหัวข้อกลุ่ม) */
+export const flattenMenu = (items) =>
+    items.flatMap((it) => (it.children ? flattenMenu(it.children) : [it])).filter((it) => it.path);
+
+/** หาเมนูที่ตรงกับ URL ปัจจุบัน (path ที่ยาวที่สุดที่เป็น prefix) */
+export const findActiveItem = (items, pathname) => {
+    let best = null;
+    for (const it of flattenMenu(items)) {
+        const p = it.path.replace(/\/+$/, '');
+        if (pathname === p || pathname.startsWith(p + '/')) {
+            if (!best || p.length > best.path.replace(/\/+$/, '').length) best = it;
+        }
+    }
+    return best;
+};

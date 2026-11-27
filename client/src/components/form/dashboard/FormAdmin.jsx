@@ -14,7 +14,9 @@ import AppSidebar from './elements/antd/AppSidebar';
 
 import {toast} from 'react-toastify';
 import sweetalert from 'sweetalert2';
-import {menuItems} from './utilities/menuItems';
+import {findActiveItem, menuItems} from './utilities/menuItems';
+import {useQuery} from '@tanstack/react-query';
+import {getDashboardSummary} from '../../../service/api/dashboard';
 import {ExclamationCircleFilled, SettingOutlined} from "@ant-design/icons";
 
 const {Sider, Content, Header, Footer} = Layout;
@@ -81,11 +83,14 @@ const FormAdmin = () => {
                 if (confirm.isConfirmed) {
                     const userId = user?.userPayLoad?.user?.id
 
-                    const res = await Logout(userId);
-
-                    if (res.status === 201) {
-                        toast.success('logout สำเร็จ')
-                        navigate('/auth/login'); // เปลี่ยนไปยังหน้า Home
+                    // เดิมเช็ค res.status === 201 แต่ server ตอบ 200 จึงไม่เคยพาไปหน้า login
+                    try {
+                        await Logout(userId);
+                        toast.success('ออกจากระบบแล้ว');
+                    } catch (err) {
+                        console.warn('logout failed:', err?.message || err);
+                    } finally {
+                        navigate('/auth/login', {replace: true});
                     }
                 }
                 return; // ออกจาก function ทันทีหลังจาก logout
@@ -124,6 +129,30 @@ const FormAdmin = () => {
 
 
     const missingApartment = useMemo(() => !apartmentData?.result, [apartmentData]);
+
+    // ตัวนับสลิปรอตรวจบนเมนู (ใช้ query เดียวกับหน้า "ภาพรวม")
+    const {data: summary} = useQuery({
+        queryKey: ['dashboardSummary', currentApartmentId],
+        queryFn: () => getDashboardSummary(currentApartmentId),
+        enabled: !!currentApartmentId && !missingApartment,
+        refetchInterval: 60_000,
+    });
+    const badges = {payments: summary?.result?.pendingSlips?.count || 0};
+
+    // ชื่อหน้าปัจจุบันบน header (จากเมนูที่ตรงกับ URL)
+    const pageTitle = findActiveItem(menuItems, location.pathname)?.label;
+
+    const sidebarProps = {
+        handleMenuClick,
+        menuItems,
+        onOpenChange,
+        openKeys,
+        user,
+        apartments,
+        currentApartmentId,
+        onApartmentChange: SetCurrentApartment,
+        badges,
+    };
 
     // ✅ กัน modal เด้งซ้ำ / กัน data กระพริบ
     const shownRef = useRef(false);
@@ -226,14 +255,7 @@ const FormAdmin = () => {
                 // Mobile Layout: Menu on top
                 <Box sx={{display: "flex", flexDirection: "column", flexGrow: 1}}>
                     {/* Mobile Sidebar (renders its own sticky header + Drawer menu) */}
-                    <AppSidebar
-                        handleMenuClick={handleMenuClick}
-                        collapsed={false}
-                        menuItems={menuItems}
-                        onOpenChange={onOpenChange}
-                        openKeys={openKeys}
-                        user={user}
-                    />
+                    <AppSidebar {...sidebarProps} collapsed={false}/>
 
                     {/* Mobile Content — offset below the sticky header */}
                     <Box sx={{
@@ -254,23 +276,14 @@ const FormAdmin = () => {
                 // Desktop Layout: Sidebar on left
                 <Box sx={{display: "flex", flexGrow: 1}}>
                     <Layout>
-                        <AppSidebar
-                            handleMenuClick={handleMenuClick}
-                            collapsed={collapsed}
-                            menuItems={menuItems}
-                            onOpenChange={onOpenChange}
-                            openKeys={openKeys}
-                            user={user}
-                        />
+                        <AppSidebar {...sidebarProps} collapsed={collapsed}/>
                         <Layout>
                             <AppHeader
                                 setCollapsed={setCollapsed}
                                 collapsed={collapsed}
                                 colorBg={colorBgContainer}
                                 apartmentData={apartmentData}
-                                apartments={apartments}
-                                currentApartmentId={currentApartmentId}
-                                onApartmentChange={SetCurrentApartment}
+                                title={missingApartment ? 'กรุณาตั้งค่าอพาร์ทเมนต์ของคุณ' : pageTitle}
                             />
                             <AppContent
                                 colorBg={colorBgContainer}
