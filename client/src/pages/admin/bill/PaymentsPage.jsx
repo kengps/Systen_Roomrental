@@ -7,11 +7,12 @@ import {
     HourglassOutlined,
     PrinterOutlined,
     RedoOutlined,
+    RightOutlined,
     SendOutlined,
     UnorderedListOutlined
 } from '@ant-design/icons';
 import {useQuery} from '@tanstack/react-query';
-import {Button, ConfigProvider, DatePicker, Space, Table, Tooltip, Typography} from 'antd';
+import {Button, ConfigProvider, DatePicker, Empty, Pagination, Segmented, Space, Spin, Table, Tooltip, Typography} from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
 import buddhistEra from 'dayjs/plugin/buddhistEra';
@@ -189,6 +190,8 @@ export default function PaymentsPage() {
 
     const [isSameAmount, setIsSameAmount] = useState(true);
     const [isNotifyAllLoading, setIsNotifyAllLoading] = useState(false);
+    // แท็บสถานะ (ค่าเริ่มต้น = รอตรวจ เพราะเป็นงานที่ต้องทำก่อน)
+    const [statusTab, setStatusTab] = useState('waiting');
 
 
     const match = matchPath("/apartment/payment/:paymentId", pathname);
@@ -909,6 +912,51 @@ export default function PaymentsPage() {
         },
     ];
 
+    // --- แท็บสถานะ + การ์ดรายการ (แทนตารางเดิม) ---
+    const STATUS_MAP = {
+        pending: {tone: 'soft', label: 'รอดำเนินการ', icon: <ClockCircleOutlined/>},
+        waiting: {tone: 'soft', label: 'รอการตรวจสอบ', icon: <HourglassOutlined/>},
+        completed: {tone: 'ok', label: 'ชำระแล้ว', icon: <CheckCircleOutlined/>},
+        failed: {tone: 'bad', label: 'ชำระไม่สำเร็จ', icon: <CloseCircleOutlined/>},
+        refunded: {tone: 'neutral', label: 'คืนเงินแล้ว', icon: <RedoOutlined/>},
+        outstanding: {tone: 'bad', label: 'ค้างชำระ', icon: <CloseCircleOutlined/>},
+        rejected: {tone: 'bad', label: 'ปฏิเสธการชำระ', icon: <CloseCircleOutlined/>},
+    };
+    const TAB_GROUP = {
+        waiting: ['waiting', 'pending'],
+        completed: ['completed'],
+        rejected: ['rejected', 'failed', 'cancelled'],
+    };
+    // รอบบิล: ใช้ billingPeriod จากบิลโดยตรง (เดิม parse จากข้อความ description ซึ่งรูปแบบไม่ตรง → "ไม่ระบุ")
+    const TH_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    const periodLabel = (record) => {
+        const bp = record.billId?.billingPeriod;
+        if (bp?.month) return `${TH_MONTHS[Number(bp.month)] || bp.month} ${bp.year || ''}`.trim();
+        const m = /([ก-๙]+)\/(\d{4})/.exec(record.description || '');
+        if (m) return `${m[1]} ${m[2]}`;
+        return '-';
+    };
+    const inTab = (bill, tab) => tab === 'all' || (TAB_GROUP[tab] || []).includes(String(bill.paymentStatus || '').trim());
+    const tabCount = (tab) => filteredData.filter((b) => inTab(b, tab)).length;
+    // รอตรวจ: เก่าสุดขึ้นก่อน (ต้องทำก่อน) / อื่นๆ: ล่าสุดขึ้นก่อน
+    const shownPayments = filteredData
+        .filter((b) => inTab(b, statusTab))
+        .sort((a, b) => statusTab === 'waiting'
+            ? dayjs(a.paymentDate).unix() - dayjs(b.paymentDate).unix()
+            : dayjs(b.paymentDate).unix() - dayjs(a.paymentDate).unix());
+
+    const cardsCss = `
+.pp-tabs { max-width: 100%; overflow-x: auto; }
+.pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pp-card { background: ${C.card}; border: 1px solid ${C.line}; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; transition: border-color .15s ease; }
+.pp-card:hover { border-color: ${C.primary}; }
+.pp-card-main { width: 100%; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pp-card-main:focus-visible { outline: 3px solid ${C.primarySoftLine}; outline-offset: -3px; }
+.pp-card-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.pp-card-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid ${C.line}; background: ${C.sunken}; }
+.pp-card-actions .ant-btn { flex: 1 1 120px; }
+`;
+
     // --- Error handling ---
     if (error) {
         console.error('Error loading payments:', error);
@@ -924,13 +972,13 @@ export default function PaymentsPage() {
                     {/* PageHeader */}
                     <header className="pp-banner">
                         <div className="pp-banner-icon" aria-hidden="true">
-                            <AuditOutlined style={{fontSize: '24px', color: '#059669'}}/>
+                            <AuditOutlined style={{fontSize: '24px', color: C.primary}}/>
                         </div>
                         <div className="pp-banner-text">
                             <h1 className="pp-banner-title">ตรวจการชำระเงิน</h1>
-                            <p className="pp-banner-sub">สำหรับห้องที่ชำระบิลแล้ว</p>
+                            <p className="pp-banner-sub">ตรวจสลิปที่ผู้เช่าส่งมา แล้วยืนยันเพื่อออกใบเสร็จ</p>
                         </div>
-                        <span className="pp-badge-ink">ชำระแล้ว {completedPaymentsCount} รายการ</span>
+                        <span className="pp-badge-ink">รอตรวจ {tabCount('waiting')} รายการ</span>
                     </header>
 
                     {/* Toolbar */}
@@ -940,7 +988,7 @@ export default function PaymentsPage() {
                             {/* เลือกเดือน */}
                             <div className="pp-toolbar-month">
                                 <label htmlFor="pp-month" className="pp-toolbar-label">
-                                    <CalendarOutlined style={{color: '#059669', marginRight: '6px'}}/>
+                                    <CalendarOutlined style={{color: C.primary, marginRight: '6px'}}/>
                                     เลือกเดือน:
                                 </label>
                                 <DatePicker
@@ -978,29 +1026,96 @@ export default function PaymentsPage() {
                         </div>
                     </section>
 
-                    {/* --- Data Table --- */}
+                    {/* --- รายการชำระเงิน: แท็บสถานะ + การ์ด --- */}
+                    <style>{cardsCss}</style>
                     <section className="pp-section">
-                        <div className="pp-section-head">
-              <span className="pp-section-icon" aria-hidden="true">
-                <UnorderedListOutlined style={{fontSize: '20px', color: '#059669'}}/>
-              </span>
-                            <h2 className="pp-section-title">รายการชำระเงิน</h2>
+                        <div className="pp-section-head" style={{justifyContent: 'space-between', flexWrap: 'wrap', gap: 12}}>
+                            <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+                                <span className="pp-section-icon" aria-hidden="true">
+                                    <UnorderedListOutlined style={{fontSize: '20px', color: C.primary}}/>
+                                </span>
+                                <h2 className="pp-section-title">รายการชำระเงิน</h2>
+                            </div>
+                            <div className="pp-tabs">
+                                <Segmented
+                                    value={statusTab}
+                                    onChange={setStatusTab}
+                                    options={[
+                                        {value: 'waiting', label: `รอตรวจ (${tabCount('waiting')})`},
+                                        {value: 'completed', label: `ยืนยันแล้ว (${tabCount('completed')})`},
+                                        {value: 'rejected', label: `ปฏิเสธ (${tabCount('rejected')})`},
+                                        {value: 'all', label: `ทั้งหมด (${filteredData.length})`},
+                                    ]}
+                                />
+                            </div>
                         </div>
-                        <div className="pp-table-scroll">
-                            <Table
-                                className="pp-table"
-                                loading={isLoading}
-                                columns={columns}
-                                dataSource={filteredData}
-                                rowKey="paymentId"
-                                pagination={paginationInfo}
-                                scroll={{x: 'max-content'}}
+
+                        {isLoading ? (
+                            <div style={{display: 'flex', justifyContent: 'center', padding: 40}}><Spin/></div>
+                        ) : shownPayments.length === 0 ? (
+                            <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description={statusTab === 'waiting' ? 'ไม่มีสลิปรอตรวจในเดือนนี้' : 'ไม่มีรายการ'}
                             />
-                        </div>
+                        ) : (
+                            <div className="pp-cards">
+                                {shownPayments.map((record) => {
+                                    const s = STATUS_MAP[record.paymentStatus] || {tone: 'neutral', label: 'ไม่ทราบสถานะ'};
+                                    const done = record.paymentStatus === 'completed';
+                                    return (
+                                        <article key={record.paymentId} className="pp-card">
+                                            <button
+                                                type="button"
+                                                className="pp-card-main"
+                                                onClick={() => onclickNa(record)}
+                                                aria-label={`ดูรายละเอียด ห้อง ${record.tenantInfo?.roomNumber} ${record.tenantInfo?.name}`}
+                                            >
+                                                <span className="pp-card-row">
+                                                    <span style={{display: 'flex', alignItems: 'center', gap: 10, minWidth: 0}}>
+                                                        <span className="pp-pill pp-room">ห้อง {record.tenantInfo?.roomNumber}</span>
+                                                        <span style={{fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
+                                                            {record.tenantInfo?.name}
+                                                        </span>
+                                                    </span>
+                                                    <RightOutlined style={{color: C.muted, flex: 'none'}}/>
+                                                </span>
+                                                <span className="pp-card-row" style={{alignItems: 'flex-end'}}>
+                                                    <span style={{display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: C.muted}}>
+                                                        <span>บิล {periodLabel(record)}</span>
+                                                        <span>{dayjs(record.paymentDate).locale('th').format('D MMM BB HH:mm น.')}</span>
+                                                    </span>
+                                                    <span style={{fontSize: 20, fontWeight: 700}}>
+                                                        {Number(record.totalAmount || 0).toLocaleString('th-TH')} <span style={{fontSize: 13, fontWeight: 500, color: C.muted}}>บาท</span>
+                                                    </span>
+                                                </span>
+                                                <span className="pp-pill" style={{...statusPill(s.tone), alignSelf: 'flex-start'}}>
+                                                    {s.icon}{s.label}
+                                                </span>
+                                            </button>
+                                            {done && (
+                                                <div className="pp-card-actions">
+                                                    <Button icon={<PrinterOutlined/>} onClick={() => handlePrintReceipt(record)}>
+                                                        พิมพ์ใบเสร็จ
+                                                    </Button>
+                                                    <Button icon={<BellOutlined/>} onClick={() => handleNotifyPayment(record)}>
+                                                        แจ้งผู้เช่า
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {paginationInfo.total > paginationInfo.pageSize && (
+                            <div style={{display: 'flex', justifyContent: 'flex-end', marginTop: 16}}>
+                                <Pagination {...paginationInfo} showQuickJumper={false}/>
+                            </div>
+                        )}
                     </section>
                 </div>
             </div>
-
             {/* --- Drawer Component --- */}
             <PaymentDrawerAdmin
                 open={!!paymentId && !!setPaymentData}

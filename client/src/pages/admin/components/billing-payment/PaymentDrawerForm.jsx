@@ -114,10 +114,20 @@ const underlineMap = {
 const paymentStatusLabel = {
     'completed': 'ชำระครบแล้ว',
     'outstanding': 'ค้างชำระ',
+    'waiting': 'รอการตรวจสอบ',
+    'pending': 'รอดำเนินการ',
+    'rejected': 'ปฏิเสธการชำระ',
+    'cancelled': 'ยกเลิก',
+    'failed': 'ชำระไม่สำเร็จ',
+    'refunded': 'คืนเงินแล้ว',
 };
 const paymentStatusTone = {
     'completed': 'ok',
     'outstanding': 'bad',
+    'waiting': 'warn',
+    'pending': 'warn',
+    'rejected': 'bad',
+    'failed': 'bad',
 };
 
 const partialStatus = (status) => {
