@@ -1,350 +1,196 @@
-import { CopyOutlined, EnvironmentOutlined, HomeOutlined, PhoneOutlined } from '@ant-design/icons';
+import { CopyOutlined, EnvironmentOutlined, HomeOutlined, PhoneOutlined, WalletOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Image, List, message, Space, Typography } from 'antd';
-import { listDataInformations } from '../../../service/api/tenants/informations.api';
+import { Alert, Avatar, Button, ConfigProvider, message, Skeleton } from 'antd';
+import dayjs from 'dayjs';
+import { useNavigate } from 'react-router-dom';
+import { listBillingTenant, listDataInformations } from '../../../service/api/tenants/informations.api';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 
-const { Title, Text } = Typography;
+/* ------------------------------------------------------------------ */
+/* Design tokens (ตาม STYLE_GUIDE.md)                                  */
+/* ------------------------------------------------------------------ */
+const C = {
+    ink: '#0F172A', raised: '#1E2A4A', line: '#E6E8F0', muted: '#5B6478', muted2: '#A5B0C6', chip: '#C7D2FE',
+    sunken: '#F7F8FC', primary: '#4F46E5', soft: '#EEF0FF', softLine: '#C7CCF5', softText: '#3730A3',
+};
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
+const theme = { token: { colorPrimary: C.primary, borderRadius: 12, fontFamily: FONT, controlHeight: 44 } };
+
+const THAI_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const NEEDS_PAYMENT = ['pending', 'unpaid', 'overdue', 'partial', 'outstanding', 'rejected'];
+const PHONE_LABEL = { mobile: 'มือถือ', office: 'สำนักงาน', home: 'บ้าน', fax: 'แฟกซ์' };
+
+
+const css = `
+.ip-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; font-family: ${FONT}; color: ${C.ink}; }
+.ip-banner { background: ${C.ink}; border-radius: 20px; padding: 24px 28px; display: flex; gap: 16px; align-items: center; }
+.ip-banner-icon { width: 52px; height: 52px; border-radius: 14px; background: ${C.raised}; color: #A5B4FC; font-size: 24px;
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.ip-title { margin: 0; font-size: 26px; font-weight: 700; color: #fff; line-height: 1.3; word-break: break-word; }
+.ip-chip { background: ${C.raised}; color: ${C.chip}; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+.ip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.ip-card { background: #fff; border: 1px solid ${C.line}; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.ip-h { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.ip-h-icon { width: 36px; height: 36px; border-radius: 10px; background: ${C.soft}; color: ${C.primary}; display: flex; align-items: center; justify-content: center; }
+.ip-bank { border: 1px solid ${C.line}; background: ${C.sunken}; border-radius: 16px; padding: 14px; display: flex; align-items: center; gap: 12px; }
+.ip-phone { min-height: 48px; box-sizing: border-box; border: 1px solid ${C.softLine}; background: ${C.soft}; color: ${C.softText};
+  border-radius: 12px; padding: 0 14px; display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 15px; font-weight: 600; }
+.ip-phone:hover { border-color: ${C.primary}; color: ${C.softText}; }
+.ip-pill { border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; background: #FEF1DC; color: #92400E; }
+.ip-wrap a:focus-visible, .ip-wrap button:focus-visible { outline: 3px solid ${C.softLine}; outline-offset: 2px; }
+@media (max-width: 640px) { .ip-banner { padding: 20px; } .ip-title { font-size: 22px; } }
+`;
+
+const Section = ({ icon, title, children }) => (
+    <section className="ip-card">
+        <h2 className="ip-h"><span className="ip-h-icon" aria-hidden="true">{icon}</span>{title}</h2>
+        {children}
+    </section>
+);
 
 // --- Component ---
 const ApartmentInformations = () => {
+    const navigate = useNavigate();
+    const { user } = persistMiddleware();
+    const accountId = user?.userPayLoad?.user?.id;
 
-    const { user } = persistMiddleware()
-    const accountId = user?.userPayLoad?.user?.id
-
-    // ไม่ได้ใช้ useQuery ในตัวอย่างนี้ แต่แสดงให้เห็นว่าสามารถนำไปปรับใช้ได้
     const { data, isLoading, isError } = useQuery({
         queryKey: ['listInformations'],
         queryFn: () => listDataInformations(accountId),
-        enabled: !!accountId
+        enabled: !!accountId,
     });
 
-    if (isLoading) return <p>กำลังโหลด...</p>;
-    if (isError) return <p>โหลดข้อมูลหอพักไม่สำเร็จ</p>;
+    // บิลที่ยังต้องชำระ (ใช้ query key เดียวกับหน้า "ชำระค่าเช่า")
+    const { data: bills = [] } = useQuery({
+        queryKey: ['listBilling', accountId],
+        queryFn: () => listBillingTenant(accountId),
+        select: (res) => res?.data?.result || [],
+        enabled: !!accountId,
+    });
+
+    if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
+    if (isError) return <Alert type="error" showIcon message="โหลดข้อมูลหอพักไม่สำเร็จ" />;
 
     const { apartment, bank = [], room } = data?.data?.informations || {};
     if (!apartment) {
-        return <Card><Text type="secondary">ยังไม่มีข้อมูลหอพักของคุณ กรุณาติดต่อผู้ดูแลหอพัก</Text></Card>;
+        return <Alert type="info" showIcon message="ยังไม่มีข้อมูลหอพักของคุณ" description="กรุณาติดต่อผู้ดูแลหอพัก" />;
     }
 
-    const banks = [
-        { _id: 'promptpay_mock', bankKey: 'promptpay', accountNumber: '081-234-5678', accountName: 'พร้อมเพย์: นายสมชาย ใจดี', branch: 'N/A' },
-        { _id: 'bbl_mock', bankKey: 'bbl', accountNumber: '987-654321-0', accountName: 'นายสมชาย ใจดี', branch: 'สาขา บางกะปิ' },
-        { _id: 'kbank_mock', bankKey: 'kbank', accountNumber: '123-456789-0', accountName: 'นายประเสริฐ เรืองมณี', branch: 'สาขา เสรีไทย' },
-    ]
+    const dueBills = bills
+        .filter((b) => NEEDS_PAYMENT.includes(String(b.status || '').trim()))
+        .sort((a, b) => ((a.billingPeriod?.year || 0) * 100 + (a.billingPeriod?.month || 0)) - ((b.billingPeriod?.year || 0) * 100 + (b.billingPeriod?.month || 0)));
+    const nextBill = dueBills[0];
+    const nextAmount = nextBill
+        ? (Number(nextBill.totalAmount) || 0) + (Number(nextBill.penaltyAmount) || 0) - (Number(nextBill.paidAmount) || 0)
+        : 0;
+
+    const address = [
+        apartment.addressLine,
+        apartment.tambon && `ต.${apartment.tambon}`,
+        apartment.amphure && `อ.${apartment.amphure}`,
+        apartment.province && `จ.${apartment.province}`,
+        apartment.zipCode,
+    ].filter(Boolean).join(' ');
+    const phones = (apartment.phones || []).filter((p) => p.number);
 
     const handleCopy = (text) => {
-        navigator.clipboard.writeText(text);
-        message.success(`คัดลอกเลขที่บัญชี: ${text} แล้ว`);
+        navigator.clipboard.writeText(String(text || ''));
+        message.success(`คัดลอกเลขที่บัญชี ${text} แล้ว`);
     };
 
     return (
-        <div style={{
-            background: '#f0f2f5',
-            padding: window.innerWidth <= 768 ? '8px' : '24px', // responsive padding
-            minHeight: '100vh',
-            width: '100%',
-            boxSizing: 'border-box'
-        }}>
-            <Card
-                style={{
-                    maxWidth: window.innerWidth <= 768 ? '100%' : '800px', // responsive max width
-                    width: '100%',
-                    margin: '0 auto',
-                    padding: 0,
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-                    boxSizing: 'border-box'
-                }}
-                styles={{ body: { padding: 0 } }}
-            >
-                <Image
-                    width="100%"
-                    src={`/icons/apartments/detail-header.jpg`}
-                    preview={false}
-                    alt="Apartment Banner"
-                    style={{
-                        height: 'auto',
-                        maxHeight: '200px', // จำกัดความสูงสำหรับมือถือ
-                        objectFit: 'cover'
-                    }}
-                />
-
-                <div style={{
-                    padding: window.innerWidth <= 768 ? '12px' : '24px', // responsive padding
-                    width: '100%',
-                    boxSizing: 'border-box'
-                }}>
-                    <Title
-                        level={3}
-                        style={{
-                            textAlign: 'center',
-                            marginTop: 0,
-                            fontSize: window.innerWidth <= 768 ? '18px' : '24px', // responsive font size
-                            lineHeight: 1.4,
-                            marginBottom: window.innerWidth <= 768 ? '12px' : '16px',
-                            wordBreak: 'break-word',
-                            hyphens: 'auto'
-                        }}
-                    >
-                        {apartment.apartmentName}{room?.roomNumber ? ` (ห้อง ${room.roomNumber})` : ''}
-                    </Title>
-
-                    <Space
-                        direction="vertical"
-                        style={{
-                            width: '100%',
-                            marginBottom: window.innerWidth <= 768 ? '16px' : '24px'
-                        }}
-                        size="small"
-                    >
-                        <div style={{
-                            fontSize: window.innerWidth <= 768 ? '13px' : '14px', // responsive font size
-                            lineHeight: 1.5,
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            width: '100%'
-                        }}>
-                            <EnvironmentOutlined style={{
-                                marginRight: window.innerWidth <= 768 ? 6 : 8,
-                                marginTop: 2,
-                                flexShrink: 0,
-                                fontSize: window.innerWidth <= 768 ? '13px' : '14px'
-                            }} />
-                            <span style={{
-                                flex: 1,
-                                wordBreak: 'break-word',
-                                whiteSpace: 'normal',
-                                hyphens: 'auto',
-                                overflowWrap: 'break-word'
-                            }}>
-                                {apartment.addressLine}
-                            </span>
+        <ConfigProvider theme={theme}>
+            <style>{css}</style>
+            <div className="ip-wrap">
+                <div className="ip-banner">
+                    <span className="ip-banner-icon"><HomeOutlined /></span>
+                    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <h1 className="ip-title">{apartment.apartmentName}</h1>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {room?.roomNumber && <span className="ip-chip">ห้อง {room.roomNumber}</span>}
+                            {room?.floor != null && <span className="ip-chip">ชั้น {room.floor}</span>}
                         </div>
+                    </div>
+                </div>
 
-                        {apartment?.phones && apartment?.phones.length > 0 ? (
-                            <div style={{
-                                fontSize: window.innerWidth <= 768 ? '13px' : '14px',
-                                lineHeight: 1.5,
-                                width: '100%'
-                            }}>
-                                {apartment.phones
-                                    .filter((item) => item.number)
-                                    .map((item, index, arr) => {
-                                        let label = null;
+                {nextBill ? (
+                    <section className="ip-card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <h2 className="ip-h" style={{ gap: 0 }}>บิลที่ต้องชำระ</h2>
+                            <span className="ip-pill">{dueBills.length > 1 ? `ค้าง ${dueBills.length} บิล` : 'รอชำระ'}</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                            <span style={{ fontSize: 32, fontWeight: 700 }}>{(Number(nextAmount) || 0).toLocaleString('th-TH')}</span>
+                            <span style={{ fontSize: 15, color: C.muted }}>บาท</span>
+                        </div>
+                        <span style={{ fontSize: 14, color: C.muted }}>
+                            รอบบิล {THAI_MONTHS[nextBill.billingPeriod?.month] || ''} {nextBill.billingPeriod?.year || ''}
+                            {nextBill.dueDate ? ` · ครบกำหนด ${dayjs(nextBill.dueDate).format('DD/MM/YYYY')}` : ''}
+                        </span>
+                        <Button
+                            type="primary"
+                            size="large"
+                            icon={<WalletOutlined />}
+                            onClick={() => navigate(`/member/listbills/bills/${nextBill.billId || nextBill._id}`)}
+                            style={{ fontWeight: 600 }}
+                        >
+                            ชำระค่าเช่า
+                        </Button>
+                    </section>
+                ) : (
+                    <section className="ip-card" style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <span style={{ fontSize: 15, color: '#166534', fontWeight: 600 }}>ไม่มีบิลค้างชำระ</span>
+                    </section>
+                )}
 
-                                        if (item.type === "mobile") {
-                                            label = <PhoneOutlined style={{
-                                                marginRight: 4,
-                                                fontSize: window.innerWidth <= 768 ? '13px' : '14px'
-                                            }} />;
-                                        } else if (item.type === "office") {
-                                            label = <HomeOutlined style={{
-                                                marginRight: 4,
-                                                fontSize: window.innerWidth <= 768 ? '13px' : '14px'
-                                            }} />;
-                                        } else if (item.type === "fax") {
-                                            label = <span style={{
-                                                marginRight: 4,
-                                                fontSize: window.innerWidth <= 768 ? '13px' : '14px'
-                                            }}>โทร.แฟกซ์</span>;
-                                        }
-
-                                        return (
-                                            <div
-                                                key={index}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    marginBottom: index < arr.length - 1 ? '4px' : 0,
-                                                    width: '100%'
-                                                }}
-                                            >
-                                                {label}
-                                                <span style={{
-                                                    wordBreak: 'break-all',
-                                                    fontSize: window.innerWidth <= 768 ? '13px' : '14px'
-                                                }}>
-                                                    {item.number}
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
+                <div className="ip-grid">
+                    <Section icon={<EnvironmentOutlined />} title="ที่อยู่และติดต่อ">
+                        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.7 }}>{address || '-'}</p>
+                        {phones.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {phones.map((p, i) => (
+                                    <a key={i} className="ip-phone" href={`tel:${String(p.number).replace(/[^\d+]/g, '')}`}>
+                                        <PhoneOutlined aria-hidden="true" />
+                                        {PHONE_LABEL[p.type] || 'โทร'} · {p.number}
+                                    </a>
+                                ))}
                             </div>
                         ) : (
-                            <Text type="secondary" style={{
-                                fontSize: window.innerWidth <= 768 ? "11px" : "12px"
-                            }}>
-                                ไม่มีเบอร์โทร
-                            </Text>
+                            <span style={{ fontSize: 14, color: C.muted }}>ยังไม่มีเบอร์ติดต่อ</span>
                         )}
-                    </Space>
-                </div>
+                    </Section>
 
-                <div style={{
-                    padding: window.innerWidth <= 768 ? '0 12px 12px 12px' : '0 24px 24px 24px',
-                    width: '100%',
-                    boxSizing: 'border-box'
-                }}>
-                    <Card
-                        type="inner"
-                        title={
-                            <Title
-                                level={4}
-                                style={{
-                                    margin: 0,
-                                    fontSize: window.innerWidth <= 768 ? '15px' : '18px'
-                                }}
-                            >
-                                บัญชีธนาคารหอพัก
-                            </Title>
-                        }
-                        styles={{
-                            body: {
-                                padding: window.innerWidth <= 768 ? '8px' : '16px',
-                                width: '100%',
-                                boxSizing: 'border-box'
-                            }
-                        }}
-                    >
-                        <List
-                            itemLayout="horizontal"
-                            dataSource={bank}
-                            split={false}
-                            style={{ width: '100%' }}
-                            renderItem={(item) => {
-                                const isMobile = window.innerWidth <= 768;
-
-                                if (isMobile) {
-                                    // Mobile Layout
-                                    return (
-                                        <List.Item
-                                            style={{
-                                                padding: '8px 0',
-                                                display: 'block',
-                                                width: '100%'
-                                            }}
-                                        >
-                                            <div style={{
-                                                display: 'flex',
-                                                alignItems: 'flex-start',
-                                                gap: '8px',
-                                                marginBottom: '8px',
-                                                width: '100%'
-                                            }}>
-                                                <Avatar
-                                                    src={`/icons/banks/${item.bankKey.toUpperCase()}.png`}
-                                                    shape="square"
-                                                    size={36}
-                                                    style={{ flexShrink: 0 }}
-                                                />
-                                                <div style={{
-                                                    flex: 1,
-                                                    minWidth: 0,
-                                                    overflow: 'hidden'
-                                                }}>
-                                                    <div style={{
-                                                        fontSize: '13px',
-                                                        fontWeight: 'bold',
-                                                        wordBreak: 'break-all',
-                                                        lineHeight: 1.3,
-                                                        marginBottom: '2px'
-                                                    }}>
-                                                        {item.accountNumber}
-                                                    </div>
-                                                    <div style={{
-                                                        fontSize: '11px',
-                                                        color: '#666',
-                                                        lineHeight: 1.3,
-                                                        wordBreak: 'break-word'
-                                                    }}>
-                                                        ชื่อบัญชี: {item.accountName}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <Button
-                                                icon={<CopyOutlined />}
-                                                onClick={() => handleCopy(item.accountNumber)}
-                                                size="small"
-                                                style={{
-                                                    fontSize: '11px',
-                                                    height: '28px',
-                                                    width: '100%'
-                                                }}
-                                            >
-                                                คัดลอกเลขที่บัญชี
-                                            </Button>
-                                        </List.Item>
-                                    );
-                                } else {
-                                    // Desktop Layout
-                                    return (
-                                        <List.Item
-                                            style={{
-                                                padding: '12px 0',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '12px'
-                                            }}
-                                            actions={[
-                                                <Button
-                                                    key="copy"
-                                                    icon={<CopyOutlined />}
-                                                    onClick={() => handleCopy(item.accountNumber)}
-                                                    size="small"
-                                                    style={{
-                                                        fontSize: '12px',
-                                                        minWidth: '80px'
-                                                    }}
-                                                >
-                                                    Copy
-                                                </Button>
-                                            ]}
-                                        >
-                                            <List.Item.Meta
-                                                avatar={
-                                                    <Avatar
-                                                        src={`/icons/banks/${item.bankKey.toUpperCase()}.png`}
-                                                        shape="square"
-                                                        size={48}
-                                                        style={{ flexShrink: 0 }}
-                                                    />
-                                                }
-                                                title={
-                                                    <Text
-                                                        strong
-                                                        style={{
-                                                            fontSize: '16px',
-                                                            wordBreak: 'break-all',
-                                                            lineHeight: 1.3
-                                                        }}
-                                                    >
-                                                        {item.accountNumber}
-                                                    </Text>
-                                                }
-                                                description={
-                                                    <Text style={{
-                                                        fontSize: '14px',
-                                                        color: '#666',
-                                                        lineHeight: 1.3,
-                                                        wordBreak: 'break-word'
-                                                    }}>
-                                                        ชื่อบัญชี: {item.accountName}
-                                                    </Text>
-                                                }
-                                                style={{
-                                                    flex: 1,
-                                                    minWidth: 0
-                                                }}
-                                            />
-                                        </List.Item>
-                                    );
-                                }
-                            }}
-                        />
-                    </Card>
+                    <Section icon={<WalletOutlined />} title="บัญชีสำหรับโอนเงิน">
+                        {bank.length === 0 ? (
+                            <span style={{ fontSize: 14, color: C.muted }}>ยังไม่มีข้อมูลบัญชี</span>
+                        ) : bank.map((item) => (
+                            <div key={item._id} className="ip-bank">
+                                <Avatar
+                                    src={item.bankKey ? `/icons/banks/${String(item.bankKey).toUpperCase()}.png` : undefined}
+                                    shape="square"
+                                    size={40}
+                                    style={{ flex: 'none', background: C.raised, borderRadius: 10 }}
+                                >
+                                    {String(item.bankKey || '?').slice(0, 2).toUpperCase()}
+                                </Avatar>
+                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                    <span style={{ fontSize: 13, color: C.muted }}>{String(item.bankKey || '').toUpperCase()}</span>
+                                    <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: 0.5, wordBreak: 'break-all' }}>{item.accountNumber}</span>
+                                    <span style={{ fontSize: 13, color: C.muted }}>{item.accountName}</span>
+                                </div>
+                                <Button
+                                    aria-label="คัดลอกเลขบัญชี"
+                                    icon={<CopyOutlined />}
+                                    onClick={() => handleCopy(item.accountNumber)}
+                                    style={{ width: 44, height: 44, flex: 'none', background: C.soft, borderColor: C.softLine, color: C.softText }}
+                                />
+                            </div>
+                        ))}
+                    </Section>
                 </div>
-            </Card>
-        </div>
+            </div>
+        </ConfigProvider>
     );
 };
 
