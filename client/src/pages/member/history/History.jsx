@@ -32,6 +32,7 @@ const STATUS = {
     overdue: { bg: '#FFE4E9', fg: '#9F1239', text: 'เกินกำหนด' },
     rejected: { bg: '#FFE4E9', fg: '#9F1239', text: 'ถูกปฏิเสธ' },
     cancelled: { bg: '#F1F3F9', fg: '#5B6478', text: 'ยกเลิก' },
+    recalled: { bg: '#E6EEFF', fg: '#1E40AF', text: 'กำลังแก้ไข' },
 };
 const METHOD = { transfer: 'โอนเงิน', cash: 'เงินสด', card: 'บัตร', cheque: 'เช็ค' };
 
@@ -128,7 +129,11 @@ const History = () => {
                                     <span className="hs-pill" style={{ background: st.bg, color: st.fg }}>{st.text}</span>
                                 </span>
                                 <span className="hs-row" style={{ fontSize: 14, color: C.muted }}>
-                                    <span>ชำระ {num(b.paidAmount)} / {num(total)} บาท</span>
+                                    <span>
+                                        {String(b.status || '').trim() === 'recalled'
+                                            ? 'เจ้าของหอกำลังแก้ไขบิลนี้'
+                                            : `ชำระ ${num(b.paidAmount)} / ${num(total)} บาท${Number(b.revision) > 1 ? ' · ฉบับแก้ไข' : ''}`}
+                                    </span>
                                     <DownOutlined style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
                                 </span>
                             </button>

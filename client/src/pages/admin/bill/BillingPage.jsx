@@ -21,6 +21,7 @@ import { toast } from 'react-toastify';
 import { createBilling, getBilling, getDataBill } from "../../../service/api/bill";
 import persistMiddleware from "../../../service/zustand/middleware/persistMiddleware";
 import BillingForm from "../components/billing-payment/BillingForm";
+import IssuedBills from "../components/billing-payment/IssuedBills";
 
 dayjs.extend(buddhistEra);
 dayjs.locale("th");
@@ -723,6 +724,10 @@ export default function BillingSystem() {
         otherAmount={otherAmount}
         setOtherAmount={setOtherAmount}
       />
+      {/* บิลที่ออกแล้ว: ดึงกลับ → แก้ไข → ส่งใหม่ */}
+      <div style={{ padding: "0 16px 48px" }}>
+        <IssuedBills accountId={accountId} apartmentId={currentApartmentId} tenants={detailTenant || []} />
+      </div>
     </>
   );
 }

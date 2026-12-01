@@ -13,6 +13,8 @@ const NotificationSchema = new Schema({
             'payment_confirmed',    // payment ได้รับการยืนยัน
             'payment_rejected',     // payment ถูกปฏิเสธ
             'bill_generated',       // บิลใหม่ออกแล้ว
+            'bill_recalled',        // เจ้าของดึงบิลกลับเพื่อแก้ไข
+            'bill_revised',         // ส่งบิลฉบับแก้ไขแล้ว
             'bill_due_reminder',    // แจ้งเตือนครบกำหนด
             'bill_overdue',         // เกินกำหนดชำระ
             'partial_payment'       // แจ้งชำระบางส่วน

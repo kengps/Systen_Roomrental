@@ -177,6 +177,9 @@ exports.confirmPayments = handleRequestError(async (c) => {
     if (bill.status === 'paid') {
         return c.json({ status: 400, message: 'บิลนี้ชำระครบแล้ว' }, 400)
     }
+    if (String(bill.status || '').trim() === 'recalled') {
+        return c.json({ status: 409, message: 'บิลนี้อยู่ระหว่างแก้ไข ส่งบิลฉบับใหม่ก่อนจึงจะยืนยันการชำระได้' }, 409)
+    }
     const outstanding = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0) - (Number(bill.paidAmount) || 0)
     const remainingAfter = outstanding - paymentAmount
     const isFullPayment = remainingAfter <= 0

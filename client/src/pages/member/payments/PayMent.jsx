@@ -45,6 +45,8 @@ const getStatusInfo = (status) => {
                 color: 'info',
                 icon: <ClockCircleFilled />
             };
+        case 'recalled':
+            return { text: 'กำลังแก้ไขโดยเจ้าของหอ', color: 'info', icon: <ClockCircleFilled /> };
         case 'partial':
             return { text: 'ชำระบางส่วน', color: 'warning', icon: <DollarCircleOutlined /> };
         case 'overdue':
@@ -397,6 +399,8 @@ export const PayMent = () => {
     const paymentDueDate = selectedBill?.apartment?.billingSettings?.paymentDueDate
 
     const UNPAID = ['pending', 'waiting', 'outstanding', 'rejected', 'partial', 'overdue', 'unpaid'];
+    // บิลที่เจ้าของดึงกลับไปแก้ไข: ไม่แสดงยอด/รายการ และจ่ายไม่ได้จนกว่าจะส่งฉบับใหม่
+    const isRecalled = (b) => String(b?.status || '').trim() === 'recalled';
     const CAN_PAY = ['pending', 'outstanding', 'rejected', 'partial', 'overdue', 'unpaid'];
     const st = String(selectedBill?.status || '').trim();
     const isPaid = ['paid', 'completed'].includes(st);
@@ -408,7 +412,7 @@ export const PayMent = () => {
 
     const shownBills = data.filter((b) => {
         const s = String(b.status || '').trim();
-        if (filter === 'open') return UNPAID.includes(s);
+        if (filter === 'open') return UNPAID.includes(s) || s === 'recalled';
         if (filter === 'paid') return ['paid', 'completed'].includes(s);
         return true;
     });
@@ -466,7 +470,14 @@ export const PayMent = () => {
                                             <span>ครบกำหนด {bill.dueDate ? formatDate(bill.dueDate) : '-'}</span>
                                         </span>
                                         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <span style={{ fontSize: 20, fontWeight: 700 }}>{formatCurrency(total)}</span>
+                                            {isRecalled(bill) ? (
+                                                <span style={{ fontSize: 14, fontWeight: 600, color: '#1E40AF' }}>รอบิลฉบับใหม่</span>
+                                            ) : (
+                                                <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                                                    <span style={{ fontSize: 20, fontWeight: 700 }}>{formatCurrency(total)}</span>
+                                                    {Number(bill.revision) > 1 && <span style={{ fontSize: 12, color: '#1E40AF', fontWeight: 600 }}>ฉบับแก้ไข</span>}
+                                                </span>
+                                            )}
                                             <RightOutlined style={{ color: PM.muted }} />
                                         </span>
                                     </span>
@@ -539,7 +550,24 @@ export const PayMent = () => {
                         </div>
 
                         <div className="pm-dbody">
+                            {isRecalled(selectedBill) && (
+                                <section className="pm-card">
+                                    <div className="pm-note">เจ้าของหอดึงบิลนี้กลับเพื่อแก้ไข</div>
+                                    <span style={{ fontSize: 14, color: PM.muted, lineHeight: 1.6 }}>
+                                        ยังไม่ต้องชำระตอนนี้ คุณจะได้รับแจ้งเตือนเมื่อเจ้าของหอส่งบิลฉบับใหม่
+                                        {selectedBill?.recall?.reason ? ` · เหตุผล: ${selectedBill.recall.reason}` : ''}
+                                    </span>
+                                </section>
+                            )}
+                            {!isRecalled(selectedBill) && Number(selectedBill?.revision) > 1 && (
+                                <div className="pm-note">
+                                    บิลฉบับแก้ไข{selectedBill?.resentAt ? ` (ส่งเมื่อ ${formatDate(selectedBill.resentAt)})` : ''}
+                                    {selectedBill?.notes ? ` · ${selectedBill.notes}` : ''}
+                                </div>
+                            )}
+
                             {/* Items */}
+                            {!isRecalled(selectedBill) && (
                             <section className="pm-card">
                                 <h3 className="pm-h">รายการค่าใช้จ่าย</h3>
                                 <Table
@@ -596,6 +624,8 @@ export const PayMent = () => {
                                     <div className="pm-note">ส่งสลิปแล้ว กำลังรอผู้ดูแลตรวจสอบ</div>
                                 )}
                             </section>
+
+                            )}
 
                             {/* Bank accounts + slip upload (เฉพาะบิลที่ต้องชำระ) */}
                             {CAN_PAY.includes(st) && (

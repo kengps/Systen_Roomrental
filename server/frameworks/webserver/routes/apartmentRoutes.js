@@ -20,6 +20,7 @@ const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapt
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
 const {dashboardSummary} = require('../../../adapters/controllers/dashboardController')
+const {recallBill, updateRecalledBill, resendBill} = require('../../../adapters/controllers/billRevisionController')
 
 
 const appApartment = new Hono()
@@ -70,6 +71,12 @@ appApartment.delete('/bank-account/:bankId', auth, adminCheck, scope, ownsDoc('b
 appApartment.post('/billing', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {source: 'body', ownerField: 'owner', optional: true}), addBilling)
 appApartment.get('/data-billing/:accountId', auth, adminCheck, scope, getDataBilling)
 appApartment.get('/billing/:accountId', auth, adminCheck, scope, Billing)
+
+// ดึงบิลกลับ → แก้ไข → ส่งใหม่ (เฉพาะบิลในอพาร์ทเมนท์ของตัวเอง)
+const ownsBill = ownsDoc('Bill', 'billId', {apartmentField: 'apartment'})
+appApartment.post('/bills/:billId/recall', auth, adminCheck, scope, ownsBill, recallBill)
+appApartment.put('/bills/:billId', auth, adminCheck, scope, ownsBill, updateRecalledBill)
+appApartment.post('/bills/:billId/resend', auth, adminCheck, scope, ownsBill, resendBill)
 
 //payment
 appApartment.get('/payments/:accountId', auth, adminCheck, scope, ListPayments)

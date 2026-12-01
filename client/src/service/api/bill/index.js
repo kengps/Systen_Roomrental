@@ -90,3 +90,26 @@ export const canclePayment = async (value) => {
 
 
 };
+// ---- ดึงบิลกลับ → แก้ไข → ส่งใหม่ ----
+// ใช้ axios ตัว default (มี interceptor แนบ token ให้แล้วใน service/api/index.js)
+const API = `${import.meta.env.VITE_REACT_APP_API}`;
+
+// server บางจุดตอบ HTTP 200 แต่ใส่ error ไว้ใน body ({ status: 500, message }) → ถือเป็น error
+const unwrap = (res) => {
+    const d = res?.data;
+    if (d && Number(d.status) >= 400) {
+        const err = new Error(d.message || 'เกิดข้อผิดพลาด');
+        err.response = { status: Number(d.status), data: d };
+        throw err;
+    }
+    return d;
+};
+
+export const recallBill = async (billId, reason) =>
+    unwrap(await axios.post(`${API}/bills/${billId}/recall`, { reason }));
+
+export const updateRecalledBill = async (billId, payload) =>
+    unwrap(await axios.put(`${API}/bills/${billId}`, payload));
+
+export const resendBill = async (billId) =>
+    unwrap(await axios.post(`${API}/bills/${billId}/resend`, {}));

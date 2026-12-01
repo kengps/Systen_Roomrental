@@ -34,8 +34,24 @@ exports.BillingTenant = handleRequestError(async (c) => {
 
     const billings = await ListBillingTenant(accountId)
 
+    // บิลที่เจ้าของดึงกลับไปแก้ไข: ห้ามให้ผู้เช่าเห็นรายการ/ยอดที่กำลังแก้อยู่ (ยังไม่ใช่ฉบับจริง)
+    // และไม่ส่งประวัติฉบับเก่า (revisions) ออกไปฝั่งผู้เช่า
+    const safe = Array.isArray(billings)
+        ? billings.map((b) => {
+            const bill = typeof b?.toObject === 'function' ? b.toObject() : { ...b }
+            delete bill.revisions
+            if (String(bill.status || '').trim() === 'recalled') {
+                bill.items = []
+                bill.totalAmount = 0
+                bill.remainingAmount = 0
+                bill.penaltyAmount = 0
+                bill.notes = undefined
+            }
+            return bill
+        })
+        : billings
 
-    return sendResponseHono(c, 200, 'get billing successfully', billings)
+    return sendResponseHono(c, 200, 'get billing successfully', safe)
 
 
 })
@@ -49,8 +65,12 @@ exports.PayMentsTenant = handleRequestError(async (c) => {
     if (!mongoose.isValidObjectId(billId)) {
         return sendResponseHono(c, 400, 'bill ไม่ถูกต้อง')
     }
-    const bill = await Bill.findById(billId).select('tenant').lean()
+    const bill = await Bill.findById(billId).select('tenant status').lean()
     if (!bill) return sendResponseHono(c, 404, 'Bill not found')
+    // บิลที่เจ้าของดึงกลับไปแก้ไข จ่ายไม่ได้จนกว่าจะส่งฉบับใหม่
+    if (String(bill.status || '').trim() === 'recalled') {
+        return sendResponseHono(c, 409, 'บิลนี้อยู่ระหว่างแก้ไขโดยเจ้าของหอ กรุณารอบิลฉบับใหม่')
+    }
     const bodyTenantId = String(body?.tenant?._id || body?.tenant || '')
     if (bodyTenantId && bodyTenantId !== String(bill.tenant)) {
         return sendResponseHono(c, 403, 'Forbidden: tenant mismatch')

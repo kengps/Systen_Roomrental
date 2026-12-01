@@ -207,9 +207,33 @@ const BillSchema = new Schema({
     // สถานะ
     status: {
         type: String,
-        enum: ['pending', 'waiting', 'outstanding ', 'partial', 'paid', 'overdue', 'cancelled', 'unpaid', 'rejected'],
+        // recalled = เจ้าของดึงบิลกลับเพื่อแก้ไข (ผู้เช่าจ่ายไม่ได้จนกว่าจะส่งใหม่)
+        enum: ['pending', 'waiting', 'outstanding ', 'partial', 'paid', 'overdue', 'cancelled', 'unpaid', 'rejected', 'recalled'],
         default: 'pending'
     },
+    // ---- การดึงกลับ / แก้ไข / ส่งใหม่ ----
+    revision: {
+        type: Number,
+        default: 1,
+    },
+    recall: {
+        at: Date,
+        by: String,
+        reason: { type: String, trim: true },
+    },
+    // ฉบับที่เคยส่งให้ผู้เช่า (เก็บตอนดึงกลับ)
+    revisions: [{
+        revision: Number,
+        items: { type: Array, default: [] },
+        totalAmount: Number,
+        dueDate: Date,
+        notes: String,
+        sentAt: Date,
+        recalledAt: Date,
+        recalledBy: String,
+        reason: String,
+    }],
+    resentAt: Date,
     isCheckPayment: {
         type: String,
         enum: ['noting', 'waiting'],

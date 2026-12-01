@@ -81,6 +81,7 @@ const ApartmentInformations = () => {
         .filter((b) => NEEDS_PAYMENT.includes(String(b.status || '').trim()))
         .sort((a, b) => ((a.billingPeriod?.year || 0) * 100 + (a.billingPeriod?.month || 0)) - ((b.billingPeriod?.year || 0) * 100 + (b.billingPeriod?.month || 0)));
     const nextBill = dueBills[0];
+    const recalledBills = bills.filter((b) => String(b.status || '').trim() === 'recalled');
     const nextAmount = nextBill
         ? (Number(nextBill.totalAmount) || 0) + (Number(nextBill.penaltyAmount) || 0) - (Number(nextBill.paidAmount) || 0)
         : 0;
@@ -137,6 +138,11 @@ const ApartmentInformations = () => {
                         >
                             ชำระค่าเช่า
                         </Button>
+                    </section>
+                ) : recalledBills.length > 0 ? (
+                    <section className="ip-card">
+                        <span style={{ fontSize: 15, color: '#1E40AF', fontWeight: 600 }}>เจ้าของหอกำลังแก้ไขบิล</span>
+                        <span style={{ fontSize: 14, color: C.muted }}>ยังไม่ต้องชำระตอนนี้ คุณจะได้รับแจ้งเตือนเมื่อได้รับบิลฉบับใหม่</span>
                     </section>
                 ) : (
                     <section className="ip-card" style={{ flexDirection: 'row', alignItems: 'center' }}>
