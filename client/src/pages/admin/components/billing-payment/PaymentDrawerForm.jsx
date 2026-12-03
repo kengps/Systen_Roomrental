@@ -203,6 +203,17 @@ const SlipCheckBanner = ({ slipCheck }) => {
     );
 };
 
+// เดือนของบิล: ใช้ billingPeriod ของบิลจริง (เดือน 1-12, ปี พ.ศ.) ถ้าไม่มีค่อยใช้ค่าที่แยกจากคำอธิบาย
+const TH_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const billMonthText = (p) => {
+    const bp = p?.billId?.billingPeriod;
+    if (bp?.month && bp?.year) return `${TH_MONTHS[Number(bp.month)] || bp.month} ${bp.year}`;
+    const f = p?.billingPeriod;
+    if (f?.month && f.month !== 'ไม่ระบุ') return `${f.month} ${f.year ? Number(f.year) + 543 : ''}`.trim();
+    return '-';
+};
+
 const Section = ({ icon, title, children }) => (
     <section className="pda-section">
         {title && (
@@ -458,6 +469,9 @@ const PaymentDrawerAdmin = ({
                             {/* <Descriptions.Item label="ที่อยู่">
                                 {paymentData?.tenantInfo?.address}
                             </Descriptions.Item> */}
+                            <Descriptions.Item label="ค่าเช่าเดือน">
+                                <strong>{billMonthText(paymentData)}</strong>
+                            </Descriptions.Item>
                             <Descriptions.Item label="วันที่ชำระ">
                                 {new Date(paymentData?.paymentDate).toLocaleDateString("th-TH")}
                             </Descriptions.Item>
