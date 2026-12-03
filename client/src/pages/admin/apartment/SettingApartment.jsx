@@ -2,6 +2,7 @@ import {MinusCircleOutlined, PlusOutlined, HomeOutlined, PhoneOutlined, Environm
 import {zodResolver} from '@hookform/resolvers/zod';
 import {Button, ConfigProvider, Form, Input, Select, Typography, Segmented} from 'antd';
 import React, {useEffect, useRef, useState} from 'react';
+import {toast} from 'react-toastify';
 import {Controller, useFieldArray, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
@@ -158,7 +159,8 @@ const schema = z.object({
 const filterThai = (input, option) => (option?.children)?.toLowerCase().includes(input.toLowerCase());
 
 function SettingApartment() {
-    const {user, apartmentData} = persistMiddleware();
+    const {user, apartmentData, currentApartmentId, GetDataApartment} = persistMiddleware();
+    const [saving, setSaving] = useState(false);
     console.log("🚀 ~ SettingApartment ~ apartmentData: ", apartmentData);
     const userId = user?.userPayLoad?.user?.id;
 
@@ -206,15 +208,36 @@ function SettingApartment() {
     const prevAmphureRef = useRef('');
 
     const onSubmit = async (data) => {
+        // ส่ง apartmentId ไปด้วย (เดิมไม่ส่ง → server แก้อพาร์ทเมนท์แรกของเจ้าของแทน ถ้ามีหลายที่)
+        const apartmentId = currentApartmentId || apartmentData?.result?._id;
         const payload = {
             profileId: userId,
+            ...(apartmentId && {apartmentId}),
             ...data,
         };
 
-        console.log('✅ submit payload:', payload);
-        const res = await addressApartmant(payload);
-        console.log('✅ res:', res);
+        setSaving(true);
+        try {
+            const res = await addressApartmant(payload);
+            const saved = res?.result;
+            // อัปเดตข้อมูลใน store → หน้าอื่น (ชื่อหอใน header, ตรวจสลิป) เห็นค่าใหม่ทันที
+            await GetDataApartment(userId, saved?._id || apartmentId);
+            if (saved?._id) {
+                const {apartments = []} = persistMiddleware.getState();
+                persistMiddleware.setState({
+                    apartments: apartments.map((a) => (a._id === saved._id ? {...a, apartmentName: saved.apartmentName} : a)),
+                });
+            }
+            toast.success(isEdit ? 'อัปเดตข้อมูลอพาร์ทเมนท์เรียบร้อย' : 'บันทึกข้อมูลอพาร์ทเมนท์เรียบร้อย');
+        } catch (err) {
+            toast.error(err?.response?.data?.message || err?.message || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+        } finally {
+            setSaving(false);
+        }
     };
+
+    // ข้อมูลไม่ครบ → เดิมกดแล้วเงียบ ตอนนี้แจ้งเตือน
+    const onInvalid = () => toast.warn('กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง ตรวจช่องที่มีขอบสีแดง');
 
     // ✅ Province effect (ไม่ล้างตอน initial load)
     useEffect(() => {
@@ -373,7 +396,7 @@ function SettingApartment() {
                         badge={apartmentData?.result?.apartmentName}
                     />
 
-                    <Form layout="vertical" className="sa-form" onFinish={handleSubmit(onSubmit)} style={{width: '100%'}}>
+                    <Form layout="vertical" className="sa-form" onFinish={handleSubmit(onSubmit, onInvalid)} style={{width: '100%'}}>
                         <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
 
                             {/* ข้อมูลทั่วไป */}
@@ -581,6 +604,7 @@ function SettingApartment() {
                                     type="primary"
                                     htmlType="submit"
                                     size="large"
+                                    loading={saving}
                                     style={{fontWeight: 600, minWidth: 'clamp(140px, 30vw, 200px)'}}
                                 >
                                     {isEdit ? 'อัปเดตข้อมูล' : 'บันทึกข้อมูล'}

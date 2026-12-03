@@ -27,9 +27,15 @@ const getToken = () => {
 
 export const addressApartmant = async (value) => {
 
-    return await axios.post(`${import.meta.env.VITE_REACT_APP_API}/apartment-address`, value, {
+    const token = getToken();
+    const res = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/apartment-address`, value, {
         withCredentials: true, // ส่ง cookie (refreshToken) อัตโนมัติ
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
     })
+    // server ตอบ HTTP 200 แม้ผิดพลาด (status อยู่ใน body) → โยน error ให้หน้าเว็บแจ้งเตือนได้
+    const d = res?.data;
+    if (d && Number(d.status) >= 400) throw new Error(d.message || 'บันทึกไม่สำเร็จ');
+    return d
 
 
 }

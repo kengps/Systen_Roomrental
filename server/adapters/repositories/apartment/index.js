@@ -17,7 +17,11 @@ exports.addressApartment = async (value) => {
         addressLine,
         profileId,
         billingSettings,
+        isSlipCheckEnabled,
     } = value
+
+    // เดิมไม่ได้บันทึก isSlipCheckEnabled เลย → แก้แล้วค่ากลับเป็นค่าเดิมทุกครั้ง
+    const slip = typeof isSlipCheckEnabled === 'boolean' ? { isSlipCheckEnabled } : {};
 
 
     try {
@@ -34,7 +38,8 @@ exports.addressApartment = async (value) => {
                         tambon,
                         zipCode,
                         billingSettings,
-                        phones
+                        phones,
+                        ...slip
                     }
                 },
                 {new: true}
@@ -57,7 +62,8 @@ exports.addressApartment = async (value) => {
                     tambon,
                     zipCode,
                     billingSettings,
-                    phones
+                    phones,
+                    ...slip
                 }
             },
             {new: true, upsert: true}
