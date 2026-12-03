@@ -2,7 +2,7 @@ const {adminCheck} = require('../middleware/adminCheck');
 const {scope, ownsDoc, developerOnly} = require('../middleware/scope');
 const express = require('express')
 const {
-    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount,
+    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount, updateBanksAccount,
     listMyApartments, getMyApartment, createMyApartment
 } = require('../../../adapters/controllers/apartmentController')
 const {Hono} = require('hono')
@@ -66,6 +66,7 @@ appApartment.put('/update-tenancy/:tenantId', auth, adminCheck, scope, ownsDoc('
 appApartment.post('/bank-account', auth, adminCheck, scope, addBankAccount)
 appApartment.get('/bank-account/:accountId', auth, scope, getBanksAccount)
 appApartment.delete('/bank-account/:bankId', auth, adminCheck, scope, ownsDoc('bank', 'bankId'), deleteBanksAccount)
+appApartment.put('/bank-account/:bankId', auth, adminCheck, scope, ownsDoc('bank', 'bankId'), updateBanksAccount)
 
 //bill ดึงข้อมูลที่ต้องใช้ในการแจ้งชำระ
 appApartment.post('/billing', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {source: 'body', ownerField: 'owner', optional: true}), addBilling)

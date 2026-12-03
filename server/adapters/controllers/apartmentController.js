@@ -7,6 +7,7 @@ const {
     BankAccount,
     getBankAccount,
     deleteBankAccountId,
+    updateBankAccountId,
     listApartments,
     getApartmentById,
     createApartment,
@@ -236,7 +237,7 @@ const updateTenancy = handleRequestError(async (c) => {
 
 const addBankAccount = handleRequestError(async (c) => {
 
-    const {accountId, accountName, accountNumber, bankKey, apartmentId} = await c.req.json()
+    const {accountId, accountName, accountNumber, bankKey, apartmentId, API_KEY, BRANCH_ID} = await c.req.json()
 
 
     let ownerId = await findOwner(accountId)
@@ -247,7 +248,8 @@ const addBankAccount = handleRequestError(async (c) => {
         ownerId = accountId
     }
 
-    const db = await BankAccount(ownerId, bankKey, accountNumber, accountName, apartmentId)
+    // เดิมไม่ได้ส่ง API_KEY / BRANCH_ID ไปบันทึก → ตั้งค่า SlipOK แล้วหาย
+    const db = await BankAccount(ownerId, bankKey, accountNumber, accountName, apartmentId, API_KEY, BRANCH_ID)
 
     await SubmitLogs(
         {
@@ -295,15 +297,28 @@ const deleteBanksAccount = handleRequestError(async (c) => {
     await SubmitLogs(
         {
             ipAddress: 0 || '',
-            action: "addBankAccount",
-            actor: "accountId",
+            action: "deleteBankAccount",
+            actor: c.get('user')?.id || '',
             details: bankId
         }
     )
 
 
-    return c.json({message: "delete bank account successfully"})
+    return c.json({status: 200, message: "delete bank account successfully"})
 
+})
+
+// แก้ไขบัญชีธนาคาร (เดิมไม่มี endpoint นี้ หน้าเว็บแก้แค่ในหน้าจอ ไม่ได้บันทึก)
+const updateBanksAccount = handleRequestError(async (c) => {
+    const {bankId} = c.req.param()
+    const body = await c.req.json()
+    const {bankKey, accountNumber, accountName, API_KEY, BRANCH_ID} = body
+
+    const db = await updateBankAccountId(bankId, {bankKey, accountNumber, accountName, API_KEY, BRANCH_ID})
+
+    await SubmitLogs({ipAddress: '', action: "updateBankAccount", actor: c.get('user')?.id || '', details: {bankId, bankKey, accountName}})
+
+    return sendResponseHono(c, 200, "update bank account successfully", db);
 })
 
 
@@ -364,6 +379,6 @@ const createMyApartment = handleRequestError(async (c) => {
 });
 
 module.exports = {
-    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount,
+    addTenants, editTenants, getTenantParent, updateTenancy, addBankAccount, getBanksAccount, deleteBanksAccount, updateBanksAccount,
     listMyApartments, getMyApartment, createMyApartment
 }

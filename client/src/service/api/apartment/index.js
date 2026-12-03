@@ -173,16 +173,27 @@ export const deleteServiceUsage = async (value) => {
 }
 
 
-export const createBankAccount = async (value) => {
+// server ตอบ HTTP 200 แม้ผิดพลาด (status อยู่ใน body) → โยน error ให้หน้าเว็บแจ้งเตือนได้
+const unwrapBody = (res) => {
+    const d = res?.data;
+    if (d && Number(d.status) >= 400) {
+        const err = new Error(d.message || 'บันทึกไม่สำเร็จ');
+        err.response = { status: Number(d.status), data: d };
+        throw err;
+    }
+    return d;
+};
+const authHeaders = () => {
     const token = getToken();
-    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/bank-account`, value, {
-        withCredentials: true,
-        headers: {
-            ...(token && { Authorization: `Bearer ${token}` })
-        }
-    })
-    return re
-}
+    return { withCredentials: true, headers: { ...(token && { Authorization: `Bearer ${token}` }) } };
+};
+
+export const createBankAccount = async (value) =>
+    unwrapBody(await axios.post(`${import.meta.env.VITE_REACT_APP_API}/bank-account`, value, authHeaders()));
+
+export const updateBankAccount = async (bankId, value) =>
+    unwrapBody(await axios.put(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${bankId}`, value, authHeaders()));
+
 export const listBankAccount = async (accountId, apartmentId) => {
     const token = getToken();
     const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${accountId}`, {
@@ -196,12 +207,9 @@ export const listBankAccount = async (accountId, apartmentId) => {
 }
 
 
-export const deleteBankAccount = async (bankId) => {
+export const deleteBankAccount = async (bankId) =>
+    unwrapBody(await axios.delete(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${bankId}`, authHeaders()));
 
-    const re = await axios.delete(`${import.meta.env.VITE_REACT_APP_API}/bank-account/${bankId}`,)
-
-    return re.data
-}
 export const checkSlip = async (values) => {
 
     const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/checkslip`, values)

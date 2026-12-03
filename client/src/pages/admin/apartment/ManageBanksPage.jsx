@@ -13,10 +13,13 @@ const { Option } = Select;
 const banksMap = new Map(allThaiBanks.map(bank => [bank.key, bank]));
 const bankAccountSchema = z.object({
     bank: z.string({ required_error: 'กรุณาเลือกธนาคาร' }).nonempty('กรุณาเลือกธนาคาร'),
-    accountNumber: z.string().nonempty('กรุณากรอกเลขที่บัญชี').min(10, 'เลขที่บัญชีต้องมีอย่างน้อย 10 หลัก'),
+    accountNumber: z.string().trim().nonempty('กรุณากรอกเลขที่บัญชี')
+        .refine((v) => /^[\d\s-]+$/.test(v), 'เลขที่บัญชีใส่ได้เฉพาะตัวเลข (เว้นวรรคหรือขีดได้)')
+        .refine((v) => { const n = v.replace(/\D/g, '').length; return n >= 10 && n <= 15; }, 'เลขที่บัญชีต้องมี 10-15 หลัก'),
     accountName: z.string().nonempty('กรุณากรอกชื่อบัญชี'),
     API_KEY: z.string().optional(),
-    BRANCH_ID: z.number().optional()
+    // ช่อง Input ส่งค่าเป็นข้อความเสมอ (เดิมตั้งเป็น number → กรอกตัวเลขแล้วขึ้น "Expected number, received string")
+    BRANCH_ID: z.string().trim().regex(/^\d*$/, 'Branch ID ต้องเป็นตัวเลขเท่านั้น').optional()
 });
 // --- จบส่วน Mock Data ---
 
@@ -76,7 +79,7 @@ const label = (main, hint) => (
 );
 
 // ✨ ผมขออนุญาตเปลี่ยนชื่อเป็น ManageBanksForm เพื่อให้สื่อว่าเป็นฟอร์มโดยเฉพาะ
-const ManageBanksForm = ({ onFinish, initialValues }) => {
+const ManageBanksForm = ({ onFinish, initialValues, hasApiKey = false }) => {
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const {
         control,
@@ -173,7 +176,7 @@ const ManageBanksForm = ({ onFinish, initialValues }) => {
                 {/* ข้อมูลสำหรับการเช็ค Slip */}
                 <Section icon={<ScanOutlined />} title="ข้อมูลสำหรับตรวจสอบสลิป">
                     <Text className="mbf-hint">
-                        ข้อมูลเหล่านี้จะใช้สำหรับตรวจสอบสลิปการโอนเงินอัตโนมัติ (ไม่บังคับกรอก)
+                        ใช้สำหรับตรวจสอบสลิปอัตโนมัติผ่าน SlipOK (ไม่บังคับกรอก) — ดู API Key และ Branch ID ได้ในหน้าจัดการสาขาของ SlipOK
                     </Text>
 
                     <Form.Item
@@ -188,14 +191,14 @@ const ManageBanksForm = ({ onFinish, initialValues }) => {
                                 <Input
                                     {...field}
                                     className="mbf-mono"
-                                    placeholder="กรอก API Key จากธนาคาร (ถ้ามี)"
+                                    placeholder={hasApiKey ? 'มี API Key อยู่แล้ว — เว้นว่างเพื่อใช้ค่าเดิม' : 'กรอก API Key จาก SlipOK (ถ้ามี)'}
                                 />
                             )}
                         />
                     </Form.Item>
 
                     <Form.Item
-                        label={label('Branch ID', '(รหัสสาขา)')}
+                        label={label('Branch ID', '(รหัสสาขาใน SlipOK)')}
                         validateStatus={errors.BRANCH_ID ? 'error' : ''}
                         help={errors.BRANCH_ID?.message}
                         style={{ marginBottom: 0 }}
@@ -207,7 +210,8 @@ const ManageBanksForm = ({ onFinish, initialValues }) => {
                                 <Input
                                     {...field}
                                     className="mbf-mono"
-                                    placeholder="กรอกรหัสสาขาธนาคาร (ถ้ามี)"
+                                    inputMode="numeric"
+                                    placeholder="เช่น 12345 (ถ้ามี)"
                                 />
                             )}
                         />

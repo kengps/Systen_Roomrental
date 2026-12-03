@@ -253,31 +253,71 @@ exports.getServicesInApartment = async (accountId, apartmentId = null) => {
     }
 
 }
-exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName, apartmentId = null) => {
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+
+// เลขบัญชี: เอาเฉพาะตัวเลข (ผู้ใช้อาจพิมพ์ 123-4-56789-0)
+const cleanAccountNumber = (v) => String(v ?? '').replace(/\D/g, '');
+
+const bankFields = ({ bankKey, accountNumber, accountName, API_KEY, BRANCH_ID }, { keepEmptyKey = false } = {}) => {
+    const out = {};
+    if (bankKey !== undefined) out.bankKey = String(bankKey).trim();
+    if (accountNumber !== undefined) {
+        const digits = cleanAccountNumber(accountNumber);
+        if (digits.length < 10 || digits.length > 15) throw httpError(400, 'เลขที่บัญชีต้องเป็นตัวเลข 10-15 หลัก');
+        out.accountNumber = digits;
+    }
+    if (accountName !== undefined) out.accountName = String(accountName).trim();
+    // API Key: ช่องว่างตอนแก้ไข = ใช้ค่าเดิม (หน้าเว็บไม่แสดง key เดิมกลับมาให้ดู)
+    if (API_KEY !== undefined && (String(API_KEY).trim() !== '' || !keepEmptyKey)) out.API_KEY = String(API_KEY).trim();
+    if (BRANCH_ID !== undefined) {
+        const b = String(BRANCH_ID ?? '').trim();
+        if (b && !/^\d+$/.test(b)) throw httpError(400, 'Branch ID ต้องเป็นตัวเลขเท่านั้น');
+        out.BRANCH_ID = b;
+    }
+    return out;
+};
+
+// ข้อมูลเก่าเก็บเลขบัญชีเป็นตัวเลข ใหม่เป็นข้อความ → unique index มองว่าต่างกัน ต้องเช็คซ้ำเองทั้งสองแบบ
+const assertNoDuplicateNumber = async (digits, exceptId = null) => {
+    if (!digits) return;
+    const n = Number(digits);
+    const exists = await banks.exists({
+        accountNumber: { $in: [digits, ...(Number.isFinite(n) ? [n] : [])] },
+        ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+    });
+    if (exists) throw httpError(409, 'เลขบัญชีนี้มีอยู่ในระบบแล้ว');
+};
+
+const duplicateBank = (error) => error?.code === 11000 && (error.keyPattern?.accountNumber || error.keyValue?.accountNumber);
+
+exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName, apartmentId = null, API_KEY = undefined, BRANCH_ID = undefined) => {
+    const apartment = apartmentId
+        ? await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).select('_id')
+        : await ApartmentSchemaModel.findOne({ owner: ownerId }).sort({ createdAt: 1 }).select('_id');
+    if (!apartment) throw httpError(404, 'ไม่พบอพาร์ทเมนท์');
+
+    const fields = bankFields({ bankKey, accountNumber, accountName, API_KEY, BRANCH_ID });
+    if (!fields.bankKey || !fields.accountName) throw httpError(400, 'กรุณากรอกธนาคารและชื่อบัญชี');
+    await assertNoDuplicateNumber(fields.accountNumber);
     try {
-        const apartment = apartmentId
-            ? await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).select('_id')
-            : await ApartmentSchemaModel.findOne({ owner: ownerId }).sort({ createdAt: 1 }).select('_id');
-
-        if (!apartment) {
-            return sendError('ไม่พบ', 'No apartments');
-        }
-
-        const newBank = new banks({
-            apartmentId: apartment._id,
-            bankKey,
-
-            accountNumber,
-            accountName
-        });
-
-        return await newBank.save();
+        return await new banks({ apartmentId: apartment._id, ...fields }).save();
     } catch (error) {
-        if (error.code === 11000 && error.keyPattern.accountNumber) {
-            return sendError('ซ้ำ', 'Bank Number')
+        if (duplicateBank(error)) throw httpError(409, 'เลขบัญชีนี้มีอยู่ในระบบแล้ว');
+        throw error;
+    }
+};
 
-        }
-        return sendError('เกิดข้อผิดพลาด', error.message || 'Internal server error');
+// แก้ไขบัญชี (route ตรวจแล้วว่าเป็นบัญชีในหอของผู้ใช้ — ownsDoc)
+exports.updateBankAccountId = async (id, body) => {
+    const fields = bankFields(body, { keepEmptyKey: true });
+    await assertNoDuplicateNumber(fields.accountNumber, id);
+    try {
+        const updated = await banks.findOneAndUpdate({ _id: id }, { $set: fields }, { new: true, runValidators: true });
+        if (!updated) throw httpError(404, 'ไม่พบบัญชีธนาคาร');
+        return updated;
+    } catch (error) {
+        if (duplicateBank(error)) throw httpError(409, 'เลขบัญชีนี้มีอยู่ในระบบแล้ว');
+        throw error;
     }
 };
 
@@ -417,7 +457,10 @@ exports.findBankNumber = async (accountNumber) => {
 
     try {
 
-        return await banks.findOne({accountNumber: accountNumber})
+        // รองรับข้อมูลเก่าที่เก็บเป็นตัวเลข และใหม่ที่เก็บเป็นข้อความ
+        const s = String(accountNumber ?? '').replace(/\D/g, '')
+        const n = Number(s)
+        return await banks.findOne({accountNumber: {$in: [s, ...(Number.isFinite(n) && s ? [n] : [])]}})
 
     } catch (error) {
         throw error

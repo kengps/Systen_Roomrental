@@ -11,7 +11,7 @@ import { Avatar, Button, ConfigProvider, message, Modal, Popconfirm } from 'antd
 import { useEffect, useState } from 'react';
 
 import allThaiBanks from '../../../../bank.json';
-import { createBankAccount, deleteBankAccount, listBankAccount } from '../../../service/api/apartment';
+import { createBankAccount, deleteBankAccount, listBankAccount, updateBankAccount } from '../../../service/api/apartment';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import ManageBanksPage from './ManageBanksPage';
 
@@ -142,7 +142,7 @@ const BankAccountForm = () => {
 
 
 
-    const { data } = useQuery({
+    const { data, refetch } = useQuery({
         queryKey: ['listBankAccount', accId, currentApartmentId],
         queryFn: () => listBankAccount(accId, currentApartmentId),
         enabled: !!accId
@@ -151,9 +151,7 @@ const BankAccountForm = () => {
 
 
     useEffect(() => {
-        if (data?.result?.banks) {
-            setUserBanks(data.result.banks)
-        }
+        setUserBanks(Array.isArray(data?.result?.banks) ? data.result.banks : [])
     }, [data])
 
     const handleShowAddModal = () => {
@@ -163,11 +161,13 @@ const BankAccountForm = () => {
 
     // ✨ CHANGE: ฟังก์ชันสำหรับแสดง Modal เพื่อแก้ไข
     const handleShowEditModal = (bank) => {
-        // แปลง bankKey เป็น bank เพื่อให้ตรงกับชื่อฟิลด์ในฟอร์ม
+        // แปลงเป็นค่าที่ฟอร์มใช้ (เลขบัญชี/Branch ID เป็นข้อความเสมอ; API Key ไม่แสดงค่าเดิม เว้นว่าง = ใช้ค่าเดิม)
         const formValues = {
             bank: bank.bankKey,
-            accountNumber: bank.accountNumber,
-            accountName: bank.accountName
+            accountNumber: bank.accountNumber != null ? String(bank.accountNumber) : '',
+            accountName: bank.accountName || '',
+            API_KEY: '',
+            BRANCH_ID: bank.BRANCH_ID != null ? String(bank.BRANCH_ID) : '',
         };
         setEditingBank({ ...bank, formValues });
         setIsModalVisible(true);
@@ -178,48 +178,41 @@ const BankAccountForm = () => {
         setEditingBank(null); // เคลียร์ข้อมูลที่กำลังแก้ไขเมื่อปิด Modal
     };
 
-    // ✨ CHANGE: ฟังก์ชันสำหรับบันทึกข้อมูล (รองรับทั้งเพิ่มและแก้ไข)
+    const errText = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
+
+    // บันทึกจริงที่ server (เดิมแก้/เพิ่มแค่ในหน้าจอ ไม่ได้เรียก API → รีเฟรชแล้วหาย)
     const handleSaveBank = async (values) => {
-
-        if (editingBank) {
-            // โหมดแก้ไข
-            setUserBanks(userBanks.map(bank =>
-                bank._id === editingBank._id
-                    ? { ...bank, bankKey: values.bank, accountNumber: values.accountNumber, accountName: values.accountName }
-                    : bank
-            ));
-
-
-
-        } else {
-            // โหมดเพิ่มใหม่
-            const newBank = {
-                accountId: accId,
-                bankKey: values.bank,
-                accountNumber: values.accountNumber,
-                accountName: values.accountName,
-                API_KEY: values.API_KEY,
-                BRANCH_ID: values.BRANCH_ID,
-            };
-            console.log(`⩇⩇:⩇⩇🚨 ~ handleSaveBank ~ newBank :`, newBank);
-            // const data = await createBankAccount(newBank)
-            // console.log(`⩇⩇:⩇⩇🚨 ~ handleSaveBank ~ data :`, data);
-
-
-
-
-
-            setUserBanks([...userBanks, newBank]);
+        const payload = {
+            bankKey: values.bank,
+            accountNumber: String(values.accountNumber || '').replace(/\D/g, ''),
+            accountName: String(values.accountName || '').trim(),
+            API_KEY: values.API_KEY ?? '',
+            BRANCH_ID: values.BRANCH_ID ?? '',
+        };
+        try {
+            if (editingBank) {
+                await updateBankAccount(editingBank._id, payload);
+                message.success('บันทึกการเปลี่ยนแปลงแล้ว');
+            } else {
+                await createBankAccount({ ...payload, accountId: accId, apartmentId: currentApartmentId });
+                message.success('เพิ่มบัญชีแล้ว');
+            }
+            handleCancelModal();
+            await refetch();
+        } catch (e) {
+            message.error(errText(e, 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'));
         }
-        handleCancelModal(); // ปิด Modal และเคลียร์ state
     };
 
     const handleDeleteBank = async (id) => {
-
-        const ss = await deleteBankAccount(id)
-        console.log(`⩇⩇:⩇⩇🚨 ~ handleDeleteBank ~ ss :`, ss);
-
-
+        try {
+            await deleteBankAccount(id);
+            message.success('ลบบัญชีแล้ว');
+            setUserBanks((list) => (list || []).filter((b) => b._id !== id));
+            await refetch();
+        } catch (e) {
+            message.error(errText(e, 'ลบไม่สำเร็จ'));
+        }
     };
 
     // ✨ CHANGE: เช็คว่าเป็นโหมดแก้ไขหรือไม่
@@ -340,6 +333,7 @@ const BankAccountForm = () => {
                     <ManageBanksPage
                         onFinish={handleSaveBank}
                         initialValues={editingBank?.formValues}
+                        hasApiKey={!!editingBank?.API_KEY}
 
 
                     />

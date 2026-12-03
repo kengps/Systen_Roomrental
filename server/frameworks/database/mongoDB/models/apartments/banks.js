@@ -17,8 +17,10 @@ const bankSchema = new Schema({
     //     type: String,
     //     required: true
     // },
+    // เก็บเป็นข้อความ: เดิมเป็น Number ทำให้เลข 0 ด้านหน้าหาย (0987654321 → 987654321)
+    // ข้อมูลเก่าที่เป็นตัวเลขยังอ่านได้ (mongoose แปลงเป็นข้อความตอนอ่านเอกสาร)
     accountNumber: {
-        type: Number,
+        type: String,
         required: true,
         unique: true // ✅ บังคับไม่ให้ซ้ำ
 
