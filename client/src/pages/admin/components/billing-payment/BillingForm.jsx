@@ -12,6 +12,7 @@ import {
     Button,
     Checkbox,
     ConfigProvider,
+    DatePicker,
     Divider,
     Input,
     InputNumber,
@@ -68,6 +69,13 @@ const MONTHS = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
 ];
+
+// {month: 'ธันวาคม', year: 2569} -> dayjs ต้นเดือนนั้น (ค.ศ.)
+const periodToDayjs = (p) => {
+    const i = MONTHS.indexOf(p?.month);
+    if (i < 0 || !p?.year) return dayjs().startOf('month');
+    return dayjs().startOf('month').year(p.year - 543).month(i);
+};
 
 // responsive อยู่ใน CSS แทน window.innerWidth (ไม่ต้อง re-render ตอน resize)
 const css = `
@@ -476,6 +484,30 @@ const BillingForm = ({
                     <div className="bf-layout">
                         {/* ============ LEFT: form ============ */}
                         <div className="bf-col">
+                            <Section icon={<CalendarOutlined/>} title="รอบบิล">
+                                <Field label="บิลของเดือน">
+                                    <Controller
+                                        name="billingPeriod"
+                                        control={control}
+                                        render={({field}) => (
+                                            <DatePicker
+                                                picker="month"
+                                                allowClear={false}
+                                                inputReadOnly
+                                                style={{width: '100%'}}
+                                                value={periodToDayjs(field.value)}
+                                                format={(v) => `${MONTHS[v.month()]} ${v.year() + 543}`}
+                                                disabledDate={(d) => d.isAfter(dayjs().add(1, 'month'), 'month')}
+                                                onChange={(v) => v && field.onChange({month: MONTHS[v.month()], year: v.year() + 543})}
+                                            />
+                                        )}
+                                    />
+                                </Field>
+                                <Text style={{display: 'block', marginTop: 8, fontSize: 13, color: C.muted}}>
+                                    เลือกเดือนก่อน รายชื่อห้องด้านล่างจะซ่อนห้องที่ออกบิลเดือนนั้นไปแล้ว
+                                </Text>
+                            </Section>
+
                             <Section icon={<UserOutlined/>} title="ข้อมูลผู้เช่า">
                                 <div className="bf-two">
                                     <Field label="ห้อง / ผู้เช่า">
@@ -521,31 +553,6 @@ const BillingForm = ({
                                 </div>
                             </Section>
 
-                            <Section icon={<CalendarOutlined/>} title="ประจำเดือน">
-                                <div className="bf-two">
-                                    <Field label="เดือน">
-                                        <Controller
-                                            name="billingPeriod.month"
-                                            control={control}
-                                            render={({field}) => (
-                                                <Select {...field} style={{width: '100%'}} placeholder="เลือกเดือน" disabled={isFormDisabled}>
-                                                    {MONTHS.map((m) => <Option key={m} value={m}>{m}</Option>)}
-                                                </Select>
-                                            )}
-                                        />
-                                    </Field>
-                                    <Field label="ปี (พ.ศ.)">
-                                        <div
-                                            style={{
-                                                height: 44, display: 'flex', alignItems: 'center', padding: '0 14px',
-                                                borderRadius: 12, background: '#F1F3F9', fontSize: 16, fontWeight: 600,
-                                            }}
-                                        >
-                                            {formData.billingPeriod.year}
-                                        </div>
-                                    </Field>
-                                </div>
-                            </Section>
 
                             <div className="bf-two">
                                 <UtilityCard

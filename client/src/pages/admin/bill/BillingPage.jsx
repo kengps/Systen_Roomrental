@@ -44,6 +44,20 @@ const thaiMonthMap = {
   "ธันวาคม": 12,
 };
 
+// ครบกำหนด = วันที่ dueDay ของเดือนถัดจากรอบบิล; ถ้าวันนั้นผ่านไปแล้ว (บิลย้อนหลัง) ใช้ dueDay ครั้งถัดไปนับจากวันนี้
+const dueDateFor = (period, dueDay) => {
+  const m = thaiMonthMap[period?.month];
+  const now = dayjs();
+  let due = m && period?.year
+    ? now.startOf("month").year(period.year - 543).month(m - 1).add(1, "month").date(dueDay).endOf("day")
+    : now.add(1, "month").date(dueDay).endOf("day");
+  if (due.isBefore(now)) {
+    due = now.date(dueDay).endOf("day");
+    if (due.isBefore(now)) due = now.startOf("month").add(1, "month").date(dueDay).endOf("day");
+  }
+  return due.toISOString();
+};
+
 // --- MAIN APP COMPONENT ---
 export default function BillingSystem() {
   const { apartmentData, user, currentApartmentId } = persistMiddleware();
@@ -62,10 +76,42 @@ export default function BillingSystem() {
 
 
 
-  const month = dayjs().format("MMMM")
-  const monthNumber = thaiMonthMap[month]
+  const { control, setValue, getValues, watch, handleSubmit, reset, formState: { isValid } } = useForm({
+    mode: 'onChange', // <--- เพิ่มบรรทัดนี้
+    defaultValues: {
+      tenantId: "",
+      tenantInfo: "",
+      billingPeriod: {
+        month: dayjs().format("MMMM"),
+        year: dayjs().year() + 543,
+      },
+      roomCharges: {
+        monthlyRent: "",
+        deposit: 0,
+        internetFee: "",
+        previousBalance: "",
+      },
+      utilities: {
+        electricPrevious: "",
+        electricCurrent: "",
+        electricRate: "",
+        electricFlatRate: 0, // เพิ่มบรรทัดนี้
+        waterPrevious: "",
+        waterCurrent: "",
+        waterRate: "",
+        waterFlatRate: 0, // เพิ่มบรรทัดนี้
+      },
+      additionalCharges: [
 
-  const year = dayjs().year() + 543
+      ],
+      discounts: [], // 👈 เพิ่ม state สำหรับส่วนลด
+    },
+  });
+
+  // รอบบิลมาจากช่อง "เดือน/ปี" ในฟอร์ม (เดิมล็อกเป็นเดือนปัจจุบัน → ออกบิลย้อนหลังไม่ได้)
+  const billingPeriodValue = useWatch({ control, name: "billingPeriod" });
+  const monthNumber = thaiMonthMap[billingPeriodValue?.month];
+  const year = billingPeriodValue?.year;
 
 
 
@@ -157,41 +203,20 @@ export default function BillingSystem() {
   }, [services]);
 
 
-  const { control, setValue, getValues, watch, handleSubmit, reset, formState: { isValid } } = useForm({
-    mode: 'onChange', // <--- เพิ่มบรรทัดนี้
-    defaultValues: {
-      tenantId: "",
-      tenantInfo: "",
-      billingPeriod: {
-        month: dayjs().format("MMMM"),
-        year: dayjs().year() + 543,
-      },
-      roomCharges: {
-        monthlyRent: "",
-        deposit: 0,
-        internetFee: "",
-        previousBalance: "",
-      },
-      utilities: {
-        electricPrevious: "",
-        electricCurrent: "",
-        electricRate: "",
-        electricFlatRate: 0, // เพิ่มบรรทัดนี้
-        waterPrevious: "",
-        waterCurrent: "",
-        waterRate: "",
-        waterFlatRate: 0, // เพิ่มบรรทัดนี้
-      },
-      additionalCharges: [
-
-      ],
-      discounts: [], // 👈 เพิ่ม state สำหรับส่วนลด
-    },
-  });
-
   const printRef = useRef();
   const formData = useWatch({ control });
   const selectedTenantId = watch("tenantId");
+
+  // เปลี่ยนเดือนแล้วห้องที่เลือกไว้มีบิลของเดือนนั้นอยู่แล้ว → ล้างฟอร์ม (คงเดือนที่เลือกไว้)
+  useEffect(() => {
+    const t = tenantDataForUI.find((x) => x.id === selectedTenantId);
+    if (t?.isBilled) {
+      const keep = getValues("billingPeriod");
+      reset();
+      setValue("billingPeriod", keep);
+      message.info(`ห้อง ${t.roomNumber} ออกบิลเดือน ${keep?.month} ${keep?.year} ไปแล้ว`);
+    }
+  }, [tenantDataForUI]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isFormDisabled = !selectedTenantId;
 
@@ -218,7 +243,8 @@ export default function BillingSystem() {
       (m) => m.meterType === "water"
     );
 
-    if (selectedTenant) {
+    // ห้องที่ออกบิลเดือนนี้แล้ว: เอฟเฟกต์ด้านบนล้างฟอร์มให้ อย่าเติมค่ากลับ
+    if (selectedTenant && !selectedTenant.isBilled) {
       setValue("tenantInfo", selectedTenant);
       setValue("roomCharges.monthlyRent", selectedTenant.price);
       setValue("utilities.electricPrevious", selectedTenant.prevElectric);
@@ -557,7 +583,7 @@ export default function BillingSystem() {
 
       // วันที่ออกบิลและวันครบกำหนด (ตัวอย่าง: ครบกำหนดใน 7 วัน)
       issueDate: dayjs().toISOString(),
-      dueDate: dayjs().add(1, 'month').date(detailApartment?.billingSettings?.paymentDueDate || 5).endOf('day').toISOString(),
+      dueDate: dueDateFor(billingPeriod, detailApartment?.billingSettings?.paymentDueDate || 5),
 
 
       // รายการค่าใช้จ่ายหลัก
@@ -619,7 +645,11 @@ export default function BillingSystem() {
 
       const res = await createBilling(billPayload)
 
+      // ล้างฟอร์มแต่คงเดือนที่เลือกไว้ (ออกบิลย้อนหลังหลายห้องต่อเนื่องได้)
+      const keepPeriod = getValues("billingPeriod");
       reset()
+      setValue("billingPeriod", keepPeriod);
+      refetchBilling();
 
       if (res.success === true) {
         toast.success(`สร้างบิลสำเร็จ`)
