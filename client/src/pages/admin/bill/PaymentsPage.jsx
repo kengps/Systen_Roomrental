@@ -186,8 +186,8 @@ export default function PaymentsPage() {
 
     const [paidBills, setPaidBills] = useState([]);
     const [selectedBank, setSelectedBank] = useState(null);
-    //const [slipResult, setSlipResult] = useState(null);
-    const [slipResult, setSlipResult] = useState(slipResults);
+    const [slipResult, setSlipResult] = useState(null);
+    //const [slipResult, setSlipResult] = useState(slipResults);
 
     const [isSameAmount, setIsSameAmount] = useState(true);
     const [isNotifyAllLoading, setIsNotifyAllLoading] = useState(false);
