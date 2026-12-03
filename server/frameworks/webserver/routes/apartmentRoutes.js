@@ -8,7 +8,7 @@ const {
 const {Hono} = require('hono')
 const {auth} = require('../middleware/auth')
 const {
-    apartmant, apartmantData, addServices, getServices, assignServicesTenant, deleteServicesTenant, ImageLogo
+    apartmant, apartmantData, addServices, getServices, updateServiceItem, deleteServiceItem, assignServicesTenant, deleteServicesTenant, ImageLogo
 } = require('../../../adapters/controllers/roomController')
 const {
     getDataBilling, addBilling, Billing, ListPayments, confirmPayments, canclePayments
@@ -47,6 +47,8 @@ appApartment.post('/add-services', auth, adminCheck, scope, addServices);
 appApartment.get('/apartment', auth, scope, apartmantData);
 
 appApartment.get('/get-services', auth, adminCheck, scope, getServices);
+appApartment.put('/services/:serviceId', auth, adminCheck, scope, updateServiceItem);
+appApartment.delete('/services/:serviceId', auth, adminCheck, scope, deleteServiceItem);
 
 appApartment.post('/tenants/:tenantId/services', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), assignServicesTenant);
 

@@ -28,6 +28,19 @@ const meterConfigSchema = new mongoose.Schema({
         required: true,
         default: 'perUnit',
     },
+    // การเปลี่ยนวิธีคิด/อัตรา ตามรอบบิล (ค่าบนสุดของเอกสาร = อัตราตั้งต้นก่อนมีการเปลี่ยน)
+    // effectiveFrom = ปี(พ.ศ.)×12 + (เดือน−1) ของรอบบิลแรกที่ใช้ (ดู adapters/services/ratePeriods.js)
+    schedule: [{
+        _id: false,
+        effectiveFrom: { type: Number, required: true },
+        billingType: { type: String, enum: ['flatRate', 'perUnit', 'other'], required: true },
+        rate: Number,
+        flatRate: Number,
+        otherMethodName: String,
+        otherMethodDetail: String,
+        changedAt: Date,
+        changedBy: String,
+    }],
 }, {
     timestamps: true,
 });

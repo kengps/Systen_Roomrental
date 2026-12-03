@@ -15,11 +15,12 @@ const getToken = () => {
 
 
 
-export const getDataBill = async (accountId, apartmentId) => {
+// month/year (พ.ศ.) = รอบบิล → server ส่งอัตราค่าน้ำ/ไฟและราคาค่าบริการ "ของรอบนั้น" กลับมา
+export const getDataBill = async (accountId, apartmentId, month, year) => {
     const token = getToken();
 
     const re = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/data-billing/${accountId}`, {
-        params: { apartmentId },
+        params: { apartmentId, month, year },
         withCredentials: true,
         headers: {
             ...(token && { Authorization: `Bearer ${token}` })

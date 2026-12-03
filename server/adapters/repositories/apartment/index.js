@@ -3,6 +3,7 @@ const {ApartmentSchemaModel} = require("../../../frameworks/database/mongoDB/mod
 const {Room} = require("../../../frameworks/database/mongoDB/models/roomDetail");
 const {sendError} = require("../../../frameworks/webserver/utils/responseMessage");
 const banks = require("../../../frameworks/database/mongoDB/models/apartments/banks");
+const {addToSchedule, currentPeriodKey, effectiveKeyFrom, periodLabel, resolveServicePrice, upcoming} = require("../../services/ratePeriods");
 
 
 exports.addressApartment = async (value) => {
@@ -229,30 +230,23 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
 
 }
 exports.getServicesInApartment = async (accountId, apartmentId = null) => {
+    const data = await ApartmentSchemaModel.findOne(apartmentId
+        ? { _id: apartmentId, owner: accountId }
+        : { owner: accountId }
+    ).sort({ createdAt: 1 }).select('services -_id').lean();
+    if (!data) sendError('ไม่พบข้อมูล', 'Your Apartment');
 
-    try {
+    // ราคาที่ใช้กับบิลเดือนนี้ + ราคาที่รอมีผล
+    const nowKey = currentPeriodKey();
+    data.services = (data.services || []).map((s) => ({
+        ...s,
+        basePrice: s.price,
+        price: resolveServicePrice(s, nowKey),
+        upcoming: upcoming(s.priceSchedule, nowKey).map((e) => ({ ...e, effectiveLabel: periodLabel(e.effectiveFrom) })),
+    }));
+    return data;
+};
 
-        const data = await ApartmentSchemaModel.findOne(apartmentId
-            ? { _id: apartmentId, owner: accountId }
-            : { owner: accountId }
-        ).sort({ createdAt: 1 }).select('services -_id').exec();
-
-
-        if (!data) {
-            sendError('ไม่พบข้อมูล', 'Your Apartment')
-            // const error = new Error("Your Apartment not found");
-            // error.status = 404;
-            // throw error;
-        }
-
-        return data
-
-
-    } catch (error) {
-        throw error
-    }
-
-}
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
 // เลขบัญชี: เอาเฉพาะตัวเลข (ผู้ใช้อาจพิมพ์ 123-4-56789-0)
@@ -484,3 +478,52 @@ exports.getImageLogo = async (domain) => {
         }
     }
 }
+
+/**
+ * แก้ค่าบริการ: ชื่อ/สถานะ/รายละเอียด มีผลทันที
+ * ราคา: ไม่เขียนทับ — เพิ่มลง priceSchedule ให้มีผลตั้งแต่รอบบิลที่เลือก (ค่าเริ่มต้น = บิลเดือนหน้า)
+ */
+exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effective = 'next', changedBy = '') => {
+    const apt = await ApartmentSchemaModel.findOne({ owner: ownerId, 'services._id': serviceId });
+    if (!apt) throw httpError(404, 'ไม่พบค่าบริการนี้');
+    const svc = apt.services.id(serviceId);
+
+    if (body.name !== undefined) {
+        const name = String(body.name).trim();
+        if (!name) throw httpError(400, 'กรุณากรอกชื่อบริการ');
+        if (apt.services.some((s) => String(s._id) !== String(serviceId) && s.name === name)) throw httpError(409, 'มีบริการชื่อนี้แล้ว');
+        svc.name = name;
+    }
+    if (body.enabled !== undefined) svc.enabled = !!body.enabled;
+    if (body.description !== undefined) svc.description = body.description;
+    if (body.unit !== undefined && ['monthly', 'daily', 'onetime'].includes(body.unit)) svc.unit = body.unit;
+
+    let effectiveFrom = null;
+    if (body.price !== undefined) {
+        const price = Number(body.price);
+        if (!Number.isFinite(price) || price < 0) throw httpError(400, 'ราคาต้องเป็นตัวเลขตั้งแต่ 0');
+        const nowKey = currentPeriodKey();
+        effectiveFrom = effectiveKeyFrom(effective);
+        const priceAtTarget = resolveServicePrice(svc.toObject(), effectiveFrom);
+        const pending = upcoming(svc.priceSchedule, nowKey).length > 0;
+        if (price !== priceAtTarget || pending) {
+            const plain = (svc.priceSchedule || []).map((e) => (typeof e.toObject === 'function' ? e.toObject() : e));
+            svc.priceSchedule = addToSchedule(plain, { effectiveFrom, price, changedAt: new Date(), changedBy: String(changedBy || '') });
+        } else {
+            effectiveFrom = null;
+        }
+    }
+    await apt.save();
+    return { service: svc, effectiveFrom, effectiveLabel: effectiveFrom != null ? periodLabel(effectiveFrom) : null };
+};
+
+/** ลบค่าบริการ และเอาออกจากผู้เช่าที่ใช้อยู่ (บิลที่ออกไปแล้วไม่กระทบ) */
+exports.deleteServiceInApartment = async (ownerId, serviceId) => {
+    const apt = await ApartmentSchemaModel.findOne({ owner: ownerId, 'services._id': serviceId });
+    if (!apt) throw httpError(404, 'ไม่พบค่าบริการนี้');
+    apt.services.pull({ _id: serviceId });
+    await apt.save();
+    const Tenant = mongoose.model('Tenant');
+    const r = await Tenant.updateMany({ serviceUsage: String(serviceId) }, { $pull: { serviceUsage: String(serviceId) } });
+    return { removedFromTenants: r.modifiedCount || 0 };
+};

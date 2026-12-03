@@ -104,7 +104,15 @@ const ApartmentSchema = new Schema(
                 },
                 description: {
                     type: String,
-                }
+                },
+                // เปลี่ยนราคาตามรอบบิล (price = ราคาตั้งต้นก่อนมีการเปลี่ยน) ดู adapters/services/ratePeriods.js
+                priceSchedule: [{
+                    _id: false,
+                    effectiveFrom: { type: Number, required: true },
+                    price: { type: Number, required: true, min: 0 },
+                    changedAt: Date,
+                    changedBy: String,
+                }],
             }
         ],
         isSlipCheckEnabled: {

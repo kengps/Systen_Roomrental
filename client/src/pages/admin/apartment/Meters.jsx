@@ -11,6 +11,7 @@ import {
     ConfigProvider,
     Form,
     message,
+    Radio,
     Segmented,
     Spin,
 } from 'antd';
@@ -72,6 +73,10 @@ const css = `
 .mp-label { font-size: 14px; font-weight: 600; color: ${C.ink}; }
 .mp-center { text-align: center; padding: 48px 0; }
 .mp-empty { background: ${C.badBg}; color: ${C.badFg}; border: 1px solid ${C.badFg}33; border-radius: 16px; padding: 14px 16px; font-size: 14px; font-weight: 600; }
+.mp-upcoming { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #FEF1DC; color: #92400E; font-size: 13px; line-height: 1.6; }
+.mp-effective { display: flex; flex-direction: column; gap: 10px; }
+.mp-effective .ant-radio-wrapper { align-items: flex-start; }
+.mp-eff-hint { display: block; font-size: 12px; color: ${C.muted}; }
 .mp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
 .mp-fact { background: ${C.sunken}; border: 1px solid ${C.line}; border-radius: 16px; padding: 14px 16px; }
 .mp-fact-k { font-size: 13px; color: ${C.muted}; margin-bottom: 4px; }
@@ -178,6 +183,8 @@ const CalculationExample = ({utilityType, billingType, rate, flatRate}) => {
 
 export default function MetersPages() {
     const [activeUtility, setActiveUtility] = useState('electric');
+    // แก้อัตราแล้วให้มีผลรอบไหน: ค่าเริ่มต้นบิลเดือนหน้า (บิลเดือนนี้ยังใช้อัตราเดิม)
+    const [effective, setEffective] = useState('next');
     const {user, apartMentData, GetDataApartment, currentApartmentId} = persistMiddleware();
     const accountId = user?.userPayLoad?.user?.id
 
@@ -231,28 +238,34 @@ export default function MetersPages() {
 
     // บันทึกเฉพาะ utility ที่กำลังแก้ไข
     const onFinish = async (formData) => {
-        console.log("🚀 ~ onFinish ~ formData: ", formData);
-
         const {billingType, rate, flatRate} = formData;
         const payload = {
             accountId,
             apartmentId: currentApartmentId,
+            effective,
             [activeUtility]: billingType === 'perUnit'
-                ? {billingType, rate}
-                : {billingType, flatRate}
+                ? {billingType, rate: Number(rate) || 0}
+                : {billingType, flatRate: Number(flatRate) || 0}
         };
 
-        console.log("🚀 ~ onFinish ~ payload: ", payload);
-
         try {
-            await addMeters(payload);
-            await refetch(); // รีเฟรชข้อมูลจาก API
-            await GetDataApartment(accountId, currentApartmentId); // รีเฟรชข้อมูลอพาร์ทเมนท์
-            message.success(`บันทึกการตั้งค่า${activeUtility === 'electric' ? 'ค่าไฟฟ้า' : 'ค่าน้ำ'}สำเร็จ!`);
+            const res = await addMeters(payload);
+            await refetch();
+            await GetDataApartment(accountId, currentApartmentId);
+            const when = res?.data?.effectiveLabel;
+            message.success(`บันทึก${activeUtility === 'electric' ? 'ค่าไฟฟ้า' : 'ค่าน้ำ'}แล้ว${when ? ` · มีผลกับบิลรอบ ${when} เป็นต้นไป` : ''}`);
+            setEffective('next');
         } catch (error) {
-            message.error('เกิดข้อผิดพลาดในการบันทึก');
+            message.error(error?.response?.data?.message || error?.message || 'เกิดข้อผิดพลาดในการบันทึก');
         }
     };
+
+    const nextMonthLabel = (() => {
+        const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
+        return d.toLocaleDateString('th-TH', {month: 'long', year: 'numeric'});
+    })();
+    const thisMonthLabel = new Date().toLocaleDateString('th-TH', {month: 'long', year: 'numeric'});
+    const fmtRate = (m) => m.billingType === 'perUnit' ? `${m.rate} บาท / หน่วย` : m.billingType === 'flatRate' ? `เหมาจ่าย ${m.flatRate} บาท / เดือน` : (m.otherMethodName || '-');
 
     const selectedBillingType = formValues.billingType;
     const currentRate = formValues.rate;
@@ -320,7 +333,7 @@ export default function MetersPages() {
                     ) : (
                         <Section
                             icon={<FileTextOutlined/>}
-                            title={`ค่าบริการที่ตั้งไว้ปัจจุบัน (${utilityConfig[activeUtility].label})`}
+                            title={`อัตราที่ใช้กับบิลเดือนนี้ (${utilityConfig[activeUtility].label})`}
                         >
                             {currentUtility ? (
                                 <div className="mp-facts">
@@ -341,6 +354,13 @@ export default function MetersPages() {
                                 </div>
                             ) : (
                                 <div className="mp-empty" role="status">ยังไม่ได้กำหนดค่านี้</div>
+                            )}
+                            {currentUtility?.upcoming?.length > 0 && (
+                                <div className="mp-upcoming" role="note">
+                                    {currentUtility.upcoming.map((u) => (
+                                        <div key={u.effectiveFrom}>เปลี่ยนเป็น <b>{fmtRate(u)}</b> ตั้งแต่บิลรอบ {u.effectiveLabel}</div>
+                                    ))}
+                                </div>
                             )}
                         </Section>
                     )}
@@ -412,6 +432,21 @@ export default function MetersPages() {
                                 flatRate={currentFlatRate}
                             />
                         </Section>
+
+                        {currentUtility && (
+                            <Section icon={<CalculatorOutlined/>} title="เริ่มใช้อัตราใหม่เมื่อไร">
+                                <Radio.Group className="mp-effective" value={effective} onChange={(e) => setEffective(e.target.value)}>
+                                    <Radio value="next">
+                                        บิลเดือนหน้า ({nextMonthLabel}) — แนะนำ
+                                        <span className="mp-eff-hint">บิลเดือนนี้และบิลที่ออกย้อนหลังยังใช้อัตราเดิม ผู้เช่าไม่โดนเปลี่ยนกลางรอบ</span>
+                                    </Radio>
+                                    <Radio value="current">
+                                        บิลเดือนนี้ ({thisMonthLabel})
+                                        <span className="mp-eff-hint">ใช้เมื่อตั้งค่าผิดและยังไม่ได้ออกบิลเดือนนี้ — บิลที่ออกไปแล้วไม่เปลี่ยน (ต้องดึงกลับไปแก้เอง)</span>
+                                    </Radio>
+                                </Radio.Group>
+                            </Section>
+                        )}
 
                         <div className="mp-save" style={{marginTop: 24}}>
                             <Button

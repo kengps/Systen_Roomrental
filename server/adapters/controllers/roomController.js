@@ -7,6 +7,8 @@ const {
     apartmentData,
     addServicesInApartment,
     getServicesInApartment,
+    updateServiceInApartment,
+    deleteServiceInApartment,
     getImageLogo
 } = require("../repositories/apartment");
 const {SubmitLogs} = require("../repositories/logactions/logactionsRepository");
@@ -377,6 +379,30 @@ const getServices = handleRequestError(async (c) => {
 })
 
 
+// เจ้าของของผู้ใช้ที่ล็อกอิน (staff → เจ้าของหอ)
+const ownerOfMe = async (c) => {
+    const me = c.get('user')?.id
+    let ownerId = await findOwner(me)
+    if (!ownerId || Array.isArray(ownerId) && ownerId.length === 0) ownerId = me
+    return ownerId
+}
+
+// แก้ค่าบริการ (เดิมไม่มี endpoint หน้าเว็บเรียกฟังก์ชันที่ไม่มีอยู่ → แก้/ลบ/เปิดปิดไม่ได้)
+const updateServiceItem = handleRequestError(async (c) => {
+    const {serviceId} = c.req.param()
+    const {effective, ...body} = await c.req.json()
+    const data = await updateServiceInApartment(await ownerOfMe(c), serviceId, body, effective || 'next', c.get('user')?.id)
+    await SubmitLogs({ipAddress: '', action: 'updateService', actor: c.get('user')?.id || '', details: {serviceId, ...body, effectiveFrom: data.effectiveFrom}})
+    return sendResponseHono(c, 200, 'update service successfully', data)
+})
+
+const deleteServiceItem = handleRequestError(async (c) => {
+    const {serviceId} = c.req.param()
+    const data = await deleteServiceInApartment(await ownerOfMe(c), serviceId)
+    await SubmitLogs({ipAddress: '', action: 'deleteService', actor: c.get('user')?.id || '', details: {serviceId, ...data}})
+    return sendResponseHono(c, 200, 'delete service successfully', data)
+})
+
 const assignServicesTenant = handleRequestError(async (c) => {
     const {tenantId} = await c.req.param()
     const {newServiceIds} = await c.req.json()
@@ -447,6 +473,8 @@ module.exports = {
     apartmantData,
     addServices,
     getServices,
+    updateServiceItem,
+    deleteServiceItem,
     assignServicesTenant,
     deleteServicesTenant,
     updateUnitMeter,

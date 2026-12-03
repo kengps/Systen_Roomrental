@@ -67,11 +67,6 @@ export default function BillingSystem() {
 
   const accountId = user?.userPayLoad?.user?.id;
 
-  const { data, isError, isLoading, refetch } = useQuery({
-    queryKey: ["listDataBill", accountId, currentApartmentId],
-    queryFn: () => getDataBill(accountId, currentApartmentId),
-    enabled: !!accountId,
-  });
 
 
 
@@ -112,6 +107,15 @@ export default function BillingSystem() {
   const billingPeriodValue = useWatch({ control, name: "billingPeriod" });
   const monthNumber = thaiMonthMap[billingPeriodValue?.month];
   const year = billingPeriodValue?.year;
+
+  // ข้อมูลออกบิล "ของรอบที่เลือก": อัตราค่าน้ำ/ไฟและราคาค่าบริการที่มีผลกับรอบนั้น
+  // (เจ้าของเปลี่ยนอัตราไว้ให้มีผลรอบหน้า → บิลรอบนี้/ย้อนหลังยังใช้อัตราเดิม)
+  const { data, isError, isLoading, refetch } = useQuery({
+    queryKey: ["listDataBill", accountId, currentApartmentId, monthNumber, year],
+    queryFn: () => getDataBill(accountId, currentApartmentId, monthNumber, year),
+    enabled: !!accountId && !!monthNumber && !!year,
+    placeholderData: (prev) => prev,
+  });
 
 
 

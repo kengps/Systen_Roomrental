@@ -25,6 +25,22 @@ const getToken = () => {
     return token;
 };
 
+// server ตอบ HTTP 200 แม้ผิดพลาด (status อยู่ใน body) → โยน error ให้หน้าเว็บแจ้งเตือนได้
+const unwrapBody = (res) => {
+    const d = res?.data;
+    if (d && Number(d.status) >= 400) {
+        const err = new Error(d.message || 'บันทึกไม่สำเร็จ');
+        err.response = { status: Number(d.status), data: d };
+        throw err;
+    }
+    return d;
+};
+const authHeaders = () => {
+    const token = getToken();
+    return { withCredentials: true, headers: { ...(token && { Authorization: `Bearer ${token}` }) } };
+};
+
+
 export const addressApartmant = async (value) => {
 
     const token = getToken();
@@ -106,16 +122,10 @@ export const getTenants = async (accountId, { page = 1, limit = 10, status, apar
     return re.data;
 };
 
-export const addMeters = async (value) => {
+// effective: 'next' = มีผลบิลเดือนหน้า (ค่าเริ่มต้น), 'current' = บิลเดือนนี้
+export const addMeters = async (value) =>
+    unwrapBody(await axios.post(`${import.meta.env.VITE_REACT_APP_API}/add-meter`, value, authHeaders()));
 
-
-    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/add-meter`,
-        value
-    )
-
-
-    return re.data
-}
 export const getMeters = async (accountId, apartmentId) => {
     const token = getToken();
 
@@ -130,16 +140,16 @@ export const getMeters = async (accountId, apartmentId) => {
     return re.data.data
 }
 
-export const addServices = async (value) => {
+export const addServices = async (value) =>
+    unwrapBody(await axios.post(`${import.meta.env.VITE_REACT_APP_API}/add-services`, value, authHeaders()));
 
+// แก้ค่าบริการ (ราคาใหม่มีผลตามรอบที่เลือก: effective = 'next' | 'current')
+export const updateService = async (serviceId, value) =>
+    unwrapBody(await axios.put(`${import.meta.env.VITE_REACT_APP_API}/services/${serviceId}`, value, authHeaders()));
 
-    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/add-services`,
-        value
-    )
+export const deleteService = async (serviceId) =>
+    unwrapBody(await axios.delete(`${import.meta.env.VITE_REACT_APP_API}/services/${serviceId}`, authHeaders()));
 
-
-    return re.data
-}
 export const getServices = async (accountId, apartmentId) => {
     const token = getToken();
 
@@ -172,21 +182,6 @@ export const deleteServiceUsage = async (value) => {
     return re
 }
 
-
-// server ตอบ HTTP 200 แม้ผิดพลาด (status อยู่ใน body) → โยน error ให้หน้าเว็บแจ้งเตือนได้
-const unwrapBody = (res) => {
-    const d = res?.data;
-    if (d && Number(d.status) >= 400) {
-        const err = new Error(d.message || 'บันทึกไม่สำเร็จ');
-        err.response = { status: Number(d.status), data: d };
-        throw err;
-    }
-    return d;
-};
-const authHeaders = () => {
-    const token = getToken();
-    return { withCredentials: true, headers: { ...(token && { Authorization: `Bearer ${token}` }) } };
-};
 
 export const createBankAccount = async (value) =>
     unwrapBody(await axios.post(`${import.meta.env.VITE_REACT_APP_API}/bank-account`, value, authHeaders()));

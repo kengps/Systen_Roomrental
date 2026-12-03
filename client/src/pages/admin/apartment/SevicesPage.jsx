@@ -14,6 +14,7 @@ import {
     message,
     Modal,
     Popconfirm,
+    Radio,
     Space,
     Switch,
     Table,
@@ -22,7 +23,7 @@ import {
 } from 'antd';
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { addServices, getServices } from '../../../service/api/apartment';
+import { addServices, deleteService, getServices, updateService } from '../../../service/api/apartment';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import NumericInputControllerPage from '../components/ui/NumericInputControllerPage';
 
@@ -111,16 +112,18 @@ export default function ManageServicesPage() {
         }
     });
 
-    const { user } = persistMiddleware();
+    const { user, currentApartmentId } = persistMiddleware();
     const accountId = user?.userPayLoad?.user?.id;
+    // เปลี่ยนราคาแล้วมีผลรอบไหน (ค่าเริ่มต้นบิลเดือนหน้า)
+    const [effective, setEffective] = useState('next');
 
     const {
         data: servicesData,
         isLoading: isLoadingServices,
         refetch: refetchServices,
     } = useQuery({
-        queryKey: ["listServices", accountId],
-        queryFn: () => getServices(accountId),
+        queryKey: ["listServices", accountId, currentApartmentId],
+        queryFn: () => getServices(accountId, currentApartmentId),
         enabled: !!accountId,
     });
 
@@ -131,7 +134,8 @@ export default function ManageServicesPage() {
                 id: item._id, // Use _id as id
                 name: item.name,
                 unit: item.unit,
-                price: item.price,
+                price: item.price,               // ราคาที่ใช้กับบิลเดือนนี้
+                upcoming: item.upcoming || [],   // ราคาที่รอมีผลรอบถัดไป
                 status: item.enabled, // API uses "enabled"
                 description: item.description,
             }));
@@ -151,12 +155,16 @@ export default function ManageServicesPage() {
         setIsModalOpen(true);
     };
 
+    // ราคาที่จะมีผลล่าสุด (ถ้ามีการเปลี่ยนรออยู่ ใช้ราคานั้นเป็นค่าตั้งต้นของฟอร์ม)
+    const plannedPrice = (s) => (s?.upcoming?.length ? Number(s.upcoming[s.upcoming.length - 1].price) : Number(s?.price) || 0);
+
     const showEditModal = (service) => {
         setEditingService(service);
+        setEffective('next');
         reset({
             name: service.name,
             unit: service.unit,
-            price: service.price,
+            price: plannedPrice(service),
             status: service.status,
             description: service.description,
         });
@@ -168,62 +176,61 @@ export default function ManageServicesPage() {
         setEditingService(null);
     };
 
+    const errText = (e, fallback) => e?.response?.data?.message || e?.message || fallback;
+
     const handleSave = async (data) => {
         try {
             if (editingService) {
-                // Update existing service
-                const updatedService = {
-                    ...editingService,
-                    ...data,
+                const payload = {
+                    name: data.name,
+                    unit: data.unit,
                     enabled: data.status,
+                    description: data.description,
                 };
-                await updateService(editingService.id, updatedService);
-                message.success(`แก้ไขบริการ "${data.name}" เรียบร้อยแล้ว`);
+                // ส่งราคาเฉพาะเมื่อเปลี่ยนจริง (กันไปยกเลิกราคาที่ตั้งรอไว้โดยไม่ตั้งใจ)
+                if (Number(data.price) !== plannedPrice(editingService)) {
+                    payload.price = Number(data.price) || 0;
+                    payload.effective = effective;
+                }
+                const res = await updateService(editingService.id, payload);
+                const when = res?.result?.effectiveLabel;
+                message.success(when ? `แก้ไข "${data.name}" แล้ว · ราคาใหม่มีผลกับบิลรอบ ${when} เป็นต้นไป` : `แก้ไขบริการ "${data.name}" เรียบร้อยแล้ว`);
             } else {
-                // Add new service
-                const newService = {
-                    accountId: accountId,
+                await addServices({
+                    accountId,
+                    apartmentId: currentApartmentId,
                     ...data,
+                    price: Number(data.price) || 0,
                     enabled: data.status,
-                };
-                console.log(`⩇⩇:⩇⩇🚨 newService :`, newService);
-
-                const res = await addServices(newService);
-                console.log(`⩇⩇:⩇⩇🚨 res :`, res);
-
+                });
                 message.success(`เพิ่มบริการใหม่ "${data.name}" สำเร็จ`);
             }
             await refetchServices();
             handleCancel();
         } catch (error) {
-            console.error(error);
-            message.error('เกิดข้อผิดพลาด กรุณาลองใหม่');
+            message.error(errText(error, 'เกิดข้อผิดพลาด กรุณาลองใหม่'));
         }
     };
 
     const handleDelete = async (id) => {
         try {
-            await deleteService(id);
+            const res = await deleteService(id);
             await refetchServices();
-            message.warning('ลบบริการเรียบร้อยแล้ว');
+            const n = Number(res?.result?.removedFromTenants) || 0;
+            message.warning(`ลบบริการเรียบร้อยแล้ว${n ? ` (เอาออกจากผู้เช่า ${n} ห้อง)` : ''}`);
         } catch (error) {
-            console.error(error);
-            message.error('ลบไม่สำเร็จ');
+            message.error(errText(error, 'ลบไม่สำเร็จ'));
         }
     };
 
     const handleStatusChange = async (checked, record) => {
         try {
-            const updatedService = {
-                ...record,
-                enabled: checked,
-            };
-            await updateService(record.id, updatedService);
+            // ส่งเฉพาะสถานะ (ไม่ส่งราคา)
+            await updateService(record.id, { enabled: checked });
             await refetchServices();
             message.info(`เปลี่ยนสถานะของ "${record.name}" เป็น ${checked ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}`);
         } catch (error) {
-            console.error(error);
-            message.error('ไม่สามารถเปลี่ยนสถานะได้');
+            message.error(errText(error, 'ไม่สามารถเปลี่ยนสถานะได้'));
         }
     };
 
@@ -263,7 +270,12 @@ export default function ManageServicesPage() {
             align: 'right',
             render: (price, record) => (
                 <div style={{ textAlign: 'right' }}>
-                    <span className="ms-price">฿{price.toLocaleString('en-US')}</span>
+                    <span className="ms-price">฿{Number(price || 0).toLocaleString('en-US')}</span>
+                    {(record.upcoming || []).map((u) => (
+                        <div key={u.effectiveFrom} style={{ fontSize: 12, color: '#B45309' }}>
+                            → ฿{Number(u.price).toLocaleString('en-US')} ตั้งแต่ {u.effectiveLabel}
+                        </div>
+                    ))}
                     <div>
                         <Tag className="ms-mobile-only" style={unitTagStyle(record.unit)}>
                             {record.unit === 'monthly' ? 'รายเดือน' : 'ครั้งเดียว'}
@@ -442,6 +454,25 @@ export default function ManageServicesPage() {
                             />
                         </Form.Item>
                     </div>
+
+                    {editingService && (
+                        <Form.Item label="ถ้าเปลี่ยนราคา เริ่มใช้เมื่อไร">
+                            <Radio.Group value={effective} onChange={(e) => setEffective(e.target.value)}
+                                         style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <Radio value="next">
+                                    บิลเดือนหน้า — แนะนำ
+                                    <div style={{ fontSize: 12, color: C.muted }}>บิลเดือนนี้และบิลย้อนหลังยังใช้ราคาเดิม</div>
+                                </Radio>
+                                <Radio value="current">
+                                    บิลเดือนนี้
+                                    <div style={{ fontSize: 12, color: C.muted }}>ใช้เมื่อตั้งราคาผิด — บิลที่ออกไปแล้วไม่เปลี่ยน</div>
+                                </Radio>
+                            </Radio.Group>
+                            <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>
+                                ราคาปัจจุบัน ฿{Number(editingService.price || 0).toLocaleString('en-US')} · ชื่อ สถานะ และคำอธิบายมีผลทันที
+                            </div>
+                        </Form.Item>
+                    )}
 
                     <Form.Item label="คำอธิบาย (ถ้ามี)">
                         <Controller

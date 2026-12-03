@@ -9,11 +9,13 @@ const { findOwner } = require("../repositories/register")
 const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
 const { ApartmentSchemaModel } = require("../../frameworks/database/mongoDB/models/apartments/apartment")
 const { computeDueDate, normalizePolicy, lateFeeForBill } = require("../services/lateFee")
+const { periodKey, currentPeriodKey, periodLabel, resolveMeter, resolveServicePrice } = require("../services/ratePeriods")
+const Meter = require("../../frameworks/database/mongoDB/models/apartments/meter")
 
 
 exports.getDataBilling = handleRequestError(async (c) => {
     const { accountId } = await c.req.param()
-    const { apartmentId } = await c.req.query()
+    const { apartmentId, month, year } = await c.req.query()
 
     let ownerId = await findOwner(accountId)
 
@@ -23,6 +25,18 @@ exports.getDataBilling = handleRequestError(async (c) => {
 
 
     const resultBill = await getDataBillingRepo(ownerId, apartmentId)
+
+    // อัตราค่าน้ำ/ไฟ และราคาค่าบริการ "ของรอบบิลที่เลือก" (เปลี่ยนอัตราไว้ให้มีผลรอบหน้า → รอบนี้ยังเป็นอัตราเดิม)
+    const key = periodKey({ month, year }) ?? currentPeriodKey()
+    if (resultBill?.apartment) {
+        resultBill.apartment.meters = (resultBill.apartment.meters || []).map((m) => resolveMeter(m, key))
+        const svc = new Map((resultBill.apartment.services || []).map((s) => [String(s._id), s]))
+        resultBill.tenants = (resultBill.tenants || []).map((t) => ({
+            ...t,
+            serviceUsage: (t.serviceUsage || []).map((u) => ({ ...u, price: resolveServicePrice(svc.get(String(u._id)) || u, key) })),
+        }))
+        resultBill.period = { key, label: periodLabel(key) }
+    }
 
     return c.json(resultBill)
 })
@@ -55,7 +69,23 @@ exports.addBilling = handleRequestError(async (c) => {
 
     // วันครบกำหนด + เงื่อนไขค่าปรับ: server คิดเองจากการตั้งค่าของหอ ณ ตอนออกบิล แล้วล็อกไว้ในบิล
     // (ไม่เชื่อ issueDate/dueDate จากหน้าเว็บ; แก้ตั้งค่าทีหลังไม่กระทบบิลที่ออกไปแล้ว)
-    const apt = await ApartmentSchemaModel.findById(apartmentId).select('billingSettings').lean();
+    const apt = await ApartmentSchemaModel.findById(apartmentId).select('billingSettings meters').lean();
+
+    // อัตราค่าน้ำ/ไฟในบิลต้องตรงกับอัตราของรอบบิลนั้น (กันหน้าเว็บค้างอัตราเก่า/ใหม่ผิดรอบ)
+    const key = periodKey(billingPeriod)
+    if (key != null && Array.isArray(apt?.meters) && apt.meters.length) {
+        const meters = await Meter.find({ _id: { $in: apt.meters } }).lean()
+        for (const [type, charge, name] of [['electric', utilityCharges?.electricity, 'ค่าไฟ'], ['water', utilityCharges?.water, 'ค่าน้ำ']]) {
+            const m = meters.find((x) => x.meterType === type)
+            if (!m || !charge) continue
+            const r = resolveMeter(m, key)
+            const ok = r.billingType === 'perUnit' ? Number(charge.rate) === Number(r.rate)
+                : r.billingType === 'flatRate' ? Number(charge.flatRate) === Number(r.flatRate) : true
+            if (!ok) {
+                return c.json({ status: 409, message: `${name}ในบิลไม่ตรงกับอัตราของรอบ ${periodLabel(key)} กรุณาโหลดหน้าออกบิลใหม่` })
+            }
+        }
+    }
     const lateFeePolicy = normalizePolicy(apt?.billingSettings);
     const issuedAt = new Date();
     const serverDueDate = computeDueDate(billingPeriod, lateFeePolicy.paymentDueDate, issuedAt);

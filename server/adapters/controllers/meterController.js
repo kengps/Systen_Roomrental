@@ -7,9 +7,10 @@ const { findOwner } = require("../repositories/register");
 
 
 exports.addMeter = handleRequestError(async (c) => {
-    const { accountId, apartmentId, ...meterdate } = await c.req.json()
+    const { accountId, apartmentId, effective, ...meterdate } = await c.req.json()
 
-    const data = await addMeters(accountId, meterdate, apartmentId)
+    // effective: 'next' (ค่าเริ่มต้น = บิลเดือนหน้า) | 'current' (บิลเดือนนี้ เช่น แก้ค่าที่ตั้งผิด)
+    const data = await addMeters(accountId, meterdate, apartmentId, effective || 'next', c.get('user')?.id)
 
     return c.json({ message: 'add meter success', data })
 })
