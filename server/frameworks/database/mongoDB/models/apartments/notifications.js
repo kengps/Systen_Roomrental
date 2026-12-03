@@ -15,6 +15,7 @@ const NotificationSchema = new Schema({
             'bill_generated',       // บิลใหม่ออกแล้ว
             'bill_recalled',        // เจ้าของดึงบิลกลับเพื่อแก้ไข
             'bill_revised',         // ส่งบิลฉบับแก้ไขแล้ว
+            'bill_cancelled',       // เจ้าของยกเลิกบิล
             'bill_due_reminder',    // แจ้งเตือนครบกำหนด
             'bill_overdue',         // เกินกำหนดชำระ
             'partial_payment'       // แจ้งชำระบางส่วน

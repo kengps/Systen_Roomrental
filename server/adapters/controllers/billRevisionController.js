@@ -15,7 +15,8 @@ const { Bill, Payment, BillCategory } = require('../../frameworks/database/mongo
 const Tenant = require('../../frameworks/database/mongoDB/models/tenant');
 const { NotificationService } = require('../../frameworks/database/mongoDB/models/apartments/notifications');
 const { SubmitLogs } = require('../repositories/logactions/logactionsRepository');
-const { canRecall, normalizeItems, computeTotal, snapshotOf, RECALLABLE_STATUSES } = require('../services/billRevision');
+const { canRecall, canCancel, normalizeItems, computeTotal, snapshotOf, RECALLABLE_STATUSES, CANCELLABLE_STATUSES } = require('../services/billRevision');
+const { lateFeeForBill } = require('../services/lateFee');
 
 const THAI_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -169,4 +170,47 @@ exports.resendBill = handleRequestError(async (c) => {
     await log('resendBill', me?.id, { billId: updated.billId, revision: updated.revision });
 
     return sendResponseHono(c, 200, 'ส่งบิลฉบับแก้ไขแล้ว', updated);
+});
+
+/* ------------------------------------------------------------------ */
+/* ยกเลิกบิล  POST /api/bills/:billId/cancel  { reason }                */
+/* ใช้กับผู้เช่าที่ย้ายออกโดยไม่จ่าย / ออกบิลผิด — บิลไม่ค้างในระบบอีก   */
+/* ยอดที่ยังไม่ได้รับเก็บไว้ใน cancel.writtenOff (หนี้สูญ) เพื่อดูย้อนหลัง  */
+/* ------------------------------------------------------------------ */
+exports.cancelBill = handleRequestError(async (c) => {
+    const { billId } = c.req.param();
+    const { reason } = await readJson(c);
+    const me = c.get('user');
+
+    const bill = await Bill.findById(billId).lean();
+    const hasWaitingSlip = bill ? !!(await Payment.exists({ bill: bill._id, paymentStatus: 'waiting' })) : false;
+    const cleanReason = String(reason || '').trim().slice(0, 300);
+    const check = canCancel(bill, hasWaitingSlip, cleanReason);
+    if (!check.ok) return sendResponseHono(c, bill ? 409 : 404, check.reason);
+
+    const Apartment = mongoose.model('Apartment');
+    const apt = await Apartment.findById(bill.apartment).select('billingSettings').lean();
+    const fee = lateFeeForBill(bill, apt?.billingSettings, new Date());
+    const writtenOff = Math.max(0, (Number(bill.totalAmount) || 0) + fee.amount - (Number(bill.paidAmount) || 0));
+    const now = new Date();
+
+    // เงื่อนไขสถานะซ้ำใน query → ถ้าผู้เช่าส่งสลิปเข้ามาพร้อมกัน การยกเลิกจะไม่สำเร็จ
+    const updated = await Bill.findOneAndUpdate(
+        { _id: bill._id, status: { $in: CANCELLABLE_STATUSES } },
+        {
+            $set: {
+                status: 'cancelled',
+                cancel: { at: now, by: String(me?.id || ''), reason: cleanReason, writtenOff },
+                updatedBy: String(me?.id || ''),
+            },
+        },
+        { new: true }
+    ).lean();
+    if (!updated) return sendResponseHono(c, 409, 'สถานะบิลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่');
+
+    await notifyTenant(updated, 'bill_cancelled', 'บิลถูกยกเลิก',
+        `บิลเดือน ${periodText(updated)} ถูกยกเลิกโดยเจ้าของหอ${cleanReason ? ` (${cleanReason})` : ''}`);
+    await log('cancelBill', me?.id, { billId: updated.billId, reason: cleanReason, writtenOff });
+
+    return sendResponseHono(c, 200, 'ยกเลิกบิลแล้ว', updated);
 });

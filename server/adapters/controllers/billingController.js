@@ -7,6 +7,8 @@ const { SubmitLogs } = require("../repositories/logactions/logactionsRepository"
 const { NotificationsRepository } = require("../repositories/noti")
 const { findOwner } = require("../repositories/register")
 const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
+const { ApartmentSchemaModel } = require("../../frameworks/database/mongoDB/models/apartments/apartment")
+const { computeDueDate, normalizePolicy } = require("../services/lateFee")
 
 
 exports.getDataBilling = handleRequestError(async (c) => {
@@ -51,6 +53,13 @@ exports.addBilling = handleRequestError(async (c) => {
         ownerId = accountId;
     }
 
+    // วันครบกำหนด + เงื่อนไขค่าปรับ: server คิดเองจากการตั้งค่าของหอ ณ ตอนออกบิล แล้วล็อกไว้ในบิล
+    // (ไม่เชื่อ issueDate/dueDate จากหน้าเว็บ; แก้ตั้งค่าทีหลังไม่กระทบบิลที่ออกไปแล้ว)
+    const apt = await ApartmentSchemaModel.findById(apartmentId).select('billingSettings').lean();
+    const lateFeePolicy = normalizePolicy(apt?.billingSettings);
+    const issuedAt = new Date();
+    const serverDueDate = computeDueDate(billingPeriod, lateFeePolicy.paymentDueDate, issuedAt);
+
     try {
         // 1. บันทึก/อัปเดต Categories
         const saveBillCategory = await BillingCategory(ownerId, tenantId, roomCharge, otherCharges);
@@ -74,8 +83,8 @@ exports.addBilling = handleRequestError(async (c) => {
             roomNumber,
             apartmentId,
             billingPeriod,
-            issueDate,
-            dueDate,
+            issuedAt,
+            serverDueDate,
             roomCharge,
             utilityCharges,
             otherCharges,
@@ -83,7 +92,8 @@ exports.addBilling = handleRequestError(async (c) => {
             subTotal,
             totalDiscount,
             totalAmount,
-            status
+            status,
+            lateFeePolicy
         );
 
         // 3. อัปเดตมิเตอร์
@@ -179,6 +189,9 @@ exports.confirmPayments = handleRequestError(async (c) => {
     }
     if (String(bill.status || '').trim() === 'recalled') {
         return c.json({ status: 409, message: 'บิลนี้อยู่ระหว่างแก้ไข ส่งบิลฉบับใหม่ก่อนจึงจะยืนยันการชำระได้' }, 409)
+    }
+    if (String(bill.status || '').trim() === 'cancelled') {
+        return c.json({ status: 409, message: 'บิลนี้ถูกยกเลิกแล้ว' }, 409)
     }
     const outstanding = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0) - (Number(bill.paidAmount) || 0)
     const remainingAfter = outstanding - paymentAmount

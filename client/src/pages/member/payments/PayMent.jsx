@@ -47,6 +47,8 @@ const getStatusInfo = (status) => {
             };
         case 'recalled':
             return { text: 'กำลังแก้ไขโดยเจ้าของหอ', color: 'info', icon: <ClockCircleFilled /> };
+        case 'cancelled':
+            return { text: 'ยกเลิกแล้ว', color: 'default', icon: <StopOutlined /> };
         case 'partial':
             return { text: 'ชำระบางส่วน', color: 'warning', icon: <DollarCircleOutlined /> };
         case 'overdue':
@@ -90,33 +92,9 @@ const formatDate = (dateString) => {
     });
 };
 
-const calculateFine = (today, billDate, lateFeePerDay, cutoffDayNumber, paymentDueDate) => {
-    // หา cutoffDate ล่าสุด
-    let lastCutoffDate = today.date(cutoffDayNumber);
-
-    if (today.date() < cutoffDayNumber) {
-        // ถ้าวันนี้ < cutoffDate → cutoffDate ล่าสุดเป็นของเดือนก่อน
-        lastCutoffDate = lastCutoffDate.subtract(1, 'month');
-    }
-
-    const gracePeriodEnd = lastCutoffDate.add(1, 'month').date(paymentDueDate);
-
-    // ตรวจสอบว่า gracePeriodEnd เป็นวันที่ที่ถูกต้อง เช่น 31/02 จะกลายเป็น invalid
-    if (!gracePeriodEnd.isValid()) {
-        return 0;
-    }
-
-    if (today.isAfter(gracePeriodEnd, 'day')) {
-        // วันปัจจุบันเลย grace period แล้ว → เริ่มคิดค่าปรับ
-        const daysLate = today.diff(gracePeriodEnd, 'day');
-        // ✅ ไม่ให้ค่าปรับติดลบ
-        const safeDaysLate = Math.max(0, daysLate);
-        return lateFeePerDay * safeDaysLate;
-    }
-
-    // ยังอยู่ใน grace period → ไม่คิดค่าปรับ
-    return 0;
-};
+// ค่าปรับคิดที่ server (bill.lateFee) จากวันครบกำหนดของบิลและเงื่อนไขที่ล็อกไว้ในบิล
+// เดิมหน้าเว็บคิดเองจาก "วันนี้" เทียบรอบของเดือนปัจจุบัน → บิลเก่าไม่โดนปรับ และตัวเลขไม่ตรงกับ server
+const lateFeeOf = (bill) => Math.max(0, Number(bill?.lateFee?.amount) || 0);
 
 // ฟังก์ชันสำหรับพิมพ์ใบเสร็จ
 const printReceipt = (bill) => {
@@ -258,19 +236,7 @@ export const PayMent = () => {
     }, []);
 
     // 🔥 MOVE useMemo TO TOP LEVEL - ALWAYS CALLED
-    const fineAmount = useMemo(() => {
-        if (!selectedBill) return 0;
-        const settings = selectedBill.apartment?.billingSettings;
-        if (!settings || settings.cutoffDate == null || !settings.paymentDueDate) return 0;
-
-        return Math.max(0, calculateFine(
-            dayjs(),
-            selectedBill.billDate,
-            settings.lateFeePerDay,
-            settings.cutoffDate,
-            settings.paymentDueDate
-        ));
-    }, [selectedBill]);
+    const fineAmount = useMemo(() => lateFeeOf(selectedBill), [selectedBill]);
 
     // Loading และ Error states
     if (isLoading) {
@@ -293,7 +259,8 @@ export const PayMent = () => {
         )
     }
 
-    const totalWithFine = selectedBill?.totalAmount + selectedBill?.penaltyAmount + Math.max(0, fineAmount);
+    // ยอดรวม = ค่าบริการ + ค่าปรับ (fineAmount มาจาก server แล้ว ห้ามบวก penaltyAmount ซ้ำ)
+    const totalWithFine = (Number(selectedBill?.totalAmount) || 0) + fineAmount;
 
     const onClose = () => {
         setOpen(false);
@@ -442,7 +409,7 @@ export const PayMent = () => {
 
     const outstandingAll = data
         .filter((b) => CAN_PAY.includes(String(b.status || '').trim()))
-        .reduce((s, b) => s + (Number(b.totalAmount) || 0) + (Number(b.penaltyAmount) || 0) - (Number(b.paidAmount) || 0), 0);
+        .reduce((s, b) => s + (Number(b.totalAmount) || 0) + lateFeeOf(b) - (Number(b.paidAmount) || 0), 0);
 
     const shownBills = data.filter((b) => {
         const s = String(b.status || '').trim();
@@ -491,7 +458,7 @@ export const PayMent = () => {
                         {shownBills.map((bill) => {
                             const s = getStatusInfo(String(bill.status || '').trim());
                             const monthName = getThaiMonthName(bill.billingPeriod.month);
-                            const total = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0);
+                            const total = (Number(bill.totalAmount) || 0) + lateFeeOf(bill);
                             return (
                                 <button key={bill._id} type="button" className="pm-bill" onClick={() => showDrawer(bill)}>
                                     <span className="pm-bill-top">
@@ -594,6 +561,15 @@ export const PayMent = () => {
                                     </span>
                                 </section>
                             )}
+                            {st === 'cancelled' && (
+                                <section className="pm-card">
+                                    <div className="pm-note">บิลนี้ถูกยกเลิกแล้ว ไม่ต้องชำระ</div>
+                                    <span style={{ fontSize: 14, color: PM.muted, lineHeight: 1.6 }}>
+                                        {selectedBill?.cancel?.at ? `ยกเลิกเมื่อ ${formatDate(selectedBill.cancel.at)}` : ''}
+                                        {selectedBill?.cancel?.reason ? ` · เหตุผล: ${selectedBill.cancel.reason}` : ''}
+                                    </span>
+                                </section>
+                            )}
                             {!isRecalled(selectedBill) && Number(selectedBill?.revision) > 1 && (
                                 <div className="pm-note">
                                     บิลฉบับแก้ไข{selectedBill?.resentAt ? ` (ส่งเมื่อ ${formatDate(selectedBill.resentAt)})` : ''}
@@ -619,7 +595,8 @@ export const PayMent = () => {
                                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                                             <strong>ค่าปรับชำระล่าช้า</strong>
                                             <span style={{ fontSize: 12 }}>
-                                                {`จ่ายหลังวันที่ ${paymentDueDate} ช้าไป ${Math.max(0, todays - paymentDueDate)} วัน × ${formatCurrency(selectedBill.apartment.billingSettings.lateFeePerDay)} ต่อวัน`}
+                                                {`เลยวันครบกำหนด ${selectedBill?.lateFee?.daysLate || 0} วัน × ${formatCurrency(selectedBill?.lateFee?.perDay || 0)} ต่อวัน`}
+                                                {selectedBill?.lateFee?.capped ? ` (ไม่เกิน ${formatCurrency(selectedBill.lateFee.cap)})` : ''}
                                             </span>
                                         </div>
                                         <strong style={{ whiteSpace: 'nowrap' }}>{formatCurrency(fineAmount)}</strong>

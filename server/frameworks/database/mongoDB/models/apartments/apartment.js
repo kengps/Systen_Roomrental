@@ -70,6 +70,12 @@ const ApartmentSchema = new Schema(
                 default: 100,
                 comment: 'ค่าปรับล่าช้าต่อวัน'
             },
+            maxLateFee: {
+                type: Number,
+                default: 0,
+                min: 0,
+                comment: 'เพดานค่าปรับต่อบิล (0 = ไม่จำกัด)'
+            },
         },
         meters: [
             {

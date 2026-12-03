@@ -113,3 +113,7 @@ export const updateRecalledBill = async (billId, payload) =>
 
 export const resendBill = async (billId) =>
     unwrap(await axios.post(`${API}/bills/${billId}/resend`, {}));
+
+// ยกเลิกบิล (เช่น ผู้เช่าย้ายออกโดยไม่ชำระ) — ยอดค้างถูกบันทึกเป็นหนี้สูญ
+export const cancelBill = async (billId, reason) =>
+    unwrap(await axios.post(`${API}/bills/${billId}/cancel`, { reason }));

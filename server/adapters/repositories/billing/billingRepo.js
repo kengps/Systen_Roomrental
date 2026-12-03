@@ -651,7 +651,8 @@ exports.BillSave = async (
     subTotal,
     totalDiscount,
     totalAmount,
-    status
+    status,
+    lateFeePolicy
 ) => {
     try {
         // 1. ตรวจสอบบิลซ้ำ + ดึงข้อมูล tenant และ room ในครั้งเดียว
@@ -947,6 +948,7 @@ exports.BillSave = async (
             billingPeriod,
             billDate: issueDate,
             dueDate,
+            lateFeePolicy,
             items,
             subTotal,
             totalDiscount,

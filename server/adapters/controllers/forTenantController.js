@@ -8,6 +8,7 @@ const Tenant = require("../../frameworks/database/mongoDB/models/tenant")
 const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
 const mongoose = require("mongoose")
 const { autoVerifyPayment } = require("../services/slipAutoCheck")
+const { lateFeeForBill } = require("../services/lateFee")
 
 
 
@@ -41,6 +42,9 @@ exports.BillingTenant = handleRequestError(async (c) => {
         ? billings.map((b) => {
             const bill = typeof b?.toObject === 'function' ? b.toObject() : { ...b }
             delete bill.revisions
+            // ค่าปรับคิดที่ server ที่เดียว หน้าเว็บแสดงตามนี้ (ไม่คำนวณเอง)
+            const fee = lateFeeForBill(bill, bill.apartment?.billingSettings, new Date())
+            bill.lateFee = { amount: fee.amount, daysLate: fee.daysLate, perDay: fee.perDay, cap: fee.cap, capped: fee.capped, frozen: fee.frozen }
             if (String(bill.status || '').trim() === 'recalled') {
                 bill.items = []
                 bill.totalAmount = 0
@@ -71,6 +75,12 @@ exports.PayMentsTenant = handleRequestError(async (c) => {
     // บิลที่เจ้าของดึงกลับไปแก้ไข จ่ายไม่ได้จนกว่าจะส่งฉบับใหม่
     if (String(bill.status || '').trim() === 'recalled') {
         return sendResponseHono(c, 409, 'บิลนี้อยู่ระหว่างแก้ไขโดยเจ้าของหอ กรุณารอบิลฉบับใหม่')
+    }
+    if (String(bill.status || '').trim() === 'cancelled') {
+        return sendResponseHono(c, 409, 'บิลนี้ถูกยกเลิกแล้ว ไม่ต้องชำระ')
+    }
+    if (String(bill.status || '').trim() === 'paid') {
+        return sendResponseHono(c, 409, 'บิลนี้ชำระครบแล้ว')
     }
     const bodyTenantId = String(body?.tenant?._id || body?.tenant || '')
     if (bodyTenantId && bodyTenantId !== String(bill.tenant)) {

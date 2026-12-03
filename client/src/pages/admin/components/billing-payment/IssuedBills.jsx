@@ -1,5 +1,5 @@
 import {
-    DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, RollbackOutlined, SendOutlined,
+    DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, RollbackOutlined, SendOutlined, StopOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +8,7 @@ import {
 import dayjs from 'dayjs';
 import buddhistEra from 'dayjs/plugin/buddhistEra';
 import React, { useEffect, useMemo, useState } from 'react';
-import { getBilling, recallBill, resendBill, updateRecalledBill } from '../../../../service/api/bill';
+import { cancelBill, getBilling, recallBill, resendBill, updateRecalledBill } from '../../../../service/api/bill';
 
 dayjs.extend(buddhistEra);
 
@@ -25,6 +25,8 @@ const theme = { token: { colorPrimary: C.primary, borderRadius: 12, fontFamily: 
 const THAI_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const RECALLABLE = ['pending', 'overdue', 'unpaid', 'rejected'];
+const CANCELLABLE = ['pending', 'overdue', 'unpaid', 'rejected', 'outstanding', 'partial', 'recalled'];
+const CANCEL_REASONS = ['ผู้เช่าย้ายออกโดยไม่ชำระ', 'ออกบิลผิด/ออกซ้ำ', 'ยกเว้นค่าเช่าเดือนนี้'];
 const STATUS = {
     pending: { bg: '#FEF1DC', fg: '#92400E', text: 'รอชำระ' },
     unpaid: { bg: '#FEF1DC', fg: '#92400E', text: 'รอชำระ' },
@@ -51,6 +53,9 @@ const css = `
 .ib-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ib-pill { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ib-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ib-reasons { display: flex; gap: 8px; flex-wrap: wrap; }
+.ib-chip { font: inherit; font-size: 13px; border: 1px solid ${C.line}; background: #fff; color: ${C.ink}; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.ib-chip[aria-pressed="true"] { border-color: #BE123C; background: #FFE4E9; color: #9F1239; }
 .ib-actions .ant-btn { flex: 1 1 120px; font-weight: 600; }
 .ib-items { display: flex; flex-direction: column; gap: 8px; }
 .ib-item { display: grid; grid-template-columns: minmax(min(140px, 100%), 2fr) minmax(min(70px, 100%), .7fr) minmax(min(100px, 100%), 1fr) minmax(min(90px, 100%), .9fr) 44px; gap: 8px; align-items: center; }
@@ -232,6 +237,8 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
     const [editing, setEditing] = useState(null);
     const [recallTarget, setRecallTarget] = useState(null);
     const [reason, setReason] = useState('');
+    const [cancelTarget, setCancelTarget] = useState(null);
+    const [cancelReason, setCancelReason] = useState('');
 
     const monthNumber = month.month() + 1;
     const yearBE = month.year() + 543;
@@ -270,6 +277,23 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
         onSuccess: () => { message.success('ส่งบิลฉบับแก้ไขให้ผู้เช่าแล้ว'); invalidate(); },
         onError: (e) => message.error(errMsg(e, 'ส่งบิลไม่สำเร็จ')),
     });
+
+    const cancel = useMutation({
+        mutationFn: ({ bill, why }) => cancelBill(bill._id, why),
+        onSuccess: () => {
+            message.success('ยกเลิกบิลแล้ว ผู้เช่าได้รับแจ้งเตือน');
+            setCancelTarget(null);
+            setCancelReason('');
+            invalidate();
+        },
+        onError: (e) => message.error(errMsg(e, 'ยกเลิกบิลไม่สำเร็จ')),
+    });
+    const cancelBlocked = (b) => {
+        const st = String(b.status || '').trim();
+        if (b.isCheckPayment === 'waiting' || st === 'waiting') return 'ผู้เช่าส่งสลิปแล้ว ยืนยันหรือปฏิเสธสลิปก่อน';
+        if (!CANCELLABLE.includes(st)) return 'สถานะนี้ยกเลิกไม่ได้';
+        return null;
+    };
 
     const blockedReason = (b) => {
         const st = String(b.status || '').trim();
@@ -325,6 +349,12 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
                                         {recalled && b.recall?.reason && (
                                             <span style={{ fontSize: 13, color: C.softText }}>เหตุผล: {b.recall.reason}</span>
                                         )}
+                                        {st === 'cancelled' && (
+                                            <span style={{ fontSize: 13, color: C.muted }}>
+                                                ยกเลิกแล้ว{b.cancel?.reason ? ` · ${b.cancel.reason}` : ''}
+                                                {Number(b.cancel?.writtenOff) > 0 ? ` · ยอดที่ไม่ได้รับ ${baht(b.cancel.writtenOff)} บาท` : ''}
+                                            </span>
+                                        )}
                                         <div className="ib-actions">
                                             {recalled ? (
                                                 <>
@@ -339,12 +369,22 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
                                                         ส่งใหม่
                                                     </Button>
                                                 </>
-                                            ) : (
+                                            ) : st === 'cancelled' || st === 'paid' ? null : (
                                                 <Tooltip title={blocked || ''}>
-                                                    <span style={{ flex: '1 1 100%', display: 'flex' }}>
+                                                    <span style={{ flex: '1 1 160px', display: 'flex' }}>
                                                         <Button block icon={<RollbackOutlined />} disabled={!!blocked}
                                                                 onClick={() => { setRecallTarget(b); setReason(''); }}>
                                                             ดึงกลับเพื่อแก้ไข
+                                                        </Button>
+                                                    </span>
+                                                </Tooltip>
+                                            )}
+                                            {CANCELLABLE.includes(st) && (
+                                                <Tooltip title={cancelBlocked(b) || ''}>
+                                                    <span style={{ flex: recalled ? '0 0 auto' : '1 1 120px', display: 'flex' }}>
+                                                        <Button block danger icon={<StopOutlined />} disabled={!!cancelBlocked(b)}
+                                                                onClick={() => { setCancelTarget(b); setCancelReason(''); }}>
+                                                            ยกเลิกบิล
                                                         </Button>
                                                     </span>
                                                 </Tooltip>
@@ -376,6 +416,36 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
                         เหตุผล (แจ้งผู้เช่า)
                         <Input.TextArea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={3}
                                         placeholder="เช่น ใส่ค่าน้ำผิด / ลืมใส่ค่าจอดรถ" />
+                    </label>
+                </div>
+            </Modal>
+
+            {/* ยืนยันการยกเลิกบิล */}
+            <Modal
+                open={!!cancelTarget}
+                title={`ยกเลิกบิลห้อง ${cancelTarget?.roomNumber || ''}?`}
+                okText="ยกเลิกบิล"
+                cancelText="ปิด"
+                okButtonProps={{ danger: true, loading: cancel.isPending, disabled: cancelReason.trim().length < 3 }}
+                onOk={() => cancel.mutate({ bill: cancelTarget, why: cancelReason.trim() })}
+                onCancel={() => setCancelTarget(null)}
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontFamily: FONT }}>
+                    <span style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
+                        บิลจะไม่ค้างในระบบอีก ผู้เช่าจะเห็นว่า "ยกเลิกแล้ว" และไม่ต้องชำระ
+                        {Number(cancelTarget?.paidAmount) > 0 ? ` (ยอดที่ชำระมาแล้ว ${baht(cancelTarget.paidAmount)} บาท ยังบันทึกไว้)` : ''}
+                        {' '}ยอดที่ยังไม่ได้รับจะถูกบันทึกเป็นยอดที่ไม่ได้รับ (หนี้สูญ) ยกเลิกแล้วย้อนกลับไม่ได้
+                    </span>
+                    <div className="ib-reasons" role="group" aria-label="เหตุผลที่พบบ่อย">
+                        {CANCEL_REASONS.map((r) => (
+                            <button key={r} type="button" className="ib-chip" aria-pressed={cancelReason === r}
+                                    onClick={() => setCancelReason(r)}>{r}</button>
+                        ))}
+                    </div>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 }}>
+                        เหตุผล (แจ้งผู้เช่าและเก็บไว้ในประวัติ)
+                        <Input.TextArea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={300} rows={2}
+                                        placeholder="เลือกด้านบนหรือพิมพ์เอง" />
                     </label>
                 </div>
             </Modal>

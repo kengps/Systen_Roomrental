@@ -52,6 +52,44 @@ const SLIP_MODES = [
     },
 ];
 
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const fmtBaht = (n) => (Number(n) || 0).toLocaleString('th-TH', {maximumFractionDigits: 2});
+
+// อธิบายเงื่อนไขค่าปรับ + ตัวอย่างจากค่าที่กรอก และบอกว่าแก้แล้วมีผลเมื่อไร
+const BillingPolicyNote = ({current = {}, saved = {}}) => {
+    const due = Math.min(31, Math.max(1, Math.round(Number(current.paymentDueDate) || 5)));
+    const perDay = Math.max(0, Number(current.lateFeePerDay) || 0);
+    const cap = Math.max(0, Number(current.maxLateFee) || 0);
+    const now = new Date();
+    const billMonth = now.getMonth();                 // บิลของเดือนนี้
+    const dueMonth = (billMonth + 1) % 12;            // ครบกำหนดเดือนถัดไป
+    const daysInDueMonth = new Date(now.getFullYear() + (billMonth === 11 ? 1 : 0), dueMonth + 1, 0).getDate();
+    const dueDay = Math.min(due, daysInDueMonth);
+    const late3 = cap > 0 ? Math.min(cap, perDay * 3) : perDay * 3;
+    const changed = ['paymentDueDate', 'lateFeePerDay', 'maxLateFee'].some(
+        (k) => saved && Number(saved[k] ?? (k === 'maxLateFee' ? 0 : NaN)) !== Number(current[k])
+    );
+    return (
+        <div className="sa-policy">
+            <strong>ค่าปรับคิดอย่างไร</strong>
+            <span>
+                ตัวอย่าง: บิลเดือน{TH_MONTHS[billMonth]} ครบกำหนดวันที่ {dueDay} {TH_MONTHS[dueMonth]}
+                {perDay > 0
+                    ? ` ถ้าชำระวันที่ ${dueDay + 3 <= daysInDueMonth ? dueDay + 3 : 'หลัง ' + dueDay} (ช้า 3 วัน) ค่าปรับ ${fmtBaht(late3)} บาท`
+                    : ' ไม่มีค่าปรับ'}
+                {cap > 0 ? ` · ค่าปรับรวมไม่เกิน ${fmtBaht(cap)} บาทต่อบิล` : ' · ไม่จำกัดเพดานค่าปรับ (ใส่ 0)'}
+            </span>
+            <span>วันครบกำหนด = วันที่ {due} ของเดือนถัดจากเดือนของบิล (ออกบิลย้อนหลัง → วันที่ {due} รอบถัดไป) นับวันช้าตั้งแต่วันถัดจากวันครบกำหนด และหยุดนับเมื่อผู้เช่าส่งสลิป</span>
+            <span className={changed ? 'sa-policy-warn' : undefined}>
+                {changed ? 'คุณกำลังแก้เงื่อนไขนี้ — ' : ''}
+                การแก้ส่วนนี้มีผลกับบิลที่ออกหลังกดบันทึกเท่านั้น บิลที่ส่งให้ผู้เช่าไปแล้วยังใช้วันครบกำหนดและค่าปรับเดิม
+                จึงไม่มีใครโดนปรับทันทีเพราะการเปลี่ยนวันที่
+            </span>
+        </div>
+    );
+};
+
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
 const theme = {
@@ -65,6 +103,8 @@ const theme = {
 
 const css = `
 .sa-page { background: ${C.page}; min-height: 100vh; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box; }
+.sa-policy { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: ${C.primarySoft}; color: #312E81; font-size: 13px; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; }
+.sa-policy-warn { color: #92400E; font-weight: 600; }
 .sa-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
 .sa-mode { text-align: left; font: inherit; color: inherit; cursor: pointer; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, background .15s; }
 .sa-mode:hover { border-color: ${C.primary}; }
@@ -181,6 +221,10 @@ const billingSettingsSchema = z.object({
         .int('ต้องเป็นจำนวนเต็ม')
         .min(1, 'paymentDueDate ต้องอยู่ระหว่าง 1-31')
         .max(31, 'paymentDueDate ต้องอยู่ระหว่าง 1-31'),
+    maxLateFee: z.coerce
+        .number()
+        .min(0, 'ต้องมากกว่าหรือเท่ากับ 0 (0 = ไม่จำกัด)')
+        .default(0),
 });
 
 const schema = z.object({
@@ -225,6 +269,7 @@ function SettingApartment() {
                 cutoffDate: 26,
                 lateFeePerDay: 100,
                 paymentDueDate: 5,
+                maxLateFee: 0,
             },
         },
     });
@@ -377,6 +422,7 @@ function SettingApartment() {
         const cutoffDate = safeNum(bs.cutoffDate, 26);
         const lateFeePerDay = safeNum(bs.lateFeePerDay, 100);
         const paymentDueDate = safeNum(bs.paymentDueDate, 5);
+        const maxLateFee = safeNum(bs.maxLateFee, 0);
 
         // ✅ สำคัญ: ตั้ง prevRef ให้เท่ากับข้อมูลจริง
         // เพื่อกัน useEffect province/amphure ไป "ล้างค่า" หลังโหลดเสร็จ
@@ -405,6 +451,7 @@ function SettingApartment() {
                 cutoffDate,
                 lateFeePerDay,
                 paymentDueDate,
+                maxLateFee,
             },
         });
 
@@ -597,7 +644,7 @@ function SettingApartment() {
                                         />
                                     </Item>
 
-                                    <Item label="กำหนดชำระภายใน" error={errors.billingSettings?.paymentDueDate} style={{marginBottom: 0}}>
+                                    <Item label="วันครบกำหนดชำระ" error={errors.billingSettings?.paymentDueDate} style={{marginBottom: 0}}>
                                         <NumericInputControllerPage
                                             type="number"
                                             controllerName="billingSettings.paymentDueDate"
@@ -614,7 +661,20 @@ function SettingApartment() {
                                             placeholder="เช่น 100"
                                         />
                                     </Item>
+
+                                    <Item label="เพดานค่าปรับต่อบิล" error={errors.billingSettings?.maxLateFee} style={{marginBottom: 0}}>
+                                        <NumericInputControllerPage
+                                            type="number"
+                                            controllerName="billingSettings.maxLateFee"
+                                            control={control}
+                                            placeholder="0 = ไม่จำกัด"
+                                        />
+                                    </Item>
                                 </div>
+                                <BillingPolicyNote
+                                    current={watch('billingSettings')}
+                                    saved={apartmentData?.result?.billingSettings}
+                                />
                             </Section>
 
                             {/* Slip */}

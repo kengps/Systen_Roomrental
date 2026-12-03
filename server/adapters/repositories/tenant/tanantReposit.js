@@ -5,6 +5,7 @@ const {Bill, Payment} = require("../../../frameworks/database/mongoDB/models/bil
 const banks = require("../../../frameworks/database/mongoDB/models/apartments/banks");
 const {sendError} = require("../../../frameworks/webserver/utils/responseMessage");
 const {calculateFine} = require("../../../frameworks/webserver/utils/calculateFine");
+const {lateFeeForBill} = require("../../services/lateFee");
 const dayjs = require("dayjs");
 const {checkSlipOK} = require("../../../frameworks/services/checkSlipOK");
 const {saveSlip} = require("../../controllers/slipuploadController");
@@ -423,6 +424,9 @@ exports.SavePayments = async (data) => {
                     _id: 1,
                     totalAmount: 1,
                     status: 1,
+                    dueDate: 1,
+                    penaltyAmount: 1,
+                    lateFeePolicy: 1,
                     'apartmentInfo.billingSettings': 1,
                     'apartmentInfo._id': 1,
                     'apartmentInfo.owner': 1,
@@ -448,36 +452,19 @@ exports.SavePayments = async (data) => {
             throw new Error('ไม่พบ Bill หรือ Tenant');
         }
 
-        // ✅ คำนวณ fine
-        const backendFineAmount = Math.max(
-            0,
-            calculateFine(
-                dayjs(),
-                data.paymentDate,
-                check[0].apartmentInfo.billingSettings.lateFeePerDay,
-                check[0].apartmentInfo.billingSettings.cutoffDate,
-                check[0].apartmentInfo.billingSettings.paymentDueDate
-            )
-        );
+        // ✅ ค่าปรับ: server คิดเองจากวันครบกำหนดของบิล + เงื่อนไขที่ล็อกไว้ในบิล (ไม่เชื่อค่าจากหน้าเว็บ)
+        //    เดิมคิดจาก "วันนี้" กับรอบตัดของเดือนปัจจุบัน ไม่ดูบิล → บิลเก่าไม่โดนปรับช่วงต้นเดือน
+        const fee = lateFeeForBill(check[0], check[0].apartmentInfo.billingSettings, new Date());
 
-
-        // ✅ ตรวจสอบยอด
-        if (data.amount !== check[0].totalAmount) {
-
+        // ✅ ตรวจสอบยอดค่าบริการ
+        if (Number(data.amount) !== Number(check[0].totalAmount)) {
             throw new Error('ยอด amount ไม่ตรงกับบิล');
         }
 
-        if (data.penaltyAmount !== backendFineAmount) {
+        // ยอดค่าปรับ/ยอดรวมใช้ของ server เสมอ (ข้ามเที่ยงคืนระหว่างกรอก ค่าปรับอาจเพิ่ม 1 วัน)
+        data.penaltyAmount = fee.amount;
+        data.totalAmount = Number(check[0].totalAmount) + fee.amount;
 
-
-            throw new Error('ค่าปรับไม่ตรงกับที่ระบบคำนวณ');
-        }
-
-
-        if (check[0].totalAmount + backendFineAmount !== data.totalAmount) {
-
-            throw new Error('ยอดรวม totalAmount ไม่ถูกต้อง');
-        }
         data.apartment = check[0].apartmentInfo._id;
 
         // ✅ บันทึก Payment

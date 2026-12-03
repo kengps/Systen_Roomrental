@@ -94,4 +94,24 @@ function snapshotOf(bill, { recalledBy, reason, at = new Date() } = {}) {
     };
 }
 
-module.exports = { RECALLABLE_STATUSES, canRecall, normalizeItems, computeTotal, snapshotOf, round2 };
+// สถานะที่ยกเลิกได้: ยังไม่จ่ายครบ (รวมจ่ายบางส่วน และบิลที่ดึงกลับมาแก้)
+const CANCELLABLE_STATUSES = ['pending', 'overdue', 'unpaid', 'rejected', 'outstanding', 'partial', 'recalled'];
+
+/**
+ * ตรวจว่ายกเลิกบิลได้ไหม (เช่น ผู้เช่าย้ายออกโดยไม่จ่าย, ออกบิลผิด)
+ * @returns {{ok: boolean, reason?: string}}
+ */
+function canCancel(bill, hasWaitingSlip, reason) {
+    if (!bill) return { ok: false, reason: 'ไม่พบบิล' };
+    const status = String(bill.status || '').trim();
+    if (status === 'cancelled') return { ok: false, reason: 'บิลนี้ถูกยกเลิกไปแล้ว' };
+    if (status === 'paid') return { ok: false, reason: 'บิลนี้ชำระครบแล้ว ยกเลิกไม่ได้' };
+    if (hasWaitingSlip || status === 'waiting') {
+        return { ok: false, reason: 'มีสลิปรอตรวจอยู่ กรุณายืนยันหรือปฏิเสธสลิปก่อน' };
+    }
+    if (!CANCELLABLE_STATUSES.includes(status)) return { ok: false, reason: `บิลสถานะ "${status}" ยกเลิกไม่ได้` };
+    if (String(reason || '').trim().length < 3) return { ok: false, reason: 'กรุณาระบุเหตุผลการยกเลิก' };
+    return { ok: true };
+}
+
+module.exports = { RECALLABLE_STATUSES, CANCELLABLE_STATUSES, canRecall, canCancel, normalizeItems, computeTotal, snapshotOf, round2 };

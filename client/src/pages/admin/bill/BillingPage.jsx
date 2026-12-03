@@ -163,6 +163,8 @@ export default function BillingSystem() {
       ? dataBilling.data
         .filter(
           (bill) =>
+            // บิลที่ยกเลิกแล้วไม่นับ (ออกบิลใหม่ของเดือนนั้นได้)
+            String(bill.status || '').trim() !== 'cancelled' &&
             bill.billingPeriod.month === monthNumber &&
             bill.billingPeriod.year === year
         )

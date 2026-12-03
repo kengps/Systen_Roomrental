@@ -234,6 +234,19 @@ const BillSchema = new Schema({
         reason: String,
     }],
     resentAt: Date,
+    // เงื่อนไขค่าปรับที่ล็อกไว้ตอนออกบิล (เจ้าของแก้ตั้งค่าทีหลัง ไม่กระทบบิลนี้)
+    lateFeePolicy: {
+        paymentDueDate: Number,
+        lateFeePerDay: Number,
+        maxLateFee: Number,
+    },
+    // ยกเลิกบิล (เช่น ผู้เช่าย้ายออกโดยไม่ชำระ) — ยอดที่ค้างถูกตัดเป็นหนี้สูญ
+    cancel: {
+        at: Date,
+        by: String,
+        reason: { type: String, trim: true },
+        writtenOff: Number,
+    },
     isCheckPayment: {
         type: String,
         enum: ['noting', 'waiting'],
