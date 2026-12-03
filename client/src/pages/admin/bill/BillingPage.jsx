@@ -184,6 +184,7 @@ export default function BillingSystem() {
       prevWater: item.room.unitMeter.water,
       prevElectric: item.room.unitMeter.electric,
       serviceUsage: item.serviceUsage,
+      meterReading: item.meterReading, // เลขมิเตอร์ที่นำเข้าไว้ของรอบนี้ (ถ้ามี)
       phone: item.phone,
       isBilled: billedTenantIds.includes(item._id), // ✅ มี flag สถานะแล้ว
     }));
@@ -255,6 +256,17 @@ export default function BillingSystem() {
       setValue("roomCharges.monthlyRent", selectedTenant.price);
       setValue("utilities.electricPrevious", selectedTenant.prevElectric);
       setValue("utilities.waterPrevious", selectedTenant.prevWater);
+
+      // มีเลขมิเตอร์ที่นำเข้าไว้ของรอบนี้ → เติมเลขเดิม/เลขใหม่ให้เลย
+      const mr = selectedTenant.meterReading;
+      if (mr?.electric?.current != null) {
+        setValue("utilities.electricPrevious", mr.electric.previous ?? selectedTenant.prevElectric);
+        setValue("utilities.electricCurrent", mr.electric.current);
+      }
+      if (mr?.water?.current != null) {
+        setValue("utilities.waterPrevious", mr.water.previous ?? selectedTenant.prevWater);
+        setValue("utilities.waterCurrent", mr.water.current);
+      }
 
       if (electricMeter) {
         const rate =

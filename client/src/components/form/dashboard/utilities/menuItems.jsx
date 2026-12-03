@@ -26,6 +26,7 @@ export const menuItems = [
         children: [
             { key: 'billing', icon: <ProfileOutlined />, label: 'ออกบิล', path: '/apartment/billing' },
             { key: 'payments', icon: <CheckSquareOutlined />, label: 'ตรวจการชำระเงิน', path: '/apartment/payment', badge: 'payments' },
+            { key: 'meterImport', icon: <ThunderboltOutlined />, label: 'นำเข้าเลขมิเตอร์', path: '/apartment/meterImport' },
             { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'จดมิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter' },
         ],
     },

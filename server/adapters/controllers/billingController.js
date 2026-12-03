@@ -11,6 +11,7 @@ const { ApartmentSchemaModel } = require("../../frameworks/database/mongoDB/mode
 const { computeDueDate, normalizePolicy, lateFeeForBill } = require("../services/lateFee")
 const { periodKey, currentPeriodKey, periodLabel, resolveMeter, resolveServicePrice } = require("../services/ratePeriods")
 const Meter = require("../../frameworks/database/mongoDB/models/apartments/meter")
+const { readingsByRoom } = require("../services/meterReadings")
 
 
 exports.getDataBilling = handleRequestError(async (c) => {
@@ -36,6 +37,15 @@ exports.getDataBilling = handleRequestError(async (c) => {
             serviceUsage: (t.serviceUsage || []).map((u) => ({ ...u, price: resolveServicePrice(svc.get(String(u._id)) || u, key) })),
         }))
         resultBill.period = { key, label: periodLabel(key) }
+
+        // เลขมิเตอร์ที่นำเข้าไว้แล้วของรอบนี้ → หน้าออกบิลเติมให้เอง
+        if (month && year) {
+            const readings = await readingsByRoom(resultBill.apartment._id, { month, year })
+            resultBill.tenants = resultBill.tenants.map((t) => {
+                const r = readings.get(String(t.room?._id))
+                return r ? { ...t, meterReading: { water: r.water, electric: r.electric, source: r.source } } : t
+            })
+        }
     }
 
     return c.json(resultBill)

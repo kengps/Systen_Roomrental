@@ -24,6 +24,7 @@ const IndexForm = React.lazy(() => import("./pages/login/Index"));
 // Admin components
 const BankAccountPage = React.lazy(() => import("./pages/admin/apartment/BankAccountPage"));
 const MetersPages = React.lazy(() => import("./pages/admin/apartment/Meters"));
+const MeterImportPage = React.lazy(() => import("./pages/admin/apartment/MeterImportPage"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
 const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
 const TenantManagementPage = React.lazy(() => import("./pages/admin/apartment/TenantManagementPage"));
@@ -71,6 +72,7 @@ const adminRouteConfig = [
     { path: 'payment/:id', title: 'Payment', element: PaymentsPage },
     { path: 'unitMeter', title: 'meters', element: ListRoomChangeUnitPage },
     { path: 'meters', title: 'meters', element: MetersPages },
+    { path: 'meterImport', title: 'meterImport', element: MeterImportPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
     { path: 'sevices', title: 'sevices', element: ManageServicesPage },
     { path: 'bank', title: 'bank', element: BankAccountPage },
