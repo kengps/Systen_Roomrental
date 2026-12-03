@@ -180,7 +180,9 @@ export default function MeterImportPage() {
         });
     }, [list, edits]);
 
-    const shown = filter === 'issues' ? rows.filter((r) => r.warn.length) : rows;
+    // ห้องที่มีข้อมูลจากไฟล์ (หรือแก้ในตาราง) อยู่บนสุดเสมอ ที่เหลือเรียงตามเดิม
+    const ordered = [...rows.filter((r) => r.edited), ...rows.filter((r) => !r.edited)];
+    const shown = filter === 'issues' ? ordered.filter((r) => r.warn.length) : ordered;
     const stats = {
         total: rows.length,
         filled: rows.filter((r) => r.newWater != null || r.newElectric != null).length,
