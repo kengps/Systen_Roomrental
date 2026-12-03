@@ -3,6 +3,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {Button, ConfigProvider, Form, Input, Select, Typography, Segmented} from 'antd';
 import React, {useEffect, useRef, useState} from 'react';
 import {toast} from 'react-toastify';
+import {Link} from 'react-router-dom';
 import {Controller, useFieldArray, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
@@ -29,6 +30,28 @@ const C = {
     sunken: '#F7F8FC',
 };
 
+// วิธีตรวจสลิป ให้เจ้าของหอเลือกเอง
+const SLIP_MODES = [
+    {
+        key: 'auto',
+        value: true,
+        title: 'ตรวจอัตโนมัติ',
+        badge: 'แนะนำ',
+        desc: 'ระบบเช็คสลิปกับธนาคารทันทีที่ผู้เช่าส่ง: บัญชีผู้รับ ยอดเงิน วันที่โอน และสลิปซ้ำ ถ้าถูกต้องทั้งหมดบิลจะเป็น "ชำระแล้ว" ทันที ถ้ามีจุดไหนไม่ตรงหรือเช็คไม่ได้ จะส่งให้คุณตรวจพร้อมบอกเหตุผล',
+        pros: ['ผู้เช่ารู้ผลทันที ไม่ต้องรอ', 'จับสลิปปลอม/แต่งรูป และสลิปที่ใช้ซ้ำได้', 'คุณตรวจเองเฉพาะรายการที่มีปัญหา'],
+        cons: ['ต้องสมัคร SlipOK และมีค่าบริการตามจำนวนสลิป'],
+    },
+    {
+        key: 'manual',
+        value: false,
+        title: 'เจ้าของหอตรวจเอง',
+        badge: null,
+        desc: 'ทุกสลิปเข้าคิว "ตรวจการชำระเงิน" ให้คุณดูและกดยืนยันเองทีละรายการ',
+        pros: ['ควบคุมเองทุกรายการ', 'ไม่มีค่าบริการตรวจสลิป'],
+        cons: ['ผู้เช่าต้องรอจนกว่าคุณจะตรวจ', 'สลิปที่ถูกแต่งรูปดูด้วยตาได้ยาก', 'ช่วงต้นเดือนสลิปเข้าพร้อมกันจำนวนมาก'],
+    },
+];
+
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
 const theme = {
@@ -42,6 +65,22 @@ const theme = {
 
 const css = `
 .sa-page { background: ${C.page}; min-height: 100vh; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box; }
+.sa-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.sa-mode { text-align: left; font: inherit; color: inherit; cursor: pointer; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, background .15s; }
+.sa-mode:hover { border-color: ${C.primary}; }
+.sa-mode:focus-visible { outline: 3px solid ${C.primarySoft}; outline-offset: 2px; }
+.sa-mode.is-active { border-color: ${C.primary}; background: ${C.primarySoft}; }
+.sa-mode-head { display: flex; align-items: center; gap: 10px; }
+.sa-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${C.line}; flex: none; box-sizing: border-box; background: ${C.card}; }
+.sa-mode.is-active .sa-radio { border: 5px solid ${C.primary}; }
+.sa-mode-title { font-size: 16px; font-weight: 700; }
+.sa-mode-badge { font-size: 12px; font-weight: 600; color: ${C.primaryDeep}; background: ${C.card}; border: 1px solid ${C.primary}; border-radius: 999px; padding: 1px 8px; }
+.sa-mode-desc { font-size: 14px; color: ${C.muted}; line-height: 1.55; }
+.sa-mode-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; }
+.sa-pro { color: #166534; }
+.sa-con { color: #B45309; }
+.sa-note { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #FEF1DC; color: #92400E; font-size: 13px; line-height: 1.6; }
+.sa-note a { color: ${C.primaryDeep}; font-weight: 600; }
 .sa-wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
 .sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-gap: 16px; }
 .sa-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); column-gap: 16px; }
@@ -152,7 +191,7 @@ const schema = z.object({
     amphure: z.string().min(1, 'กรุณาเลือกอำเภอ'),
     tambon: z.string().min(1, 'กรุณาเลือกตำบล'),
     zipCode: z.string().min(1, 'กรุณาระบุรหัสไปรษณีย์'),
-    isSlipCheckEnabled: z.boolean().default(true).optional(),
+    isSlipCheckEnabled: z.boolean().default(false).optional(),
     billingSettings: billingSettingsSchema,
 });
 
@@ -181,7 +220,7 @@ function SettingApartment() {
             tambon: '',
             zipCode: '',
             phones: [{type: 'office', number: ''}],
-            isSlipCheckEnabled: true,
+            isSlipCheckEnabled: false,
             billingSettings: {
                 cutoffDate: 26,
                 lateFeePerDay: 100,
@@ -579,23 +618,45 @@ function SettingApartment() {
                             </Section>
 
                             {/* Slip */}
-                            <Section icon={<SafetyCertificateOutlined/>} title="การตรวจสอบ Slip">
+                            <Section icon={<SafetyCertificateOutlined/>} title="การตรวจสอบสลิป">
                                 <Controller
                                     name="isSlipCheckEnabled"
                                     control={control}
                                     render={({field: {onChange, value}}) => (
-                                        <Segmented
-                                            block
-                                            value={value ? 'yes' : 'no'}
-                                            onChange={(val) => onChange(val === 'yes')}
-                                            options={[
-                                                {label: 'เปิดใช้งาน', value: 'yes'},
-                                                {label: 'ปิดใช้งาน', value: 'no'},
-                                            ]}
-                                            style={{padding: 4}}
-                                        />
+                                        <div className="sa-modes" role="radiogroup" aria-label="วิธีตรวจสอบสลิป">
+                                            {SLIP_MODES.map((m) => {
+                                                const active = !!value === m.value;
+                                                return (
+                                                    <button
+                                                        key={m.key}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={active}
+                                                        className={`sa-mode${active ? ' is-active' : ''}`}
+                                                        onClick={() => onChange(m.value)}
+                                                    >
+                                                        <span className="sa-mode-head">
+                                                            <span className="sa-radio" aria-hidden="true"/>
+                                                            <span className="sa-mode-title">{m.title}</span>
+                                                            {m.badge && <span className="sa-mode-badge">{m.badge}</span>}
+                                                        </span>
+                                                        <span className="sa-mode-desc">{m.desc}</span>
+                                                        <span className="sa-mode-list">
+                                                            {m.pros.map((x) => <span key={x} className="sa-pro">✓ {x}</span>)}
+                                                            {m.cons.map((x) => <span key={x} className="sa-con">! {x}</span>)}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     )}
                                 />
+                                {watch('isSlipCheckEnabled') && (
+                                    <div className="sa-note">
+                                        ต้องใส่ API Key และ Branch ID ของ SlipOK ไว้ในบัญชีธนาคารอย่างน้อย 1 บัญชี
+                                        ไม่อย่างนั้นทุกสลิปจะถูกส่งให้คุณตรวจเอง — <Link to="/apartment/bank">ไปที่บัญชีธนาคาร</Link>
+                                    </div>
+                                )}
                             </Section>
 
                             {/* Submit */}

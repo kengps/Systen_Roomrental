@@ -109,6 +109,7 @@ const statusPill = (tone) => ({
     bad: {background: C.badBg, color: C.badFg},
     soft: {background: C.primarySoft, color: C.primarySoftText},
     neutral: {background: C.sunken, color: C.muted, border: `1px solid ${C.line}`},
+    warn: {background: '#FEF1DC', color: '#B45309'},
 }[tone]);
 
 // --- Updated API function ---
@@ -286,6 +287,7 @@ export default function PaymentsPage() {
             paymentDate: item?.firstPayment?.paymentDate,
             paymentMethod: item?.firstPayment?.paymentMethod === 'transfer' ? 'โอนผ่านธนาคาร' : 'เงินสด',
             paymentStatus: item?.firstPayment?.paymentStatus,
+            slipCheck: item?.firstPayment?.slipCheck,
             status: 'unprinted',
             tenantInfo: {
                 id: item?.firstPayment?.tenant._id,
@@ -855,9 +857,19 @@ export default function PaymentsPage() {
                 const statusInfo = statusMap[status] || {tone: 'neutral', label: 'ไม่ทราบสถานะ'};
 
                 return (
-                    <span className="pp-pill" style={statusPill(statusInfo.tone)}>
-                        {statusInfo.icon}
-                        {statusInfo.label}
+                    <span style={{display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4}}>
+                        <span className="pp-pill" style={statusPill(statusInfo.tone)}>
+                            {statusInfo.icon}
+                            {statusInfo.label}
+                        </span>
+                        {record.slipCheck?.status === 'passed' && (
+                            <span style={{fontSize: 12, color: C.okFg}}>ตรวจสลิปอัตโนมัติผ่าน</span>
+                        )}
+                        {record.slipCheck?.status === 'review' && status === 'waiting' && (
+                            <span style={{fontSize: 12, color: '#B45309'}} title={(record.slipCheck.reasons || []).join(', ')}>
+                                ตรวจอัตโนมัติไม่ผ่าน
+                            </span>
+                        )}
                     </span>
                 );
             }
@@ -1088,8 +1100,18 @@ export default function PaymentsPage() {
                                                         {Number(record.totalAmount || 0).toLocaleString('th-TH')} <span style={{fontSize: 13, fontWeight: 500, color: C.muted}}>บาท</span>
                                                     </span>
                                                 </span>
-                                                <span className="pp-pill" style={{...statusPill(s.tone), alignSelf: 'flex-start'}}>
-                                                    {s.icon}{s.label}
+                                                <span style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                                                    <span className="pp-pill" style={statusPill(s.tone)}>
+                                                        {s.icon}{s.label}
+                                                    </span>
+                                                    {record.slipCheck?.status === 'passed' && (
+                                                        <span className="pp-pill" style={statusPill('ok')}>ตรวจสลิปอัตโนมัติผ่าน</span>
+                                                    )}
+                                                    {record.slipCheck?.status === 'review' && record.paymentStatus === 'waiting' && (
+                                                        <span className="pp-pill" style={statusPill('warn')} title={(record.slipCheck.reasons || []).join(', ')}>
+                                                            ตรวจอัตโนมัติไม่ผ่าน
+                                                        </span>
+                                                    )}
                                                 </span>
                                             </button>
                                             {done && (

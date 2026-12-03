@@ -169,6 +169,38 @@ const formatPartialDate = (dateString) => {
 const formatPartialAmount = (amount) => new Intl.NumberFormat('th-TH').format(amount);
 
 /* ---------- ชิ้นส่วนที่ใช้ซ้ำ ---------- */
+// ผลตรวจสลิปอัตโนมัติตอนผู้เช่าส่ง (ถ้าหอเปิดใช้)
+const SlipCheckBanner = ({ slipCheck }) => {
+    if (!slipCheck?.status) return null;
+    const passed = slipCheck.status === 'passed';
+    return (
+        <div
+            role="status"
+            style={{
+                background: passed ? C.okBg : C.warnBg,
+                color: passed ? C.okFg : C.warnFg,
+                borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6,
+            }}
+        >
+            <strong style={{ fontSize: 15 }}>
+                {passed ? 'ตรวจสลิปอัตโนมัติผ่าน ระบบยืนยันการชำระให้แล้ว' : 'ตรวจสลิปอัตโนมัติไม่ผ่าน กรุณาตรวจสอบเอง'}
+            </strong>
+            {!passed && (slipCheck.reasons || []).length > 0 && (
+                <ul style={{ margin: 0, paddingLeft: 20 }}>
+                    {slipCheck.reasons.map((r) => <li key={r}>{r}</li>)}
+                </ul>
+            )}
+            {(slipCheck.transRef || slipCheck.slipAmount != null) && (
+                <span style={{ fontSize: 13, opacity: .85 }}>
+                    {slipCheck.slipAmount != null && <>ยอดบนสลิป ฿{Number(slipCheck.slipAmount).toLocaleString('th-TH')} </>}
+                    {slipCheck.senderName && <>· ผู้โอน {slipCheck.senderName} </>}
+                    {slipCheck.transRef && <>· อ้างอิง {slipCheck.transRef}</>}
+                </span>
+            )}
+        </div>
+    );
+};
+
 const Section = ({ icon, title, children }) => (
     <section className="pda-section">
         {title && (
@@ -432,6 +464,8 @@ const PaymentDrawerAdmin = ({
                             </Descriptions.Item>
                         </Descriptions>
                     </Section>
+
+                    <SlipCheckBanner slipCheck={paymentData?.slipCheck} />
 
                     <Section icon={<UnorderedListOutlined />} title="รายละเอียดค่าบริการ">
                         <Table

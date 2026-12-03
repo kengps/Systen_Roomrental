@@ -7,6 +7,7 @@ const { informationForTenantAccount, ListBillingTenant, SavePayments } = require
 const Tenant = require("../../frameworks/database/mongoDB/models/tenant")
 const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
 const mongoose = require("mongoose")
+const { autoVerifyPayment } = require("../services/slipAutoCheck")
 
 
 
@@ -86,7 +87,21 @@ exports.PayMentsTenant = handleRequestError(async (c) => {
 
     const billings = await SavePayments(body)
 
-    await NotificationService.paymentWaiting(billings.payment, billings.check)
+    // ตรวจสลิปอัตโนมัติ (ถ้าหอเปิดใช้) — ผิดพลาดอย่างไรก็ไม่ทำให้การส่งชำระล้ม แค่ส่งให้เจ้าของหอตรวจเอง
+    let slipCheck = { status: 'off', reasons: [] }
+    try {
+        slipCheck = await autoVerifyPayment(billings.payment)
+    } catch (e) {
+        console.error('autoVerifyPayment error:', e)
+        slipCheck = { status: 'review', reasons: ['ตรวจสลิปอัตโนมัติผิดพลาด ส่งให้เจ้าของหอตรวจแทน'] }
+    }
+
+    if (slipCheck.status === 'passed') {
+        await NotificationService.paymentConfirmed(slipCheck.result, slipCheck.amount)
+        await NotificationService.paymentAutoConfirmed(billings.payment, billings.check, slipCheck.amount)
+    } else {
+        await NotificationService.paymentWaiting(billings.payment, billings.check, slipCheck.reasons || [])
+    }
 
     await SubmitLogs(
         {
@@ -98,7 +113,12 @@ exports.PayMentsTenant = handleRequestError(async (c) => {
     )
 
 
-    return c.json({ status: 201, message: 'payment submit successfully', billings })
+    return c.json({
+        status: 201,
+        message: 'payment submit successfully',
+        billings,
+        slipCheck: { status: slipCheck.status, reasons: slipCheck.reasons || [] },
+    })
 
 
 })

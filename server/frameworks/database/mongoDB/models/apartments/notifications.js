@@ -118,7 +118,32 @@ export class NotificationService {
         });
     }
 
-    static async paymentWaiting(payment, check) {
+    // เจ้าของหอ: ระบบตรวจสลิปผ่านและยืนยันการชำระให้อัตโนมัติแล้ว
+    static async paymentAutoConfirmed(payment, check, amount) {
+        await this.create({
+            type: 'payment_confirmed',
+            recipient: {
+                userId: check[0].apartmentInfo.owner,
+                tenantId: payment.tenant,
+                userType: 'Owner'
+            },
+            relatedData: {
+                paymentId: payment._id,
+                billId: payment.bill,
+                apartmentId: payment.apartment,
+                amount
+            },
+            message: {
+                title: 'ชำระเงินสำเร็จ (ตรวจสลิปอัตโนมัติ)',
+                body: `คุณ ${check[0].tenant.firstName} ห้อง ${check[0].tenant.roomInfo.roomNumber} ${payment.description} — สลิปถูกต้อง ระบบยืนยันให้แล้ว`,
+                actionUrl: `/apartment/payment/${payment.paymentId}`
+            },
+            channels: ['inapp'],
+            priority: 'medium'
+        });
+    }
+
+    static async paymentWaiting(payment, check, reasons = []) {
 
         // const thaiMonths = [
         //     '', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -144,7 +169,8 @@ export class NotificationService {
             },
             message: {
                 title: 'มีการชำระเงินรอการยืนยัน',
-                body: `คุณ ${check[0].tenant.firstName} ห้อง ${check[0].tenant.roomInfo.roomNumber} ${payment.description} `,
+                body: `คุณ ${check[0].tenant.firstName} ห้อง ${check[0].tenant.roomInfo.roomNumber} ${payment.description} `
+                    + (reasons.length ? ` — ตรวจสลิปอัตโนมัติไม่ผ่าน: ${reasons.join(', ')}` : ''),
                 actionUrl: `/apartment/payment/${payment.paymentId}`
             },
             channels: ['inapp'],

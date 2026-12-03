@@ -1,6 +1,6 @@
 import { BankOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleOutlined, CloseOutlined, CopyOutlined, DollarCircleOutlined, DownloadOutlined, FileTextOutlined, PrinterOutlined, RightOutlined, StopOutlined, UploadOutlined, WalletOutlined, WarningFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Image, message, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Image, message, Modal, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
@@ -193,6 +193,7 @@ const StatusPill = ({ info }) => {
 // --- Main Component ---
 export const PayMent = () => {
     const [open, setOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const [selectedBill, setSelectedBill] = useState(null);
 
 
@@ -331,13 +332,46 @@ export const PayMent = () => {
        
 
 
-        const res = await createPayments(payload)
-       
+        // ถ้าหอเปิดตรวจสลิปอัตโนมัติ server จะตรวจกับธนาคารก่อนตอบ (อาจใช้เวลาหลายวินาที)
+        setSubmitting(true);
+        let res;
+        try {
+            res = await createPayments(payload)
+        } catch (err) {
+            message.error(err?.response?.data?.message || 'ส่งการชำระเงินไม่สำเร็จ ลองใหม่อีกครั้ง');
+            return;
+        } finally {
+            setSubmitting(false);
+        }
 
         if (res.data.status === 201) {
-            message.success('ส่งการชำระเงินเรียบร้อยแล้ว');
+            const check = res.data.slipCheck;
+            if (check?.status === 'passed') {
+                Modal.success({
+                    title: 'ชำระเงินสำเร็จ',
+                    content: 'ตรวจสลิปกับธนาคารแล้ว ยอดและบัญชีถูกต้อง บิลนี้ชำระเรียบร้อย',
+                    okText: 'ตกลง',
+                });
+            } else if (check?.status === 'review') {
+                Modal.info({
+                    title: 'ส่งสลิปแล้ว รอเจ้าของหอตรวจสอบ',
+                    content: (
+                        <div>
+                            <p style={{ margin: '0 0 6px' }}>ระบบตรวจอัตโนมัติไม่ผ่าน เจ้าของหอจะตรวจสลิปให้อีกครั้ง</p>
+                            <ul style={{ margin: 0, paddingLeft: 20 }}>
+                                {(check.reasons || []).map((r) => <li key={r}>{r}</li>)}
+                            </ul>
+                        </div>
+                    ),
+                    okText: 'ตกลง',
+                });
+            } else {
+                message.success('ส่งการชำระเงินเรียบร้อยแล้ว รอเจ้าของหอตรวจสอบ');
+            }
             setOpen(false);
             refetch()
+        } else {
+            message.error(res.data?.message || 'ส่งการชำระเงินไม่สำเร็จ');
         }
     };
 
@@ -508,6 +542,7 @@ export const PayMent = () => {
                             size="large"
                             onClick={() => handleBillClick(selectedBill)}
                             disabled={!previewUrl}
+                            loading={submitting}
                             style={{ fontWeight: 600, minWidth: 140 }}
                         >
                             ยืนยันการชำระ
