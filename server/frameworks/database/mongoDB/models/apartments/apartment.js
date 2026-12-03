@@ -15,25 +15,21 @@ const ApartmentSchema = new Schema(
             type: String,
         },
 
+        // ไม่บังคับตอนสร้าง (หอที่สมัครทดลองใช้ยังไม่มีที่อยู่) ให้ไปกรอกในหน้าข้อมูลหอพัก
         addressLine: {
             type: String,
-            required: true,
         },
         province: {
             type: String,
-            required: true,
         },
         amphure: {
             type: String,
-            required: true,
         },
         tambon: {
             type: String,
-            required: true,
         },
         zipCode: {
             type: Number,
-            required: true,
         },
 
         phones: [
