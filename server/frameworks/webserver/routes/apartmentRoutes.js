@@ -20,7 +20,7 @@ const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapt
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
 const {dashboardSummary} = require('../../../adapters/controllers/dashboardController')
-const {recallBill, updateRecalledBill, resendBill, cancelBill} = require('../../../adapters/controllers/billRevisionController')
+const {recallBill, updateRecalledBill, resendBill, cancelBill, adjustLateFee} = require('../../../adapters/controllers/billRevisionController')
 
 
 const appApartment = new Hono()
@@ -78,6 +78,7 @@ appApartment.post('/bills/:billId/recall', auth, adminCheck, scope, ownsBill, re
 appApartment.put('/bills/:billId', auth, adminCheck, scope, ownsBill, updateRecalledBill)
 appApartment.post('/bills/:billId/resend', auth, adminCheck, scope, ownsBill, resendBill)
 appApartment.post('/bills/:billId/cancel', auth, adminCheck, scope, ownsBill, cancelBill)
+appApartment.patch('/bills/:billId/late-fee', auth, adminCheck, scope, ownsBill, adjustLateFee)
 
 //payment
 appApartment.get('/payments/:accountId', auth, adminCheck, scope, ListPayments)

@@ -9,6 +9,7 @@ import dayjs from 'dayjs';
 import buddhistEra from 'dayjs/plugin/buddhistEra';
 import React, { useEffect, useMemo, useState } from 'react';
 import { cancelBill, getBilling, recallBill, resendBill, updateRecalledBill } from '../../../../service/api/bill';
+import LateFeeAdjustModal from './LateFeeAdjustModal';
 
 dayjs.extend(buddhistEra);
 
@@ -238,6 +239,7 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
     const [recallTarget, setRecallTarget] = useState(null);
     const [reason, setReason] = useState('');
     const [cancelTarget, setCancelTarget] = useState(null);
+    const [feeTarget, setFeeTarget] = useState(null);
     const [cancelReason, setCancelReason] = useState('');
 
     const monthNumber = month.month() + 1;
@@ -349,6 +351,20 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
                                         {recalled && b.recall?.reason && (
                                             <span style={{ fontSize: 13, color: C.softText }}>เหตุผล: {b.recall.reason}</span>
                                         )}
+                                        {(Number(b.lateFee?.amount) > 0 || b.lateFee?.overridden) && !['cancelled', 'recalled'].includes(st) && (
+                                            <div className="ib-row" style={{ fontSize: 13 }}>
+                                                <span style={{ color: b.lateFee?.overridden ? C.muted : '#9F1239' }}>
+                                                    {b.lateFee?.overridden
+                                                        ? `ค่าปรับ ${baht(b.lateFee.amount)} บาท (แก้แล้ว${b.lateFee.overrideReason ? ` · ${b.lateFee.overrideReason}` : ''})`
+                                                        : `ค่าปรับ ${baht(b.lateFee.amount)} บาท · เลยกำหนด ${b.lateFee.daysLate} วัน${b.lateFee.capped ? ' (ถึงเพดาน)' : ''}`}
+                                                </span>
+                                                {st !== 'paid' && (
+                                                    <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setFeeTarget(b)}>
+                                                        แก้ค่าปรับ
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
                                         {st === 'cancelled' && (
                                             <span style={{ fontSize: 13, color: C.muted }}>
                                                 ยกเลิกแล้ว{b.cancel?.reason ? ` · ${b.cancel.reason}` : ''}
@@ -419,6 +435,8 @@ const IssuedBills = ({ accountId, apartmentId, tenants = [] }) => {
                     </label>
                 </div>
             </Modal>
+
+            <LateFeeAdjustModal bill={feeTarget} onClose={() => setFeeTarget(null)} onDone={invalidate} />
 
             {/* ยืนยันการยกเลิกบิล */}
             <Modal

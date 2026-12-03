@@ -590,13 +590,19 @@ export const PayMent = () => {
                                     scroll={{ x: 520 }}
                                 />
 
+                                {fineAmount === 0 && selectedBill?.lateFee?.overridden && !['paid', 'cancelled'].includes(st) && (
+                                    <div className="pm-note">
+                                        เจ้าของหอยกเว้นค่าปรับให้แล้ว{selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}
+                                    </div>
+                                )}
                                 {fineAmount > 0 && !['paid', 'outstanding', 'waiting'].includes(st) && (
                                     <div className="pm-fine">
                                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                                             <strong>ค่าปรับชำระล่าช้า</strong>
                                             <span style={{ fontSize: 12 }}>
-                                                {`เลยวันครบกำหนด ${selectedBill?.lateFee?.daysLate || 0} วัน × ${formatCurrency(selectedBill?.lateFee?.perDay || 0)} ต่อวัน`}
-                                                {selectedBill?.lateFee?.capped ? ` (ไม่เกิน ${formatCurrency(selectedBill.lateFee.cap)})` : ''}
+                                                {selectedBill?.lateFee?.overridden
+                                                    ? `เจ้าของหอปรับค่าปรับให้แล้ว (เดิม ${formatCurrency(selectedBill.lateFee.original || 0)})${selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}`
+                                                    : `เลยวันครบกำหนด ${selectedBill?.lateFee?.daysLate || 0} วัน × ${formatCurrency(selectedBill?.lateFee?.perDay || 0)} ต่อวัน${selectedBill?.lateFee?.capped ? ` (ไม่เกิน ${formatCurrency(selectedBill.lateFee.cap)})` : ''}`}
                                             </span>
                                         </div>
                                         <strong style={{ whiteSpace: 'nowrap' }}>{formatCurrency(fineAmount)}</strong>

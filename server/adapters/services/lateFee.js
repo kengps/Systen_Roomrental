@@ -103,9 +103,39 @@ function lateFeeForBill(bill, apartmentSettings = {}, at = new Date()) {
         ? normalizePolicy(bill.lateFeePolicy)
         : normalizePolicy(apartmentSettings);
     const base = computeLateFee({ dueDate: bill?.dueDate, lateFeePerDay: policy.lateFeePerDay, maxLateFee: policy.maxLateFee }, at);
-    if (['cancelled', 'recalled'].includes(status)) return { ...base, amount: 0, frozen: true };
-    if (!LIVE_STATUSES.includes(status)) return { ...base, amount: Math.max(0, toNum(bill?.penaltyAmount, 0)), frozen: true };
-    return { ...base, frozen: false };
+    const ov = bill?.lateFeeOverride;
+    const overridden = ov && ov.amount != null;
+    const extra = overridden ? { overridden: true, overrideReason: ov.reason || '', original: toNum(ov.original, base.amount) } : { overridden: false };
+    if (['cancelled', 'recalled'].includes(status)) return { ...base, ...extra, amount: 0, frozen: true };
+    if (!LIVE_STATUSES.includes(status)) return { ...base, ...extra, amount: Math.max(0, toNum(bill?.penaltyAmount, 0)), frozen: true };
+    // เจ้าของแก้ค่าปรับไว้ → ใช้ค่าที่แก้ และหยุดนับเพิ่ม
+    if (overridden) return { ...base, ...extra, amount: Math.max(0, toNum(ov.amount, 0)), frozen: true };
+    return { ...base, ...extra, frozen: false };
 }
 
-module.exports = { computeDueDate, computeLateFee, lateFeeForBill, normalizePolicy, bkkDay, LIVE_STATUSES };
+/**
+ * ค่าปรับ "ตามสูตร" ณ ตอนนี้ (ไม่สนค่าที่เจ้าของแก้) — ใช้เป็นเพดานของการแก้ค่าปรับ
+ * บิลที่หยุดนับแล้ว (มีสลิปรอตรวจ/จ่ายบางส่วน) ใช้ยอดที่บันทึกไว้ หรือยอดเดิมก่อนแก้
+ */
+function naturalLateFee(bill, apartmentSettings = {}, at = new Date()) {
+    const status = String(bill?.status || '').trim();
+    if (!LIVE_STATUSES.includes(status)) {
+        return Math.max(toNum(bill?.penaltyAmount, 0), toNum(bill?.lateFeeOverride?.original, 0));
+    }
+    const { lateFeeOverride, ...rest } = bill || {};
+    return Math.max(lateFeeForBill(rest, apartmentSettings, at).amount, toNum(lateFeeOverride?.original, 0));
+}
+
+/** ตรวจคำขอแก้ค่าปรับ → {ok, amount, max, reason?} */
+function validateLateFeeAdjust(bill, newAmount, reason, max) {
+    const status = String(bill?.status || '').trim();
+    if (!bill) return { ok: false, reason: 'ไม่พบบิล' };
+    if (['paid', 'cancelled', 'recalled'].includes(status)) return { ok: false, reason: 'บิลสถานะนี้แก้ค่าปรับไม่ได้' };
+    const amount = Math.round(toNum(newAmount, NaN) * 100) / 100;
+    if (!Number.isFinite(amount) || amount < 0) return { ok: false, reason: 'ค่าปรับต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป' };
+    if (amount > max) return { ok: false, reason: `ลดหรือยกเว้นได้เท่านั้น (ไม่เกินค่าปรับตามเงื่อนไข ${max} บาท)` };
+    if (String(reason || '').trim().length < 3) return { ok: false, reason: 'กรุณาระบุเหตุผล' };
+    return { ok: true, amount, max };
+}
+
+module.exports = { computeDueDate, computeLateFee, lateFeeForBill, naturalLateFee, validateLateFeeAdjust, normalizePolicy, bkkDay, LIVE_STATUSES };

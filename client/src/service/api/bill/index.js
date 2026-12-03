@@ -117,3 +117,7 @@ export const resendBill = async (billId) =>
 // ยกเลิกบิล (เช่น ผู้เช่าย้ายออกโดยไม่ชำระ) — ยอดค้างถูกบันทึกเป็นหนี้สูญ
 export const cancelBill = async (billId, reason) =>
     unwrap(await axios.post(`${API}/bills/${billId}/cancel`, { reason }));
+
+// ลด/ยกเว้นค่าปรับของบิล (0 ถึงค่าปรับตามเงื่อนไข)
+export const adjustLateFee = async (billId, amount, reason) =>
+    unwrap(await axios.patch(`${API}/bills/${billId}/late-fee`, { amount, reason }));

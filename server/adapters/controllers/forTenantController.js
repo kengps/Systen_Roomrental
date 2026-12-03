@@ -44,7 +44,7 @@ exports.BillingTenant = handleRequestError(async (c) => {
             delete bill.revisions
             // ค่าปรับคิดที่ server ที่เดียว หน้าเว็บแสดงตามนี้ (ไม่คำนวณเอง)
             const fee = lateFeeForBill(bill, bill.apartment?.billingSettings, new Date())
-            bill.lateFee = { amount: fee.amount, daysLate: fee.daysLate, perDay: fee.perDay, cap: fee.cap, capped: fee.capped, frozen: fee.frozen }
+            bill.lateFee = { amount: fee.amount, daysLate: fee.daysLate, perDay: fee.perDay, cap: fee.cap, capped: fee.capped, frozen: fee.frozen, overridden: fee.overridden, overrideReason: fee.overrideReason, original: fee.original }
             if (String(bill.status || '').trim() === 'recalled') {
                 bill.items = []
                 bill.totalAmount = 0

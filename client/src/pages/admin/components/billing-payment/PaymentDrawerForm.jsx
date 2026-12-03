@@ -12,6 +12,8 @@ import FlexiblePaymentCancelModal from './DescriptionCancelModel';
 import { confirmPayment } from '../../../../service/api/bill';
 import Swal from 'sweetalert2';
 import PaymentHistory from '../../../member/components/paments/PaymentHistory';
+import { useQueryClient } from '@tanstack/react-query';
+import LateFeeAdjustModal from './LateFeeAdjustModal';
 
 const { Text } = Typography;
 
@@ -320,6 +322,11 @@ const PaymentDrawerAdmin = ({
 
     const [modalVisible, setModalVisible] = useState(false);
     const [modalVisibleCancel, setModalVisibleCancel] = useState(false);
+    const [feeBill, setFeeBill] = useState(null);
+    const queryClient = useQueryClient();
+    const billOf = paymentData?.billId;
+    const feeNow = Number(billOf?.penaltyAmount) || 0;
+    const canAdjustFee = paymentData?.paymentStatus === 'waiting' && (feeNow > 0 || billOf?.lateFeeOverride?.amount != null);
 
     const columns = [
         {
@@ -466,6 +473,18 @@ const PaymentDrawerAdmin = ({
                     </Section>
 
                     <SlipCheckBanner slipCheck={paymentData?.slipCheck} />
+
+                    {canAdjustFee && (
+                        <div className="pda-pay-row" style={{ background: C.warnBg, color: C.warnFg, borderRadius: 16, padding: '12px 16px', flexWrap: 'wrap', gap: 8 }}>
+                            <span>
+                                ค่าปรับชำระล่าช้า <strong>฿{feeNow.toLocaleString('th-TH')}</strong>
+                                {billOf?.lateFeeOverride?.amount != null ? ` (แก้แล้ว${billOf.lateFeeOverride.reason ? ` · ${billOf.lateFeeOverride.reason}` : ''})` : ''}
+                            </span>
+                            <Button size="small" onClick={() => setFeeBill({ ...billOf, roomNumber: paymentData?.tenantInfo?.roomNumber })}>
+                                ลด / ยกเว้นค่าปรับ
+                            </Button>
+                        </div>
+                    )}
 
                     <Section icon={<UnorderedListOutlined />} title="รายละเอียดค่าบริการ">
                         <Table
@@ -618,6 +637,12 @@ const PaymentDrawerAdmin = ({
                         </>
                     )}
                 </div>
+
+                <LateFeeAdjustModal
+                    bill={feeBill}
+                    onClose={() => setFeeBill(null)}
+                    onDone={() => queryClient.invalidateQueries({ queryKey: ['listpayment'] })}
+                />
 
                 <FlexiblePaymentModal
                     visible={modalVisible}

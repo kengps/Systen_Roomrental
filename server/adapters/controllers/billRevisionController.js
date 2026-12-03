@@ -16,7 +16,7 @@ const Tenant = require('../../frameworks/database/mongoDB/models/tenant');
 const { NotificationService } = require('../../frameworks/database/mongoDB/models/apartments/notifications');
 const { SubmitLogs } = require('../repositories/logactions/logactionsRepository');
 const { canRecall, canCancel, normalizeItems, computeTotal, snapshotOf, RECALLABLE_STATUSES, CANCELLABLE_STATUSES } = require('../services/billRevision');
-const { lateFeeForBill } = require('../services/lateFee');
+const { lateFeeForBill, naturalLateFee, validateLateFeeAdjust, LIVE_STATUSES } = require('../services/lateFee');
 
 const THAI_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -213,4 +213,52 @@ exports.cancelBill = handleRequestError(async (c) => {
     await log('cancelBill', me?.id, { billId: updated.billId, reason: cleanReason, writtenOff });
 
     return sendResponseHono(c, 200, 'ยกเลิกบิลแล้ว', updated);
+});
+
+/* ------------------------------------------------------------------ */
+/* แก้ค่าปรับ  PATCH /api/bills/:billId/late-fee  { amount, reason }      */
+/* ลดหรือยกเว้นได้ (0 ถึงค่าปรับตามเงื่อนไข) ต้องระบุเหตุผล               */
+/* หลังแก้ ค่าปรับของบิลนี้คงที่ ไม่นับเพิ่มอีก                             */
+/* ------------------------------------------------------------------ */
+exports.adjustLateFee = handleRequestError(async (c) => {
+    const { billId } = c.req.param();
+    const { amount, reason } = await readJson(c);
+    const me = c.get('user');
+
+    const bill = await Bill.findById(billId).lean();
+    if (!bill) return sendResponseHono(c, 404, 'ไม่พบบิล');
+    const Apartment = mongoose.model('Apartment');
+    const apt = await Apartment.findById(bill.apartment).select('billingSettings').lean();
+    const now = new Date();
+    const max = naturalLateFee(bill, apt?.billingSettings, now);
+    const cleanReason = String(reason || '').trim().slice(0, 300);
+    const check = validateLateFeeAdjust(bill, amount, cleanReason, max);
+    if (!check.ok) return sendResponseHono(c, 409, check.reason);
+
+    const status = String(bill.status || '').trim();
+    const frozen = !LIVE_STATUSES.includes(status); // มีสลิปรอตรวจ/จ่ายบางส่วน → ค่าปรับถูกบันทึกในบิลแล้ว
+    const set = {
+        lateFeeOverride: { amount: check.amount, original: max, reason: cleanReason, by: String(me?.id || ''), at: now },
+        updatedBy: String(me?.id || ''),
+    };
+    if (frozen) set.penaltyAmount = check.amount;
+
+    // เงื่อนไขสถานะเดิมใน query → ถ้าสถานะเปลี่ยนระหว่างนั้น (เช่น ยืนยันเงินไปแล้ว) จะไม่ทับ
+    const updated = await Bill.findOneAndUpdate({ _id: bill._id, status: bill.status }, { $set: set }, { new: true }).lean();
+    if (!updated) return sendResponseHono(c, 409, 'สถานะบิลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่');
+
+    // สลิปที่รอตรวจอยู่: ปรับยอดในรายการชำระให้ตรง (ใช้ตอนยืนยันและพิมพ์ใบเสร็จ)
+    if (frozen) {
+        const waiting = await Payment.find({ bill: bill._id, paymentStatus: 'waiting' }).select('_id amount').lean();
+        for (const p of waiting) {
+            await Payment.updateOne({ _id: p._id }, { $set: { penaltyAmount: check.amount, totalAmount: (Number(p.amount) || 0) + check.amount } });
+        }
+    }
+
+    const text = check.amount === 0 ? 'ยกเว้นค่าปรับ' : `ปรับค่าปรับเป็น ${baht(check.amount)} บาท (เดิม ${baht(max)} บาท)`;
+    await notifyTenant(updated, 'late_fee_adjusted', 'เจ้าของหอแก้ค่าปรับให้แล้ว',
+        `บิลเดือน ${periodText(updated)}: ${text}${cleanReason ? ` · ${cleanReason}` : ''}`);
+    await log('adjustLateFee', me?.id, { billId: updated.billId, amount: check.amount, original: max, reason: cleanReason });
+
+    return sendResponseHono(c, 200, 'แก้ค่าปรับแล้ว', updated);
 });

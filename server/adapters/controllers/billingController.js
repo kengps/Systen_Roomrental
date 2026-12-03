@@ -8,7 +8,7 @@ const { NotificationsRepository } = require("../repositories/noti")
 const { findOwner } = require("../repositories/register")
 const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
 const { ApartmentSchemaModel } = require("../../frameworks/database/mongoDB/models/apartments/apartment")
-const { computeDueDate, normalizePolicy } = require("../services/lateFee")
+const { computeDueDate, normalizePolicy, lateFeeForBill } = require("../services/lateFee")
 
 
 exports.getDataBilling = handleRequestError(async (c) => {
@@ -148,6 +148,18 @@ exports.Billing = handleRequestError(async (c) => {
     }
 
     const data = await ListBill(ownerId, month, year, apartmentId)
+
+    // แนบค่าปรับ ณ ตอนนี้ (คิดที่ server ที่เดียว) ให้หน้าเจ้าของเห็นและแก้ได้
+    if (Array.isArray(data) && data.length) {
+        const ids = [...new Set(data.map((b) => String(b.apartment)))]
+        const apts = await ApartmentSchemaModel.find({ _id: { $in: ids } }).select('billingSettings').lean()
+        const settings = new Map(apts.map((a) => [String(a._id), a.billingSettings]))
+        const now = new Date()
+        for (const b of data) {
+            const fee = lateFeeForBill(b, settings.get(String(b.apartment)), now)
+            b.lateFee = { amount: fee.amount, daysLate: fee.daysLate, perDay: fee.perDay, cap: fee.cap, capped: fee.capped, frozen: fee.frozen, overridden: fee.overridden, overrideReason: fee.overrideReason }
+        }
+    }
 
     return c.json({ data })
 

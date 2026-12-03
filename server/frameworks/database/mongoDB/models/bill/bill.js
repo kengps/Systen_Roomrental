@@ -240,6 +240,14 @@ const BillSchema = new Schema({
         lateFeePerDay: Number,
         maxLateFee: Number,
     },
+    // เจ้าของลด/ยกเว้นค่าปรับของบิลนี้ (ล็อกค่าปรับไว้ที่ amount ไม่นับเพิ่มอีก)
+    lateFeeOverride: {
+        amount: Number,
+        original: Number,   // ค่าปรับตามสูตร ณ ตอนแก้
+        reason: { type: String, trim: true },
+        by: String,
+        at: Date,
+    },
     // ยกเลิกบิล (เช่น ผู้เช่าย้ายออกโดยไม่ชำระ) — ยอดที่ค้างถูกตัดเป็นหนี้สูญ
     cancel: {
         at: Date,
