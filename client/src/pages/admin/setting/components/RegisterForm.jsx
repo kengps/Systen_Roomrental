@@ -52,12 +52,12 @@ const css = `
 .rf-section-icon { width:36px; height:36px; border-radius:10px; background:${C.primarySoft}; color:${C.primary}; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
 .rf-section-title { margin:0; font-size:16px; font-weight:700; color:${C.ink}; }
 
-.rf-grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); column-gap:24px; }
+.rf-grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap:24px; }
 .rf-label { font-weight:600; color:${C.ink}; }
 
 .rf-perm-bar { display:flex; justify-content:flex-end; margin-bottom:16px; }
 .rf-perm-bar .ant-checkbox-wrapper { font-weight:600; color:${C.primarySoftText}; }
-.rf-perms { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px; }
+.rf-perms { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap:16px; }
 
 .rf-tile { display:flex; flex-direction:column; align-items:center; gap:10px; padding:20px 16px; border-radius:16px; border:1px solid ${C.line}; background:${C.sunken}; color:${C.muted}; font-family:inherit; font-size:15px; font-weight:500; cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
 .rf-tile:hover { border-color:${C.primarySoftLine}; background:${C.primarySoft}; }

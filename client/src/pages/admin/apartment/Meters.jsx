@@ -72,12 +72,12 @@ const css = `
 .mp-label { font-size: 14px; font-weight: 600; color: ${C.ink}; }
 .mp-center { text-align: center; padding: 48px 0; }
 .mp-empty { background: ${C.badBg}; color: ${C.badFg}; border: 1px solid ${C.badFg}33; border-radius: 16px; padding: 14px 16px; font-size: 14px; font-weight: 600; }
-.mp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.mp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
 .mp-fact { background: ${C.sunken}; border: 1px solid ${C.line}; border-radius: 16px; padding: 14px 16px; }
 .mp-fact-k { font-size: 13px; color: ${C.muted}; margin-bottom: 4px; }
 .mp-fact-v { font-size: 16px; font-weight: 700; color: ${C.ink}; }
 .mp-example-title { margin: 0 0 16px; font-size: 15px; font-weight: 700; text-align: center; }
-.mp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.mp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .mp-room { background: ${C.card}; border: 1px solid ${C.line}; border-radius: 16px; padding: 16px; text-align: center; }
 .mp-room-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 8px; }
 .mp-room-line { font-size: 14px; color: ${C.muted}; }

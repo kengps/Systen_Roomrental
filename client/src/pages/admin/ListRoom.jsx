@@ -335,7 +335,7 @@ const ListRoom = () => {
                 />
 
                 {/* Stats */}
-                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16}}>
+                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 16}}>
                     <StatCard label="ห้องทั้งหมด" value={stats.total}/>
                     <StatCard label="ห้องว่าง" value={stats.free} color="#15803D"/>
                     <StatCard label="ไม่ว่าง" value={stats.busy} color="#BE123C"/>
@@ -459,7 +459,7 @@ const ListRoom = () => {
                                         <div
                                             style={{
                                                 display: 'grid',
-                                                gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))',
+                                                gridTemplateColumns: 'repeat(auto-fill, minmax(min(148px, 100%), 1fr))',
                                                 gap: 12,
                                             }}
                                         >

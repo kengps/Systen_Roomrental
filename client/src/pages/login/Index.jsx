@@ -1,3 +1,4 @@
+import { setManifestForRole } from '../../pwa';
 import { useEffect, useState, useRef } from 'react';
 
 import LoginForm from '../../components/form/login/LoginForm';
@@ -71,6 +72,7 @@ const IndexForm = () => {
 
     //0 check Status Login (รันครั้งเดียวตอน mount เพื่อ redirect ถ้าล็อกอินค้างอยู่)
     useEffect(() => {
+        setManifestForRole(''); // PWA: หน้า login ใช้ manifest กลาง
         checkStatusAuth();
     }, [])
 

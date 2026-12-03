@@ -1,10 +1,10 @@
 import {DownloadOutlined, LogoutOutlined, MenuOutlined, PlusOutlined} from '@ant-design/icons';
 import {Button, ConfigProvider, Drawer, Layout, Menu, Select, Tooltip} from 'antd';
-import React, {startTransition, useMemo} from 'react';
+import React, {startTransition, useEffect, useMemo} from 'react';
 import {useLocation} from 'react-router-dom';
 import {useMobile} from '../../../../../contexts/MobileContext';
 import {findActiveItem, flattenMenu} from '../../utilities/menuItems';
-import {useInstallPrompt} from '../../../../../pwa';
+import {setManifestForRole, useInstallPrompt} from '../../../../../pwa';
 
 const {Sider} = Layout;
 
@@ -297,6 +297,8 @@ const AppSidebar = ({
     const location = useLocation();
 
     const userData = useMemo(() => resolveUserData(user), [user]);
+    // PWA: ใช้ manifest ตาม role (shortcut ของผู้เช่า / เจ้าของ)
+    useEffect(() => { setManifestForRole(userData.role); }, [userData.role]);
     const displayName = (userData.username || '').split('@')[0];
     const isTenant = userData.role === 'User';
     const subtitle = isTenant ? 'สำหรับผู้เช่า' : 'สำหรับเจ้าของหอพัก';

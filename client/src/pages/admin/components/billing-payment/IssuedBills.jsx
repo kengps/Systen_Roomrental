@@ -45,7 +45,7 @@ const css = `
 .ib-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .ib-h { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .ib-h-icon { width: 36px; height: 36px; border-radius: 10px; background: ${C.soft}; color: ${C.primary}; display: flex; align-items: center; justify-content: center; }
-.ib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.ib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .ib-bill { border: 1px solid ${C.line}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .ib-bill--recalled { border-color: ${C.softLine}; background: ${C.soft}; }
 .ib-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -53,7 +53,7 @@ const css = `
 .ib-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ib-actions .ant-btn { flex: 1 1 120px; font-weight: 600; }
 .ib-items { display: flex; flex-direction: column; gap: 8px; }
-.ib-item { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(70px, .7fr) minmax(100px, 1fr) minmax(90px, .9fr) 44px; gap: 8px; align-items: center; }
+.ib-item { display: grid; grid-template-columns: minmax(min(140px, 100%), 2fr) minmax(min(70px, 100%), .7fr) minmax(min(100px, 100%), 1fr) minmax(min(90px, 100%), .9fr) 44px; gap: 8px; align-items: center; }
 .ib-item-head { font-size: 12px; color: ${C.muted}; font-weight: 600; }
 .ib-sum { display: flex; justify-content: space-between; align-items: center; background: ${C.soft}; border: 1px solid ${C.softLine}; border-radius: 14px; padding: 12px 16px; color: ${C.softText}; font-weight: 700; }
 @media (max-width: 640px) {

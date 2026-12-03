@@ -29,7 +29,7 @@ const css = `
   display: flex; align-items: center; justify-content: center; flex: none; }
 .ip-title { margin: 0; font-size: 26px; font-weight: 700; color: #fff; line-height: 1.3; word-break: break-word; }
 .ip-chip { background: ${C.raised}; color: ${C.chip}; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
-.ip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.ip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; }
 .ip-card { background: #fff; border: 1px solid ${C.line}; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .ip-h { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .ip-h-icon { width: 36px; height: 36px; border-radius: 10px; background: ${C.soft}; color: ${C.primary}; display: flex; align-items: center; justify-content: center; }

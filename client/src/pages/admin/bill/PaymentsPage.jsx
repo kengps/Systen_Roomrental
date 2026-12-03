@@ -947,7 +947,7 @@ export default function PaymentsPage() {
 
     const cardsCss = `
 .pp-tabs { max-width: 100%; overflow-x: auto; }
-.pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .pp-card { background: ${C.card}; border: 1px solid ${C.line}; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; transition: border-color .15s ease; }
 .pp-card:hover { border-color: ${C.primary}; }
 .pp-card-main { width: 100%; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 16px; display: flex; flex-direction: column; gap: 10px; }

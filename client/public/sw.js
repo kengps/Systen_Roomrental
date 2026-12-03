@@ -6,15 +6,27 @@
  *
  * เมื่อแก้ไฟล์นี้ ให้เปลี่ยน VERSION เพื่อให้เครื่องผู้ใช้ล้างแคชเก่า
  */
-const VERSION = 'v1';
+const VERSION = 'v4';
 const SHELL_CACHE = `shell-${VERSION}`;
 const ASSET_CACHE = `assets-${VERSION}`;
 const FONT_CACHE = `fonts-${VERSION}`;
 
-const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/pwa/icon-192.png', '/pwa/icon-512.png'];
+// ไฟล์ที่แคชจากคำขอธรรมดา vs คำขอแบบ module (มี Origin) ต้องถือเป็นไฟล์เดียวกัน
+const MATCH = { ignoreVary: true };
+
+const SHELL_URLS = ['/', '/manifest.webmanifest', '/manifest-tenant.webmanifest', '/manifest-owner.webmanifest', '/favicon.svg', '/pwa/icon-192.png', '/pwa/icon-512.png'];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL_URLS)));
+    event.waitUntil((async () => {
+        const shell = await caches.open(SHELL_CACHE);
+        await shell.addAll(SHELL_URLS);
+        // ไฟล์หลักที่ index.html อ้างถึง (JS/CSS ตัวแรก) → เปิดแอปตอนออฟไลน์ได้ตั้งแต่ครั้งแรก
+        try {
+            const html = await (await fetch('/', { cache: 'no-store' })).text();
+            const urls = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+            if (urls.length) await (await caches.open(ASSET_CACHE)).addAll(urls);
+        } catch (e) { /* ออนไลน์ครั้งหน้าจะแคชเอง */ }
+    })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -26,9 +38,16 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// หน้าเว็บสั่งให้ใช้เวอร์ชันใหม่ทันที (กดปุ่ม "อัปเดต")
 self.addEventListener('message', (event) => {
+    // หน้าเว็บสั่งให้ใช้เวอร์ชันใหม่ทันที (กดปุ่ม "อัปเดต")
     if (event.data === 'SKIP_WAITING') self.skipWaiting();
+    // หน้าเว็บส่งรายการไฟล์ที่โหลดไปแล้วก่อน service worker เริ่มทำงาน → เก็บลงแคช
+    if (event.data?.type === 'CACHE_URLS' && Array.isArray(event.data.urls)) {
+        const urls = event.data.urls.filter((u) => {
+            try { const x = new URL(u, self.location.origin); return x.origin === self.location.origin && x.pathname.startsWith('/assets/'); } catch { return false; }
+        });
+        event.waitUntil(caches.open(ASSET_CACHE).then((c) => Promise.all(urls.map((u) => c.match(u, MATCH).then((hit) => hit || c.add(u).catch(() => {}))))));
+    }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -57,7 +76,7 @@ self.addEventListener('fetch', (event) => {
                     caches.open(SHELL_CACHE).then((c) => c.put('/', copy));
                     return res;
                 })
-                .catch(() => caches.match('/'))
+                .catch(() => caches.match('/', MATCH))
         );
         return;
     }
@@ -71,7 +90,7 @@ self.addEventListener('fetch', (event) => {
     // ไฟล์ static อื่นๆ (ไอคอน รูป เสียง): stale-while-revalidate
     event.respondWith(
         caches.open(ASSET_CACHE).then(async (cache) => {
-            const cached = await cache.match(req);
+            const cached = await cache.match(req, MATCH);
             const network = fetch(req)
                 .then((res) => {
                     if (res.ok) cache.put(req, res.clone());
@@ -85,7 +104,7 @@ self.addEventListener('fetch', (event) => {
 
 async function cacheFirst(req, cacheName) {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(req);
+    const cached = await cache.match(req, MATCH);
     if (cached) return cached;
     const res = await fetch(req);
     if (res.ok || res.type === 'opaque') cache.put(req, res.clone());

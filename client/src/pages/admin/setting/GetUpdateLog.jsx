@@ -68,7 +68,7 @@ const css = `
 .gul-section-icon { width:36px; height:36px; border-radius:10px; background:${C.primarySoft}; color:${C.primary}; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
 .gul-section-title { margin:0; font-size:16px; font-weight:700; color:${C.ink}; }
 
-.gul-filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:20px; }
+.gul-filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap:16px; margin-bottom:20px; }
 
 .gul-pill { display:inline-flex; align-items:center; gap:6px; padding:2px 12px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
 .gul-pill-primary { background:${C.primarySoft}; color:${C.primarySoftText}; border:1px solid ${C.primarySoftLine}; }

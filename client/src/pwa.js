@@ -72,6 +72,14 @@ export const registerServiceWorker = () => {
         try {
             const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
 
+            // ไฟล์ที่โหลดไปก่อน service worker พร้อม (ครั้งแรกที่เปิดแอป) → ส่งให้ SW เก็บลงแคช
+            navigator.serviceWorker.ready.then((reg) => {
+                const urls = performance.getEntriesByType('resource')
+                    .map((e) => e.name)
+                    .filter((u) => u.startsWith(window.location.origin + '/assets/'));
+                reg.active?.postMessage({ type: 'CACHE_URLS', urls });
+            });
+
             // มี worker ใหม่รออยู่แล้ว (เช่น เปิดแท็บค้างไว้)
             if (registration.waiting && navigator.serviceWorker.controller) showUpdateNotice(registration);
 
@@ -98,4 +106,14 @@ export const registerServiceWorker = () => {
             console.warn('service worker register failed:', err?.message || err);
         }
     });
+};
+
+/* ---------------- manifest ตาม role ---------------- */
+// แอปเดียวกัน (id "/") แต่ shortcut ต่างกัน: ผู้เช่า = ชำระค่าเช่า/ประวัติ, เจ้าของ = ตรวจการชำระเงิน/ออกบิล
+export const setManifestForRole = (role) => {
+    const link = document.querySelector('link[rel="manifest"]');
+    if (!link) return;
+    const r = String(role || '').trim();
+    const href = !r ? '/manifest.webmanifest' : r === 'User' ? '/manifest-tenant.webmanifest' : '/manifest-owner.webmanifest';
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
 };

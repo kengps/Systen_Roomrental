@@ -42,8 +42,8 @@ const theme = {
 const css = `
 .sa-page { background: ${C.page}; min-height: 100vh; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box; }
 .sa-wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-.sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 16px; }
-.sa-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); column-gap: 16px; }
+.sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-gap: 16px; }
+.sa-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); column-gap: 16px; }
 .sa-form .ant-form-item { margin-bottom: 20px; }
 .sa-form .ant-form-item-label > label { font-weight: 600; font-size: 14px; }
 button:focus-visible { outline: 2px solid ${C.primary}; outline-offset: 2px; }

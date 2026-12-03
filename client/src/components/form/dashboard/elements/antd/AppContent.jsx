@@ -60,14 +60,16 @@ function AppContent({ colorBg, borderLG }) {
   return (
     <Content className="ac-content" style={{ padding: '0 28px', margin: '20px 0 10px 0' }}>
       {/* จอเล็ก: ลด padding ซ้อนกัน (เดิม 28 + 24 px ทำให้การ์ดแคบมากบนมือถือ) */}
-      <style>{`@media (max-width: 899px) { .ac-content { padding: 0 12px !important; margin: 12px 0 8px 0 !important; } .ac-inner { padding: 12px !important; } }`}</style>
+      {/* แต่ละหน้ามีพื้นหลัง/การ์ด/ระยะห่างของตัวเองแล้ว → กล่องนอกโปร่งใส ไม่ซ้อนกรอบขาวอีกชั้น */}
+      <style>{`.ac-inner [class$="-root"] { padding-left: 0; padding-right: 0; background: transparent; min-height: 0; }
+@media (max-width: 899px) { .ac-content { padding: 0 12px !important; margin: 12px 0 8px 0 !important; } .ac-inner [class$="-root"] { padding-top: 0; } }`}</style>
       <Breadcrumb items={getBreadcrumbItems()} />
       <div
         className="ac-inner"
         style={{
-          padding: 24,
+          padding: 0,
           minHeight: "90%",
-          background: colorBg,
+          background: 'transparent',
           borderRadius: borderLG,
         }}
       >

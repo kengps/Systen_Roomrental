@@ -49,7 +49,7 @@ const css = `
 .mbf-mono { font-family:ui-monospace,Menlo,monospace; }
 .mbf-submit.ant-btn { font-weight:600; }
 
-.mbf-bank-grid { max-height:280px; overflow-y:auto; padding:8px 12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px; }
+.mbf-bank-grid { max-height:280px; overflow-y:auto; padding:8px 12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(92px, 100%), 1fr)); gap:8px; }
 .mbf-bank { background:transparent; border:1px solid transparent; border-radius:12px; padding:8px 4px; cursor:pointer; text-align:center; font-family:${FONT}; }
 .mbf-bank:hover { background:${C.sunken}; border-color:${C.line}; }
 .mbf-bank.is-on { background:${C.primarySoft}; border-color:${C.primarySoftLine}; }

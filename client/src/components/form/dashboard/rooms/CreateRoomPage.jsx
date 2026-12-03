@@ -102,7 +102,7 @@ const css = `
 
 .cr-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
     gap: 0 16px;
 }
 .cr-fields .ant-form-item { margin-bottom: 16px; }
@@ -141,7 +141,7 @@ const css = `
 .cr-floor-body {
     padding: 4px 20px 20px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
     gap: 12px;
 }
 

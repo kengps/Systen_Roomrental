@@ -80,7 +80,7 @@ const css = `
 .ms-secondary-btn.ant-btn:hover { background: #E3E6FF !important; color: ${C.primarySoftText} !important; border-color: ${C.primarySoftLine} !important; }
 .ms-modal-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; border-top: 1px solid ${C.line}; padding-top: 16px; margin-top: 8px; }
 .ms-modal-actions .ant-btn { min-width: 96px; }
-.ms-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+.ms-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0 12px; }
 .ms-root button:focus-visible, .ms-modal button:focus-visible { outline: 3px solid ${C.primarySoftLine}; outline-offset: 2px; }
 @media (min-width: 769px) { .ms-mobile-only { display: none; } }
 @media (max-width: 640px) { .ms-hide-sm { display: none; } }

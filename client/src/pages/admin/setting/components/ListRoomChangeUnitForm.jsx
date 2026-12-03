@@ -136,7 +136,7 @@ const css = `
 .lu-floor-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* Room cards (เหมือน RoomCard ใน ListRoom) */
-.lu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
+.lu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); gap: 12px; }
 .lu-room {
   box-sizing: border-box; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px;
   cursor: pointer; display: flex; flex-direction: column; gap: 14px;

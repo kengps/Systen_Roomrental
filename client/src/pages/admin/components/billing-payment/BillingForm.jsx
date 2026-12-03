@@ -76,7 +76,7 @@ const css = `
 .bf-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .bf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .bf-sticky { position: sticky; top: 24px; }
-.bf-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.bf-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .bf-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
 .bf-receipt { padding: 28px; }

@@ -72,7 +72,7 @@ const css = `
 .pda-link { color:${C.primary}; font-weight:600; }
 .pda-link:focus-visible { outline:3px solid #C7CCF5; outline-offset:2px; border-radius:4px; }
 
-.pda-slip-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:20px; align-items:start; }
+.pda-slip-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:20px; align-items:start; }
 .pda-slip-img { display:flex; justify-content:center; background:${C.sunken}; border:1px solid ${C.line}; border-radius:16px; padding:16px; margin-bottom:16px; }
 .pda-slip-img .ant-image { max-width:100%; }
 .pda-slip-img .ant-image-img { max-width:100%; height:auto; border-radius:12px; }

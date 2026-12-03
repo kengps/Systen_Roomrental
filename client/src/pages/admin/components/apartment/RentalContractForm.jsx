@@ -26,7 +26,7 @@ const theme = {
 
 const css = `
 .rc-page { font-family: ${FONT}; color: ${C.ink}; max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-.rc-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); column-gap: 16px; }
+.rc-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 16px; }
 .rc-form .ant-form-item { margin-bottom: 20px; }
 .rc-form .ant-form-item-label > label { font-weight: 600; font-size: 14px; }
 .rc-submit.ant-btn { font-weight: 600; min-width: 200px; }

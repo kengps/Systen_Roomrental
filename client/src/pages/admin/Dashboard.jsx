@@ -44,10 +44,10 @@ const baht = (n) => (Number(n) || 0).toLocaleString('th-TH');
 const css = `
 .db-root { font-family: ${FONT}; color: ${C.ink}; display: flex; flex-direction: column; gap: 24px; }
 .db-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
-.db-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.db-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
 .db-card { background: ${C.card}; border: 1px solid ${C.line}; border-radius: 20px; padding: 24px; }
 .db-kpi { background: ${C.card}; border: 1px solid ${C.line}; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
-.db-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.db-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .db-step { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 16px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; }
 .db-step:hover { border-color: ${C.primary} !important; }
 .db-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
@@ -55,6 +55,22 @@ const css = `
 .db-table th { text-align: left; color: ${C.muted}; font-weight: 600; padding: 10px 8px; border-bottom: 1px solid ${C.line}; }
 .db-table td { padding: 12px 8px; border-bottom: 1px solid ${C.line}; }
 .db-root button:focus-visible { outline: 3px solid ${C.primarySoftLine}; outline-offset: 2px; }
+.db-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.db-table th { position: relative; }
+.db-card { min-width: 0; }
+/* มือถือ: ตารางสลิปเป็นแถวซ้อน ไม่ต้องเลื่อนซ้าย-ขวา */
+@media (max-width: 640px) {
+  .db-card { padding: 16px; }
+  .db-table { min-width: 0; }
+  .db-table thead { display: none; }
+  .db-table tr { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "room name btn" "time time amt"; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid ${C.line}; }
+  .db-table td { border: 0 !important; padding: 0 !important; }
+  .db-table td:nth-child(1) { grid-area: room; }
+  .db-table td:nth-child(2) { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db-table td:nth-child(3) { grid-area: amt; }
+  .db-table td:nth-child(4) { grid-area: time; font-size: 12px; }
+  .db-table td:nth-child(5) { grid-area: btn; }
+}
 `;
 
 const SectionTitle = ({children, action}) => (
@@ -239,7 +255,7 @@ const Dashboard = () => {
                                                 <th scope="col">ผู้เช่า</th>
                                                 <th scope="col" style={{textAlign: 'right'}}>ยอดโอน</th>
                                                 <th scope="col">ส่งเมื่อ</th>
-                                                <th scope="col"><span className="sr-only" style={{position: 'absolute', width: 1, height: 1, overflow: 'hidden'}}>ตรวจสลิป</span></th>
+                                                <th scope="col"><span className="db-sr">ตรวจสลิป</span></th>
                                             </tr>
                                             </thead>
                                             <tbody>
