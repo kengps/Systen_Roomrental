@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { sendResponseHono } = require('../utils/responseMessage');
-const { findeToken } = require('../../../adapters/repositories/login');
+const session = require('../../../adapters/services/session');
 const { getCookie } = require('hono/cookie');
 
 exports.auth = async (c, next) => {
@@ -21,15 +21,15 @@ exports.auth = async (c, next) => {
         }
 
         // fallback เป็น refresh token cookie
+        // ตรวจครบเหมือน /refresh: ยังไม่หมดอายุ ไม่ถูก revoke ไม่เกินเวลาว่าง (เจ้าของ/แอดมิน)
         const refreshToken = getCookie(c, 'refreshToken');
-        const savedToken = await findeToken(refreshToken);
+        const user = refreshToken ? await session.validate(refreshToken) : null;
 
-        if (!savedToken) {
+        if (!user) {
             return sendResponseHono(c, 401, 'Token is not recognized or expired');
         }
 
-        const decoded = jwt.verify(savedToken.token, process.env.JWT_REFRESH_SECRET);
-        c.set('user', decoded.user);
+        c.set('user', user);
 
         return await next();
     } catch (error) {

@@ -19,22 +19,19 @@ const persistMiddleware = create(
             Login: async (value) => {
                 const response = await logged(value);
 
-                const token = response.data.token; // Assuming your API returns a token
-                const expiresIn = 2 * 60 * 60 * 1000; // 1 hour in milliseconds
-                const expirationTime = Date.now() + expiresIn;
+                // access token อายุ 15 นาที ต่ออายุอัตโนมัติผ่าน /refresh (service/api/index.js)
+                // อายุ session จริงคุมที่ server: ผู้เช่า 30 วัน / เจ้าของ-แอดมิน 7 วัน และว่างเกิน 24 ชม. หลุด
+                // (เดิมตั้ง setTimeout logout 2 ชม. ซึ่งรีเฟรชหน้าก็ข้ามได้ และเตะคนที่ยังใช้งานอยู่)
+                const token = response.data.token;
 
                 set({
                     user: response.data,
                     isAuthenticated: true,
                     token: token,
-                    expirationTime: expirationTime
+                    expirationTime: null
                 });
                 localStorage.setItem('userId', response.data.userPayLoad.user.id)
                 if (token) localStorage.setItem('token', token)
-                // Set timeout to automatically logout after token expires
-                setTimeout(() => {
-                    get().Logout();
-                }, expiresIn);
 
 
                 return response.data;

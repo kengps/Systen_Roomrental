@@ -3,8 +3,14 @@ const bcrypt = require("bcryptjs");
 const {query, check, matchedData, validationResult} = require('express-validator');
 const {sendResponse, sendResponseHono} = require("../../frameworks/webserver/utils/responseMessage");
 const Profile = require("../../frameworks/database/mongoDB/models/profile");
-const {createTokenLogin, deleteTokenLogin, getExistingToken, findeToken} = require("../repositories/login");
 const tokenModel = require("../../frameworks/database/mongoDB/models/tokenModel");
+const session = require("../services/session");
+
+// ตั้งค่า cookie ของ refresh token (ใช้ร่วมกันทุกจุด)
+const refreshCookieOptions = (maxAge) => {
+    const https = String(process.env.MY_URL_FRONT || '').startsWith('https://');
+    return {httpOnly: true, secure: https, sameSite: https ? 'None' : 'Lax', maxAge, path: '/'};
+};
 
 const {setCookie, getCookie} = require('hono/cookie');
 const {SubmitLogs} = require("../repositories/logactions/logactionsRepository");
@@ -132,15 +138,6 @@ exports.logged = async (c) => {
             return sendResponseHono(c, 401, "Password Invalid")
         }
 
-        // ลบ refresh token เดิม *หลัง* ตรวจรหัสผ่านผ่านแล้วเท่านั้น
-        // (เดิมลบก่อน ทำให้ใครพิมพ์รหัสผิดด้วย username ของคนอื่นก็เตะเขาออกได้)
-        let existingToken = await getExistingToken(
-            user._id.toString(),
-        );
-
-        if (existingToken) {
-            await deleteTokenLogin(existingToken._id);
-        }
         const roleName = user.role?.name?.trim();
 
         const userPayLoad = {
@@ -150,27 +147,15 @@ exports.logged = async (c) => {
                 id: user._id,
             },
         };
-        const expiresIn = 60 * 60 * 6; // อายุ 3 ชั่วโมงหน่อวย ms
-        const refreshTokenExpireInSeconds = 60 * 60 * 24 * 7; // ให้ตรงกับอายุ JWT และ cookie (7 วัน)
-        //const token = jwt.sign(userPayLoad, "jwtSecret", { expiresIn: expiresIn });
 
+        // ล็อกอินได้ทีละเครื่อง: ยกเลิก session เดิมทั้งหมดของบัญชีนี้ (หลังตรวจรหัสผ่านผ่านแล้วเท่านั้น)
+        await session.revokeUser(user._id);
 
-        // สร้าง Token
-        const token = jwt.sign(userPayLoad, process.env.JWT_SECRET, {expiresIn: "6h"});
-        const refreshToken = jwt.sign(userPayLoad, process.env.JWT_REFRESH_SECRET, {expiresIn: "7d"});
-
-
-        const fff = await createTokenLogin(user._id.toString(), refreshToken, new Date(Date.now() + refreshTokenExpireInSeconds * 1000))
-
-        setCookie(c, 'refreshToken', refreshToken, {
-            httpOnly: true,
-            // secure: process.env.NODE_ENV === 'production',
-            // sameSite: process.env.NODE_ENV === 'production' ? 'Strict' : 'Lax',
-            secure: String(process.env.MY_URL_FRONT || '').startsWith('https://'),
-            sameSite: String(process.env.MY_URL_FRONT || '').startsWith('https://') ? 'None' : 'Lax',
-            maxAge: 7 * 24 * 60 * 60, // 7 วัน
-            path: '/',
-        })
+        // access token อายุสั้น (15 นาที) + refresh token ตาม role (ผู้เช่า 30 วัน / เจ้าของ-แอดมิน 7 วัน, sliding)
+        const sessionUser = {id: user._id, role: roleName, username: user.username};
+        const token = session.signAccess(sessionUser);
+        const refresh = await session.issueRefresh(sessionUser);
+        setCookie(c, 'refreshToken', refresh.token, refreshCookieOptions(refresh.maxAgeSec));
 
         await SubmitLogs(
             {
@@ -206,20 +191,17 @@ exports.logged = async (c) => {
 exports.logouted = async (c) => {
     // ไม่เชื่อ id จาก body (เดิมใครก็ส่ง id ของคนอื่นมาเตะออกได้)
     // ลบเฉพาะ refresh token ใน cookie ของคนที่กด logout เอง
+    // ยกเลิกทั้ง session (family) ของ token ใน cookie นี้
     const currentRefresh = getCookie(c, 'refreshToken');
     let id = null;
     if (currentRefresh) {
-        const saved = await tokenModel.findOneAndDelete({token: currentRefresh}).exec();
+        const saved = await session.findRecord(currentRefresh);
         id = saved?.userId || null;
+        if (saved?.family) await session.revokeFamily(saved.family);
+        else if (saved) await tokenModel.deleteOne({_id: saved._id});
     }
 
-    setCookie(c, 'refreshToken', '', {
-        httpOnly: true,
-        secure: String(process.env.MY_URL_FRONT || '').startsWith('https://'),
-        sameSite: String(process.env.MY_URL_FRONT || '').startsWith('https://') ? 'None' : 'Lax',
-        maxAge: 0,
-        path: '/'
-    })
+    setCookie(c, 'refreshToken', '', refreshCookieOptions(0))
 
 
     await SubmitLogs(
@@ -236,43 +218,27 @@ exports.logouted = async (c) => {
 }
 
 exports.refreshToken = async (c) => {
-
-    const refreshToken = getCookie(c, 'refreshToken'); // โ… เนเธเน getCookie
-
-    if (!refreshToken) {
-        return c.json({error: "No refresh token"}, 401); // โ… เนเธเน c.json
-    }
-
+    // หมุน refresh token ทุกครั้ง (rotation) + ต่ออายุ session (sliding)
+    // ถ้าเจอ token เก่าที่ถูกแทนไปแล้ว = หลุด → ระบบยกเลิกทั้ง session ให้
     try {
-        const payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-
-        // ตรวจสอบว่า Refresh Token ยังอยู่ใน DB
-        const savedToken = await findeToken(refreshToken);
-        if (!savedToken) {
-
-            return c.json({error: "Invalid refresh token"}, 403);
+        const result = await session.rotate(getCookie(c, 'refreshToken'));
+        if (!result.ok) {
+            const message = {
+                missing: 'No refresh token',
+                invalid: 'Invalid refresh token',
+                expired: 'Session expired',
+                idle: 'Session expired (inactive)',
+                reused: 'Session revoked',
+            }[result.reason] || 'Invalid refresh token';
+            if (result.reason !== 'missing') setCookie(c, 'refreshToken', '', refreshCookieOptions(0));
+            return c.json({error: message, reason: result.reason}, result.status || 401);
         }
-
-        // สร้าง Access Token ใหม่
-        const newAccessToken = jwt.sign(
-            {
-                user: { // ✅ ให้ตรงกับ structure เดิม
-                    id: payload.user.id,
-                    role: payload.user.role,
-                    username: payload.user.username
-                }
-            },
-            process.env.JWT_SECRET, // ✅ ใช้ string เดียวกับที่ login
-            {expiresIn: "15m"}
-        );
-
-
-        return c.json({accessToken: newAccessToken});
-
+        if (result.refresh) {
+            setCookie(c, 'refreshToken', result.refresh.token, refreshCookieOptions(result.refresh.maxAgeSec));
+        }
+        return c.json({accessToken: result.accessToken});
     } catch (err) {
-        console.log('JWT Error:', err);
-        return c.json({error: "Invalid or expired refresh token"}, 403);
+        console.error('refresh error:', err?.message || err);
+        return c.json({error: 'Invalid or expired refresh token'}, 401);
     }
-
-
-}
+};

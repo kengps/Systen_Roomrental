@@ -122,14 +122,9 @@ const IndexForm = () => {
 
             // toast.success(response.messages)
 
-            //const expirationTime = 12 * 60 * 60 * 1000; // 12 ชั่วโมง (เป็นตัวอย่าง)
-            const expirationTime = 15 * 60 * 1000; // 15 นาที (900,000 ms)
-            //const expirationTime = 60 * 1000; // 12 ชั่วโมง (เป็นตัวอย่าง)
-            const expirationDate = new Date().getTime() + expirationTime;
-            const one = Number(1)
+            // อายุ session คุมที่ server (ดู server/adapters/services/session.js)
             localStorage.setItem("token", response.token);
-            localStorage.setItem("expirationDate", expirationDate);
-            localStorage.setItem('isOnline', one);
+            localStorage.setItem('isOnline', 1);
 
 
             checkLevelRole(response.userPayLoad)
