@@ -6,6 +6,8 @@ const banks = require("../../../frameworks/database/mongoDB/models/apartments/ba
 const {addToSchedule, currentPeriodKey, effectiveKeyFrom, periodLabel, resolveServicePrice, upcoming} = require("../../services/ratePeriods");
 
 
+exports.isValidSlug = (s) => /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(String(s || ''));
+
 exports.addressApartment = async (value) => {
     const {
         apartmentId,
@@ -19,7 +21,25 @@ exports.addressApartment = async (value) => {
         profileId,
         billingSettings,
         isSlipCheckEnabled,
+        slug: rawSlug,
     } = value
+
+    // ชื่อลิงก์หอ: a-z 0-9 - (3–40 ตัว) ไม่ซ้ำกับหออื่น; ส่งค่าว่าง = เอาออก
+    let slugSet = {};
+    let slugUnset = {};
+    if (rawSlug !== undefined) {
+        const s = String(rawSlug || '').trim().toLowerCase();
+        if (!s) {
+            slugUnset = { slug: '' };
+        } else {
+            if (!exports.isValidSlug(s)) {
+                throw Object.assign(new Error('ชื่อลิงก์ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)'), { status: 400 });
+            }
+            const taken = await ApartmentSchemaModel.exists({ slug: s, ...(apartmentId ? { _id: { $ne: apartmentId } } : { owner: { $ne: profileId } }) });
+            if (taken) throw Object.assign(new Error('ชื่อลิงก์นี้ถูกใช้แล้ว'), { status: 409 });
+            slugSet = { slug: s };
+        }
+    }
 
     // เดิมไม่ได้บันทึก isSlipCheckEnabled เลย → แก้แล้วค่ากลับเป็นค่าเดิมทุกครั้ง
     const slip = typeof isSlipCheckEnabled === 'boolean' ? { isSlipCheckEnabled } : {};
@@ -40,8 +60,10 @@ exports.addressApartment = async (value) => {
                         zipCode,
                         billingSettings,
                         phones,
-                        ...slip
-                    }
+                        ...slip,
+                        ...slugSet
+                    },
+                    ...(Object.keys(slugUnset).length ? { $unset: slugUnset } : {})
                 },
                 {new: true}
             );
@@ -64,8 +86,10 @@ exports.addressApartment = async (value) => {
                     zipCode,
                     billingSettings,
                     phones,
-                    ...slip
-                }
+                    ...slip,
+                    ...slugSet
+                },
+                ...(Object.keys(slugUnset).length ? { $unset: slugUnset } : {})
             },
             {new: true, upsert: true}
         );
@@ -461,13 +485,18 @@ exports.findBankNumber = async (accountNumber) => {
     }
 }
 
-exports.getImageLogo = async (domain) => {
+// รูป/ชื่อหอสำหรับหน้า login: หาจากชื่อลิงก์ (slug) ก่อน ไม่มีค่อยหาจาก domain
+exports.getImageLogo = async (domain, slug = '') => {
     try {
-        const logo = await ApartmentSchemaModel.findOne({domain: domain})
+        const s = String(slug || '').trim().toLowerCase();
+        const logo = s
+            ? await ApartmentSchemaModel.findOne({slug: s}).select('img apartmentName').lean()
+            : domain ? await ApartmentSchemaModel.findOne({domain: domain}).select('img apartmentName').lean() : null
 
         return {
             success: !!logo,
-            img: logo?.img ?? null
+            img: logo?.img ?? null,
+            name: logo?.apartmentName ?? null,
         }
 
     } catch (error) {

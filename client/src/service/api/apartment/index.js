@@ -212,8 +212,9 @@ export const checkSlip = async (values) => {
     return re.data
 }
 
-export const getImageLogo = async (domainName) => {
-    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/image-logo`, {domainName})
+// รูปหน้า login: ใช้ชื่อลิงก์หอ (slug จาก ?h=) ก่อน ไม่มีค่อยใช้ domain
+export const getImageLogo = async (domainName, slug) => {
+    const re = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/image-logo`, {domainName, slug})
     return re.data
 }
 

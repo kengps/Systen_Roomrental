@@ -14,7 +14,8 @@ import AppSidebar from './elements/antd/AppSidebar';
 
 import {toast} from 'react-toastify';
 import sweetalert from 'sweetalert2';
-import {findActiveItem, menuItems} from './utilities/menuItems';
+import {developerMenuGroup, findActiveItem, menuItems as baseMenuItems} from './utilities/menuItems';
+import TrialBanner from './elements/antd/TrialBanner';
 import {useQuery} from '@tanstack/react-query';
 import {getDashboardSummary} from '../../../service/api/dashboard';
 import {ExclamationCircleFilled, SettingOutlined} from "@ant-design/icons";
@@ -27,6 +28,8 @@ const FormAdmin = () => {
     const navigate = useNavigate(); // ใช้ useNavigate เพื่อเปลี่ยนเส้นทาง
     const location = useLocation();
     const {Logout, user, apartmentData, apartments, currentApartmentId, LoadApartments, SetCurrentApartment, GetDataApartment} = persistMiddleware()
+    // Developer เห็นเมนูจัดการหอทดลองเพิ่ม
+    const menuItems = String(user?.userPayLoad?.user?.role || '').trim() === 'Developer' ? [...baseMenuItems, developerMenuGroup] : baseMenuItems
 
 
     // ตรวจสอบและนำทางไปยัง /admin/home เมื่ออยู่ที่ /admin
@@ -198,6 +201,7 @@ const FormAdmin = () => {
 
     return (
         <Box sx={{display: "flex", flexDirection: "column", minHeight: "100vh"}}>
+            <TrialBanner/>
 
             <Modal
                 open={openModal}

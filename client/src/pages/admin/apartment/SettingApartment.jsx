@@ -229,6 +229,10 @@ const billingSettingsSchema = z.object({
 
 const schema = z.object({
     apartmentName: z.string().min(1, 'กรุณากรอกชื่อ'),
+    // ชื่อลิงก์หอ สำหรับหน้าเข้าสู่ระบบ (แทนการจด domain)
+    slug: z.string().trim().toLowerCase()
+        .refine((v) => v === '' || /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(v), 'ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)')
+        .optional(),
     addressLine: z.string().min(1, 'กรุณากรอกที่อยู่'),
     phones: z.array(phoneSchema).min(1, 'กรุณาเพิ่มเบอร์โทรอย่างน้อย 1 เบอร์'),
     province: z.string().min(1, 'กรุณาเลือกจังหวัด'),
@@ -258,6 +262,7 @@ function SettingApartment() {
         resolver: zodResolver(schema),
         defaultValues: {
             apartmentName: '',
+            slug: '',
             addressLine: '',
             province: '',
             amphure: '',
@@ -432,6 +437,7 @@ function SettingApartment() {
         // ✅ สำคัญ: อย่าลืม apartmentName
         reset({
             apartmentName: data.apartmentName ?? '',
+            slug: data.slug ?? '',
             addressLine: data.addressLine ?? '',
             province: data.province ?? '',
             amphure: data.amphure ?? '',
@@ -493,6 +499,26 @@ function SettingApartment() {
                                         control={control}
                                         render={({field}) => <Input {...field} placeholder="กรอกชื่อ"/>}
                                     />
+                                </Item>
+
+                                <Item label="ชื่อลิงก์เข้าสู่ระบบของหอ (ไม่ต้องมี domain)" error={errors.slug}>
+                                    <Controller
+                                        name="slug"
+                                        control={control}
+                                        render={({field}) => (
+                                            <Input {...field} placeholder="เช่น baansuk" addonBefore="?h="
+                                                   onChange={(e) => field.onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}/>
+                                        )}
+                                    />
+                                    {watch('slug') && !errors.slug && (
+                                        <div style={{fontSize: 13, marginTop: 6, wordBreak: 'break-all'}}>
+                                            ลิงก์ให้ผู้เช่า: {`${window.location.origin}/auth/login?h=${watch('slug')}`}{' '}
+                                            <Button size="small" type="link" style={{padding: 0}}
+                                                    onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/auth/login?h=${watch('slug')}`).then(() => toast.success('คัดลอกลิงก์แล้ว'))}>
+                                                คัดลอก
+                                            </Button>
+                                        </div>
+                                    )}
                                 </Item>
 
                                 <Item label="ที่อยู่ (เช่น บ้านเลขที่ ซอย ถนน)" error={errors.addressLine} style={{marginBottom: 0}}>

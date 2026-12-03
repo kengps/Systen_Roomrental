@@ -25,6 +25,8 @@ const IndexForm = React.lazy(() => import("./pages/login/Index"));
 const BankAccountPage = React.lazy(() => import("./pages/admin/apartment/BankAccountPage"));
 const MetersPages = React.lazy(() => import("./pages/admin/apartment/Meters"));
 const MeterImportPage = React.lazy(() => import("./pages/admin/apartment/MeterImportPage"));
+const SignupPage = React.lazy(() => import("./pages/signup/SignupPage"));
+const TrialsPage = React.lazy(() => import("./pages/admin/system/TrialsPage"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
 const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
 const TenantManagementPage = React.lazy(() => import("./pages/admin/apartment/TenantManagementPage"));
@@ -73,6 +75,7 @@ const adminRouteConfig = [
     { path: 'unitMeter', title: 'meters', element: ListRoomChangeUnitPage },
     { path: 'meters', title: 'meters', element: MetersPages },
     { path: 'meterImport', title: 'meterImport', element: MeterImportPage },
+    { path: 'trials', title: 'trials', element: TrialsPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
     { path: 'sevices', title: 'sevices', element: ManageServicesPage },
     { path: 'bank', title: 'bank', element: BankAccountPage },
@@ -107,6 +110,8 @@ const createUserRoute = (path, title) => createRoute(path, title, MemberPage, me
 const routes = [
     // Auth routes
     { path: ROUTES.LOGIN, element: IndexForm },
+    // สมัครทดลองใช้ฟรี 30 วัน (สาธารณะ)
+    { path: '/signup', element: SignupPage },
     { path: '/test/loading', element: LoadingSpinner },
 
     // Protected routes

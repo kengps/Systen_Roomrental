@@ -1,6 +1,7 @@
 import { EyeInvisibleOutlined, EyeOutlined, HomeOutlined, LockOutlined, UserOutlined, WarningOutlined } from '@ant-design/icons';
 import { Button, ConfigProvider } from 'antd';
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -124,6 +125,9 @@ const LoginForm = ({ register, errors, handleSubmit, onSubmit, loadings, imgBg, 
                             </Button>
                             <p style={{ margin: 0, fontSize: 13, color: C.muted, textAlign: 'center' }}>
                                 ลืมรหัสผ่าน? แจ้งผู้ดูแลหอพักให้รีเซ็ตให้
+                            </p>
+                            <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
+                                เจ้าของหอยังไม่มีบัญชี? <Link to="/signup">ทดลองใช้ฟรี 30 วัน</Link>
                             </p>
                         </form>
                     </div>

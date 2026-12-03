@@ -5,7 +5,16 @@ const { Hono } = require('hono');
 const { auth } = require('../../../frameworks/webserver/middleware/auth');
 const { adminCheck } = require('../../../frameworks/webserver/middleware/adminCheck');
 
+const { developerOnly } = require('../middleware/scope');
+const { signupTrial, myTrialStatus, listTrials, updateTrial } = require('../../../adapters/controllers/trialController');
+
 const appRegister = new Hono()
+
+// ทดลองใช้ฟรี: สมัครเอง (สาธารณะ มีจำกัดจำนวนครั้งต่อ IP), ดูสถานะ, Developer จัดการ
+appRegister.post('/signup-trial', signupTrial)
+appRegister.get('/trial-status', auth, myTrialStatus)
+appRegister.get('/trials', auth, developerOnly, listTrials)
+appRegister.patch('/trials/:id', auth, developerOnly, updateTrial)
 
 
 appRegister.post('/register', registerGuard, Registers)

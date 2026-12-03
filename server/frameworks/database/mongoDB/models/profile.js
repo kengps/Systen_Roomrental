@@ -37,9 +37,19 @@ const Profile = mongoose.Schema({
     lastLogin: {
         type: Date,
         default: Date.now,
-    }
-
-
+    },
+    // ทดลองใช้ (เฉพาะบัญชีเจ้าของที่สมัครเอง): plan 'trial' + วันหมดอายุ
+    // ไม่มี plan = บัญชีเดิม/ลูกค้าจริง ใช้งานได้ปกติ
+    plan: {
+        type: String,
+        enum: ['trial', 'paid'],
+    },
+    trialEndsAt: Date,
+    signupInfo: {
+        name: String,
+        phone: String,
+        email: String,
+    },
 }, { timestamps: true })
 
 module.exports = mongoose.model('Account', Profile)

@@ -445,19 +445,15 @@ const deleteServicesTenant = handleRequestError(async (c) => {
 
 
 const ImageLogo = handleRequestError(async (c) => {
-    const {domainName} = await c.req.json();
-    console.log(`⩇⩇:⩇⩇🚨 ~ await c.req.json() :`, await c.req.json());
+    const {domainName, slug} = await c.req.json();
 
-    console.log(`⩇⩇:⩇⩇🚨 ~ domainName :`, domainName);
-
-
-    if (!domainName) {
-        const error = new Error('กรุณากรอก domainName');
+    if (!domainName && !slug) {
+        const error = new Error('กรุณากรอก domainName หรือ slug');
         error.status = 400;
         throw error;
     }
 
-    const result = await getImageLogo(domainName);
+    const result = await getImageLogo(domainName, slug);
     return c.json(result)
 
 })

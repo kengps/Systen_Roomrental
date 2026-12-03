@@ -49,6 +49,14 @@ export const menuItems = [
     },
 ];
 
+// เมนูเพิ่มเฉพาะ Developer (FormAdmin ต่อท้ายให้เมื่อ role = Developer)
+export const developerMenuGroup = {
+    key: 'grp-dev', type: 'group', label: 'Developer',
+    children: [
+        { key: 'trials', icon: <UserOutlined />, label: 'หอทดลองใช้', path: '/system/trials' },
+    ],
+};
+
 // เมนูของผู้เช่า — path ต้องตรงกับ route ใน routes.js (/member/homepage, /member/listbills/*)
 export const menuItemsUser = [
     { key: 'home', icon: <HomeOutlined />, label: 'ข้อมูลหอพัก', short: 'หอพัก', path: '/member/homepage' },

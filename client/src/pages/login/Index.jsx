@@ -22,6 +22,14 @@ const IndexForm = () => {
     const { Login, isAuthenticated, user, GetDataApartment } = persistMiddleware();
 
     const domainName = window.location.hostname
+    // หอที่ไม่มี domain ของตัวเอง: เข้าผ่าน /auth/login?h=<ชื่อลิงก์หอ> แล้วจำไว้ (เปิดครั้งหน้า/PWA ไม่ต้องมี ?h=)
+    const brandSlug = (() => {
+        const q = new URLSearchParams(window.location.search).get('h');
+        try {
+            if (q) localStorage.setItem('loginSlug', q.trim().toLowerCase());
+            return (q || localStorage.getItem('loginSlug') || '').trim().toLowerCase();
+        } catch { return (q || '').trim().toLowerCase(); }
+    })()
     const origin = window.location.origin
 
 
@@ -53,7 +61,7 @@ const IndexForm = () => {
         if (hasFetchedLogo.current) return; // guard StrictMode double-invoke
         hasFetchedLogo.current = true;
 
-        const cacheKey = `logo:${domainName}`
+        const cacheKey = `logo:${brandSlug || domainName}`
         const cachedImg = sessionStorage.getItem(cacheKey)
         if (cachedImg) {
             setImgBg(cachedImg)
@@ -61,14 +69,14 @@ const IndexForm = () => {
         }
 
         const fetchImageLogo = async () => {
-            const response = await getImageLogo(domainName)
+            const response = await getImageLogo(domainName, brandSlug)
             if (response && response.img) {
                 setImgBg(response.img)
                 sessionStorage.setItem(cacheKey, response.img)
             }
         }
         fetchImageLogo()
-    }, [domainName])
+    }, [domainName, brandSlug])
 
     //0 check Status Login (รันครั้งเดียวตอน mount เพื่อ redirect ถ้าล็อกอินค้างอยู่)
     useEffect(() => {

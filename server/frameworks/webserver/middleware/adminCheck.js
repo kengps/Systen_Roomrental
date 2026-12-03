@@ -3,6 +3,7 @@ const adminUser = require("../../database/mongoDB/models/adminModel");
 const profile = require("../../database/mongoDB/models/profile");
 const memberUser = require("../../database/mongoDB/models/userModel");
 const { sendResponse, sendResponseHono } = require("../utils/responseMessage");
+const { ownerOf, trialStatus } = require("../../../adapters/services/trial");
 
 
 
@@ -38,6 +39,14 @@ exports.adminCheck = async (c, next) => {
         // อนุญาตเฉพาะ Developer, Owner, Admin
         if (dbName !== "Developer" && dbName !== "Owner" && dbName !== "Admin") {
             return sendResponseHono(c, 403, "Role access denied");
+        }
+
+        // ทดลองใช้หมดอายุ → ดูได้อย่างเดียว (ปฏิเสธทุกคำสั่งที่เปลี่ยนข้อมูล)
+        if (dbName !== "Developer" && c.req.method !== "GET" && c.req.method !== "HEAD") {
+            const owner = await ownerOf(user);
+            if (trialStatus(owner).expired) {
+                return sendResponseHono(c, 403, "หมดระยะทดลองใช้แล้ว ดูข้อมูลได้อย่างเดียว กรุณาติดต่อเพื่อซื้อแพ็กเกจ");
+            }
         }
 
         return await next();

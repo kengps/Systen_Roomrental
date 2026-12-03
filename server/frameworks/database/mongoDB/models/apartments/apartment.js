@@ -127,6 +127,14 @@ const ApartmentSchema = new Schema(
             type: String,
             default: ""
         },
+        // ชื่อลิงก์ของหอ (ใช้แทน domain): /auth/login?h=<slug> → หน้า login แสดงรูปของหอนี้
+        slug: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            unique: true,
+            sparse: true,
+        },
 
         createdAt: {
             type: Date,
