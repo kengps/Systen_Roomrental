@@ -73,6 +73,20 @@ const ApartmentSchema = new Schema(
                 comment: 'เพดานค่าปรับต่อบิล (0 = ไม่จำกัด)'
             },
         },
+        // แจ้งเตือนทาง Telegram (ค่าเริ่มต้นดู adapters/services/telegramNotify.js DEFAULT_SETTINGS)
+        notifySettings: {
+            billIssued: Boolean,
+            paymentResult: Boolean,
+            billChanges: Boolean,
+            remindBeforeDays: { type: [Number], default: undefined },
+            remindOnDueDate: Boolean,
+            overdueEnabled: Boolean,
+            overdueEveryDays: Number,
+            overdueMaxTimes: Number,
+            sendHour: Number,
+            ownerNewSlip: Boolean,
+            ownerAutoConfirmed: Boolean,
+        },
         meters: [
             {
                 type: mongoose.Schema.ObjectId,

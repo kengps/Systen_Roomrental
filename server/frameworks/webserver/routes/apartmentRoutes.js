@@ -18,7 +18,13 @@ const {
 } = require('../../../adapters/controllers/forTenantController')
 const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapters/controllers/slipuploadController')
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
-const {tenantTelegramLink, myTelegramLink} = require('../../../adapters/controllers/telegramLinkController')
+const {
+    tenantTelegramLink, myTelegramLink, unlinkTenantTelegram, resetTenantTelegram, staffTelegramLink, unlinkStaffTelegram,
+    getNotifySettings, updateNotifySettings, listNotifyLogs,
+} = require('../../../adapters/controllers/telegramLinkController')
+const {
+    listAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement, sendAnnouncementTelegram, myAnnouncements,
+} = require('../../../adapters/controllers/announcementController')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
 const {dashboardSummary} = require('../../../adapters/controllers/dashboardController')
 const {recallBill, updateRecalledBill, resendBill, cancelBill, adjustLateFee} = require('../../../adapters/controllers/billRevisionController')
@@ -107,7 +113,24 @@ appApartment.post('/send-message', auth, adminCheck, scope, sendMessage);
 
 // ลิงก์/QR เชื่อม Telegram ของผู้เช่า (?refresh=1 = ดึงข้อความจากบอทก่อน)
 appApartment.get('/tenants/:tenantId/telegram-link', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), tenantTelegramLink);
+appApartment.delete('/tenants/:tenantId/telegram-link', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), unlinkTenantTelegram);
+appApartment.post('/tenants/:tenantId/telegram-link/reset', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), resetTenantTelegram);
 appApartment.get('/my-telegram-link', auth, myTelegramLink);
+
+// เจ้าของหอ/staff ผูก Telegram ของตัวเอง + ตั้งค่า/ประวัติการแจ้งเตือน (ต้องส่ง apartmentId เสมอ)
+appApartment.get('/telegram-staff-link', auth, adminCheck, scope, staffTelegramLink);
+appApartment.delete('/telegram-staff-link', auth, adminCheck, scope, unlinkStaffTelegram);
+appApartment.get('/notify-settings', auth, adminCheck, scope, getNotifySettings);
+appApartment.put('/notify-settings', auth, adminCheck, scope, updateNotifySettings);
+appApartment.get('/notify-logs', auth, adminCheck, scope, listNotifyLogs);
+
+// ประกาศ
+appApartment.get('/announcements', auth, adminCheck, scope, listAnnouncements);
+appApartment.post('/announcements', auth, adminCheck, scope, createAnnouncement);
+appApartment.put('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), updateAnnouncement);
+appApartment.delete('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), deleteAnnouncement);
+appApartment.post('/announcements/:id/send-telegram', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), sendAnnouncementTelegram);
+appApartment.get('/my-announcements', auth, myAnnouncements);
 
 // Bot Telegram CRUD
 appApartment.get('/bots', auth, adminCheck, scope, listBots);

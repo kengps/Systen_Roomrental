@@ -1,5 +1,8 @@
 import mongoose, { Schema, model } from 'mongoose';
 import { getIo } from '../../../../../config/wsConfig.js';
+import { createRequire } from 'module';
+
+const requireCjs = createRequire(import.meta.url);
 
 
 
@@ -333,6 +336,15 @@ export class NotificationService {
         // ✅ ส่งผ่านช่องทางอื่น เช่น LINE, EMAIL ฯลฯ
         for (const channel of notificationData.channels) {
             await this.sendViaChannel(notification, channel);
+        }
+
+        // ส่งต่อทาง Telegram ตามการตั้งค่าของหอ (ไม่รอ ไม่ให้ล้มงานหลัก)
+        try {
+            requireCjs('../../../../../adapters/services/telegramNotify.js')
+                .fromNotification(notification.toObject())
+                .catch((e) => console.error('telegram notify:', e?.message || e));
+        } catch (e) {
+            console.error('telegram notify load:', e?.message || e);
         }
 
         return notification;

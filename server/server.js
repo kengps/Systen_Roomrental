@@ -117,6 +117,7 @@ async function start() {
         await connectDatabases();
         console.log('✅ Database connected!');
         require('./adapters/services/telegramLink').startTelegramPoller();
+        require('./adapters/services/rentReminders').startRentReminders();
         console.log(`🚀 Server is starting on port ${PORT}...`);
 
         const server = http.createServer(async (req, res) => {

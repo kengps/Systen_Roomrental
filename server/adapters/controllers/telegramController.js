@@ -63,11 +63,13 @@ class TelegramController {
         let text = ''
 
         if (data.paymentStatus === 'completed') {
-            text = `✅ <b>ยืนยันการชำระเงิน</b>
-            🏠 <b>ห้อง:</b> ${data.tenantInfo.roomNumber}
-            👤 <b>ชื่อผู้รับบิล:</b> ${data?.tenantInfo?.name}
-            💰 <b>จำนวนเงิน:</b> ${formatNumber(data?.paidAmount)} บาท
-            📅 <b>ประจำเดือน:</b> ${month} ${year}`
+            text = [
+                '✅ <b>ยืนยันการชำระเงิน</b>',
+                `🏠 <b>ห้อง:</b> ${data.tenantInfo.roomNumber}`,
+                `👤 <b>ชื่อผู้รับบิล:</b> ${data?.tenantInfo?.name}`,
+                `💰 <b>จำนวนเงิน:</b> ${formatNumber(data?.paidAmount)} บาท`,
+                `📅 <b>ประจำเดือน:</b> ${month} ${year}`,
+            ].join('\n')
         } else {
             text = `❌ <b>ยกเลิกการชำระเงิน</b>
 👤 <b>ชื่อผู้รับบิล:</b> ${data.tenantInfo.firstName} ${data.tenantInfo.lastName}
@@ -84,7 +86,7 @@ class TelegramController {
                     "chat_id": social.socialId,
                     "text": text,
                     "parse_mode": "HTML",
-                    " disable_web_page_preview": true
+                    "disable_web_page_preview": true
                 }
 
                 const url = `https://api.telegram.org/bot${result.token}/sendMessage`

@@ -7,7 +7,44 @@ const SocialAccounModel = require('../../frameworks/database/mongoDB/models/soca
 const Tenant = require('../../frameworks/database/mongoDB/models/tenant')
 const { saveTelegramUpdates } = require('../repositories/telegramUpdate')
 
+const crypto = require('crypto')
+const mongoose = require('mongoose')
+
 const TG = (token, method) => `https://api.telegram.org/bot${token}/${method}`
+
+// ---------- ลิงก์ของเจ้าของหอ/staff: /start s_<accountId><apartmentId><ลายเซ็น 10 ตัว> (≤ 64 ตัวอักษร) ----------
+const STAFF_ROLES = ['Owner', 'Admin', 'Developer']
+const staffSig = (accountId, apartmentId) => crypto
+    .createHmac('sha256', String(process.env.JWT_SECRET || 'roomrental-telegram'))
+    .update(`staff:${accountId}:${apartmentId}`).digest('base64url').slice(0, 10)
+const staffPayload = (accountId, apartmentId) => `s_${accountId}${apartmentId}${staffSig(accountId, apartmentId)}`
+const STAFF_RE = /^\/start(?:@\w+)?\s+s_([0-9a-f]{24})([0-9a-f]{24})([A-Za-z0-9_-]{10})$/
+
+async function loadStaffAccount(accountId) {
+    const Profile = require('../../frameworks/database/mongoDB/models/profile')
+    const acc = await Profile.findById(accountId).select('-password').populate('role', 'name').lean()
+    if (!acc || acc.enabled === false || !STAFF_ROLES.includes(String(acc.role?.name || '').trim())) return null
+    return acc
+}
+
+/** ผูกบัญชีเจ้าของหอ/staff จากข้อความ /start s_... → ข้อความตอบกลับ */
+async function linkStaffFromMessage(bot, m) {
+    const mm = String(m.text || '').trim().match(STAFF_RE)
+    if (!mm) return null
+    const [, accountId, apartmentId, sig] = mm
+    const expect = staffSig(accountId, apartmentId)
+    const ok = sig.length === expect.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))
+    if (!ok || String(bot.apartmantId) !== apartmentId) return '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาเปิดลิงก์ใหม่จากหน้าตั้งค่าแจ้งเตือน'
+    const acc = await loadStaffAccount(accountId)
+    const { canAccessApartment } = require('../../frameworks/webserver/middleware/scope')
+    if (!acc || !(await canAccessApartment(acc, apartmentId))) return '❌ บัญชีนี้ไม่มีสิทธิ์ในหอนี้'
+    await SocialAccounModel.findOneAndUpdate(
+        { role: 'staff', accountId, apartmentId, socialName: 'telegram' },
+        { $set: { socialId: String(m.chat_id), socialDisplayName: m.from || null, active: true } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+    )
+    return `✅ <b>เชื่อมต่อสำเร็จ</b>\nบัญชี ${esc(acc.username)} จะได้รับแจ้งเตือนของหอทางแชทนี้ (เช่น มีสลิปรอตรวจ)`
+}
 
 // ---------- ชื่อผู้ใช้ของบอท (getMe) ----------
 const usernameCache = new Map() // botId -> { token, username }
@@ -77,8 +114,18 @@ async function _syncBot(bot) {
         await SocialAccounModel.updateMany({ socialName: 'telegram', socialId: String(u.chat_id) }, { $set: { active } })
     }
 
-    const messages = savedUpdates.filter((x) => x.type === 'message' && x.chat_type === 'private')
-    if (!messages.length) return { linked: 0 }
+    const privateMsgs = savedUpdates.filter((x) => x.type === 'message' && x.chat_type === 'private')
+    // ลิงก์ของเจ้าของหอ/staff
+    let staffLinked = 0
+    for (const m of privateMsgs.filter((x) => /^\/start(?:@\w+)?\s+s_/.test(String(x.text || '')))) {
+        const reply = await linkStaffFromMessage(bot, m).catch((e) => { console.error('staff link:', e.message); return null })
+        if (reply) {
+            await sendText(bot, m.chat_id, reply)
+            if (reply.startsWith('✅')) staffLinked++
+        }
+    }
+    const messages = privateMsgs.filter((x) => !/^\/start(?:@\w+)?\s+s_/.test(String(x.text || '')))
+    if (!messages.length) return { linked: staffLinked }
 
     // require ตอนใช้ เพื่อเลี่ยง require วนกันกับ controller
     const { addSocialAccountToTenant } = require('../controllers/checkBotUpdate')
@@ -98,7 +145,7 @@ async function _syncBot(bot) {
             ? '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาขอลิงก์หรือ QR ใหม่จากผู้ดูแลหอ'
             : '👋 สวัสดีครับ กรุณาสแกน QR หรือกดลิงก์ที่ได้รับจากหอพัก เพื่อเชื่อมต่อรับแจ้งเตือนค่าเช่า')
     }
-    return { linked: result?.results?.length || 0 }
+    return { linked: (result?.results?.length || 0) + staffLinked }
 }
 
 async function syncBot(bot, { minGapMs = 0 } = {}) {
@@ -189,4 +236,53 @@ async function linkInfoByAccountId(accountId, opts) {
     return tenant ? linkInfoForTenant(tenant, opts) : null
 }
 
-module.exports = { startTelegramPoller, syncBot, syncApartment, getBotUsername, linkInfoByTenantId, linkInfoByAccountId }
+// ---------- เจ้าของหอ/staff ----------
+async function staffLinkInfo(accountId, apartmentId, { refresh = false } = {}) {
+    const bot = await botModel.findOne({ apartmantId: apartmentId })
+    if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
+    const social = await SocialAccounModel.findOne({ role: 'staff', accountId, apartmentId, socialName: 'telegram' }).lean()
+    const botUsername = bot ? await getBotUsername(bot) : null
+    return {
+        hasBot: !!bot,
+        botName: bot?.botName || null,
+        botUsername,
+        link: botUsername ? `https://t.me/${botUsername}?start=${staffPayload(accountId, apartmentId)}` : null,
+        linked: !!social,
+        account: social ? {
+            username: social.socialUsername || null,
+            displayName: social.socialDisplayName || null,
+            active: social.active !== false,
+            linkedAt: social.updatedAt || social.createdAt,
+        } : null,
+    }
+}
+
+async function unlinkStaff(accountId, apartmentId) {
+    const r = await SocialAccounModel.deleteMany({ role: 'staff', accountId, apartmentId, socialName: 'telegram' })
+    return r.deletedCount || 0
+}
+
+// ---------- ผู้เช่า: ยกเลิกการเชื่อม / สร้างรหัสใหม่ ----------
+async function unlinkTenant(tenantId) {
+    const r = await SocialAccounModel.deleteMany({ tenantId, socialName: 'telegram' })
+    return r.deletedCount || 0
+}
+
+/** สร้างรหัสผู้เช่าใหม่ (ลิงก์/QR เดิมใช้ไม่ได้อีก) และยกเลิกการเชื่อมเดิม */
+async function resetTenantCode(tenantId) {
+    const { generateKey } = require('../../frameworks/services/generateKey')
+    let signature = null
+    for (let i = 0; i < 10 && !signature; i++) {
+        const k = generateKey()
+        if (k && !(await Tenant.exists({ signature: k }))) signature = k
+    }
+    if (!signature) throw new Error('สร้างรหัสใหม่ไม่สำเร็จ กรุณาลองอีกครั้ง')
+    await Tenant.updateOne({ _id: tenantId }, { $set: { signature } })
+    await unlinkTenant(tenantId)
+    return signature
+}
+
+module.exports = {
+    startTelegramPoller, syncBot, syncApartment, getBotUsername, linkInfoByTenantId, linkInfoByAccountId,
+    staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode,
+}

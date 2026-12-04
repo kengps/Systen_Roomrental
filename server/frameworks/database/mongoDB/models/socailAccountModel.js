@@ -8,10 +8,20 @@ const socialAccountSchema = new mongoose.Schema({
         ref: 'Account',
         // required: true,
     },
+    // ผู้เช่า: tenantId / เจ้าของหอ-staff: accountId + apartmentId (role = 'staff')
     tenantId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Tenant',
-        required: true,
+        required: function () { return this.role !== 'staff' },
+    },
+    role: {
+        type: String,
+        enum: ['tenant', 'staff'],
+        default: 'tenant',
+    },
+    apartmentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Apartment',
     },
     socialName: {
         type: String,
