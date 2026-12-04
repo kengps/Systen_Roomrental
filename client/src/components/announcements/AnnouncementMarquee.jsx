@@ -15,7 +15,8 @@ const css = `
   font-family: 'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif; font-size: 14px; font-weight: 600; overflow: hidden; }
 .am-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .am-track { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-.am-move { display: inline-flex; white-space: nowrap; animation: am-scroll linear infinite; will-change: transform; }
+.am-move { display: inline-flex; white-space: nowrap; animation: am-scroll linear infinite; will-change: transform;
+  line-height: 1.9; padding: 4px 0; } /* เผื่อที่ให้สระ/วรรณยุกต์ไทยที่ซ้อนด้านบน ไม่ให้ถูกตัด */
 .am-move > span { padding-right: 64px; }
 .am-bar:hover .am-move { animation-play-state: paused; }
 @keyframes am-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
