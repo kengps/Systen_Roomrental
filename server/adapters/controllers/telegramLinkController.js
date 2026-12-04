@@ -30,8 +30,9 @@ exports.tenantTelegramLink = wrap('tenantTelegramLink', async (c) => {
 // DELETE /tenants/:tenantId/telegram-link
 exports.unlinkTenantTelegram = wrap('unlinkTenantTelegram', async (c) => {
     const tenantId = c.req.param('tenantId')
-    const n = await unlinkTenant(tenantId)
-    log('telegram:unlinkTenant', me(c), { tenantId, removed: n })
+    const channel = c.req.query('channel') === 'line' ? 'line' : 'telegram'
+    const n = await unlinkTenant(tenantId, channel)
+    log('telegram:unlinkTenant', me(c), { tenantId, channel, removed: n })
     return ok(c, await linkInfoByTenantId(tenantId))
 })
 
@@ -68,7 +69,7 @@ exports.staffTelegramLink = wrap('staffTelegramLink', async (c) => {
 exports.unlinkStaffTelegram = wrap('unlinkStaffTelegram', async (c) => {
     const apartmentId = needApartment(c)
     if (!apartmentId) return sendResponseHono(c, 400, 'apartmentId is required')
-    await unlinkStaff(me(c), apartmentId)
+    await unlinkStaff(me(c), apartmentId, c.req.query('channel') === 'line' ? 'line' : 'telegram')
     return ok(c, await staffLinkInfo(me(c), apartmentId))
 })
 

@@ -88,6 +88,8 @@ const ApartmentSchema = new Schema(
             ownerAutoConfirmed: Boolean,
             ownerRepair: Boolean,
             repairUpdates: Boolean,
+            linePreferTelegram: Boolean,
+            lineAnnouncements: Boolean,
         },
         meters: [
             {

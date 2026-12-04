@@ -30,6 +30,8 @@ const DEFAULT_SETTINGS = {
     ownerAutoConfirmed: true,  // แจ้งเจ้าของหอเมื่อระบบยืนยันสลิปให้อัตโนมัติ
     ownerRepair: true,         // แจ้งเจ้าของหอเมื่อมีแจ้งซ่อมใหม่ / ผู้เช่าตอบ
     repairUpdates: true,       // แจ้งผู้เช่าเมื่อเรื่องแจ้งซ่อมคืบหน้า / เจ้าของหอตอบ
+    linePreferTelegram: true,  // ผูกไว้ทั้ง Telegram และ LINE → ส่งทาง Telegram อย่างเดียว (ประหยัดโควตา LINE)
+    lineAnnouncements: true,   // ส่งประกาศทาง LINE ด้วย (ใช้โควตา LINE ตามจำนวนผู้รับ)
 }
 
 const clampInt = (v, min, max, d) => {
@@ -55,6 +57,8 @@ function normalizeSettings(s = {}) {
         ownerAutoConfirmed: bool('ownerAutoConfirmed'),
         ownerRepair: bool('ownerRepair'),
         repairUpdates: bool('repairUpdates'),
+        linePreferTelegram: bool('linePreferTelegram'),
+        lineAnnouncements: bool('lineAnnouncements'),
     }
 }
 
@@ -170,14 +174,45 @@ async function record(entry) {
     try { await NotifyLog.create(entry) } catch (e) { console.warn('NotifyLog:', e.message) }
 }
 
-async function deliver(bot, social, text, button, logBase) {
-    const r = await enqueue(bot.token, social.socialId, text, button)
-    if (!r.ok && r.code === 403) {
+/** ส่งผ่านช่องทางของ social นั้น (telegram: bot / line: LINE OA) */
+async function deliver(conn, social, text, button, logBase) {
+    const channel = social.socialName === 'line' ? 'line' : 'telegram'
+    const r = channel === 'line'
+        ? await require('./lineService').push(conn, social.socialId, text, button)
+        : await enqueue(conn.token, social.socialId, text, button)
+    if (!r.ok && channel === 'telegram' && r.code === 403) {
         // ผู้ใช้บล็อกบอท / ลบแชท
         await SocialAccount.updateOne({ _id: social._id }, { $set: { active: false } }).catch(() => {})
     }
-    await record({ ...logBase, socialId: social.socialId, text, status: r.ok ? 'sent' : 'failed', error: r.ok ? undefined : r.error })
+    await record({ ...logBase, channel, socialId: social.socialId, text, status: r.ok ? 'sent' : 'failed', error: r.ok ? undefined : r.error })
     return r.ok ? 'sent' : 'failed'
+}
+
+/**
+ * เลือกช่องทางที่จะส่งของผู้รับหนึ่งคน จาก socials ที่ผูกไว้ → [{ conn, social }]
+ *  - ผูกไว้ทั้งสองทาง + linePreferTelegram → Telegram อย่างเดียว
+ *  - ประกาศ + ปิด lineAnnouncements → ไม่ส่งทาง LINE
+ */
+async function pickRoutes(apartmentId, socials, kind) {
+    const { settings } = await settingsFor(apartmentId)
+    const tg = socials.find((x) => x.socialName === 'telegram')
+    const ln = socials.find((x) => x.socialName === 'line')
+    const bot = tg ? await botFor(apartmentId) : null
+    const lc = ln ? await require('./lineService').channelFor(apartmentId) : null
+    const routes = []
+    if (bot && tg) routes.push({ conn: bot, social: tg })
+    const lineAllowed = lc && ln && !(kind === 'announcement' && !settings.lineAnnouncements)
+    if (lineAllowed && !(routes.length && settings.linePreferTelegram)) routes.push({ conn: lc, social: ln })
+    return routes
+}
+
+async function deliverAll(routes, text, button, logBase) {
+    if (!routes.length) return 'skipped'
+    let sent = 0
+    for (const { conn, social } of routes) {
+        if ((await deliver(conn, social, text, button, logBase)) === 'sent') sent++
+    }
+    return sent ? 'sent' : 'failed'
 }
 
 /**
@@ -191,11 +226,11 @@ async function sendToTenant(tenantOrId, opts) {
     if (!tenant) return 'skipped'
     if (tenant.tenancyStatus === 'moved') return 'skipped'
     const apartmentId = opts.apartmentId || await tenantApartmentId(tenant)
-    const bot = await botFor(apartmentId)
-    if (!bot) return 'skipped'
-    const social = await SocialAccount.findOne({ tenantId: tenant._id, socialName: 'telegram', active: { $ne: false } }).lean()
-    if (!social) return 'skipped'
-    return deliver(bot, social, opts.text, opts.button, {
+    if (!apartmentId) return 'skipped'
+    const socials = await SocialAccount.find({ tenantId: tenant._id, socialName: { $in: ['telegram', 'line'] }, active: { $ne: false } }).lean()
+    if (!socials.length) return 'skipped'
+    const routes = await pickRoutes(apartmentId, socials, opts.kind)
+    return deliverAll(routes, opts.text, opts.button, {
         apartmentId, kind: opts.kind, recipientType: 'tenant', tenantId: tenant._id,
         recipientName: [tenant.firstName, tenant.lastName].filter(Boolean).join(' '),
         roomNumber: tenant.room?.roomNumber || undefined,
@@ -203,14 +238,21 @@ async function sendToTenant(tenantOrId, opts) {
     })
 }
 
-/** ส่งหาเจ้าของหอ/staff ที่ผูก Telegram กับบอทของหอนี้ */
+/** ส่งหาเจ้าของหอ/staff ที่ผูก Telegram/LINE ของหอนี้ (คนละช่องทางตามการตั้งค่า) */
 async function sendToStaff(apartmentId, opts) {
-    const bot = await botFor(apartmentId)
-    if (!bot) return { sent: 0, failed: 0 }
-    const socials = await SocialAccount.find({ role: 'staff', apartmentId, socialName: 'telegram', active: { $ne: false } }).lean()
-    let sent = 0, failed = 0
+    const socials = await SocialAccount.find({ role: 'staff', apartmentId, socialName: { $in: ['telegram', 'line'] }, active: { $ne: false } }).lean()
+    const byAccount = new Map()
     for (const s of socials) {
-        const r = await deliver(bot, s, opts.text, opts.button, {
+        const k = String(s.accountId)
+        if (!byAccount.has(k)) byAccount.set(k, [])
+        byAccount.get(k).push(s)
+    }
+    let sent = 0, failed = 0
+    for (const list of byAccount.values()) {
+        const routes = await pickRoutes(apartmentId, list, opts.kind)
+        if (!routes.length) continue
+        const s = list[0]
+        const r = await deliverAll(routes, opts.text, opts.button, {
             apartmentId, kind: opts.kind, recipientType: 'staff', accountId: s.accountId,
             recipientName: s.socialDisplayName || s.socialUsername || '', billId: opts.billId,
         })

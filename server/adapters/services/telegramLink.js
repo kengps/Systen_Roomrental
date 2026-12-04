@@ -27,17 +27,29 @@ async function loadStaffAccount(accountId) {
     return acc
 }
 
+/** ตรวจ payload s_<accountId><apartmentId><ลายเซ็น> (ใช้ทั้ง Telegram และ LINE) */
+async function verifyStaffPayload(payload) {
+    const mm = String(payload || '').match(/^s_([0-9a-f]{24})([0-9a-f]{24})([A-Za-z0-9_-]{10})$/)
+    if (!mm) return { ok: false, message: '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาเปิดลิงก์ใหม่จากหน้าตั้งค่าแจ้งเตือน' }
+    const [, accountId, apartmentId, sig] = mm
+    const expect = staffSig(accountId, apartmentId)
+    const ok = sig.length === expect.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))
+    if (!ok) return { ok: false, message: '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาเปิดลิงก์ใหม่จากหน้าตั้งค่าแจ้งเตือน' }
+    const acc = await loadStaffAccount(accountId)
+    const { canAccessApartment } = require('../../frameworks/webserver/middleware/scope')
+    if (!acc || !(await canAccessApartment(acc, apartmentId))) return { ok: false, message: '❌ บัญชีนี้ไม่มีสิทธิ์ในหอนี้' }
+    return { ok: true, accountId, apartmentId, username: acc.username }
+}
+
 /** ผูกบัญชีเจ้าของหอ/staff จากข้อความ /start s_... → ข้อความตอบกลับ */
 async function linkStaffFromMessage(bot, m) {
     const mm = String(m.text || '').trim().match(STAFF_RE)
     if (!mm) return null
-    const [, accountId, apartmentId, sig] = mm
-    const expect = staffSig(accountId, apartmentId)
-    const ok = sig.length === expect.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))
-    if (!ok || String(bot.apartmantId) !== apartmentId) return '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาเปิดลิงก์ใหม่จากหน้าตั้งค่าแจ้งเตือน'
-    const acc = await loadStaffAccount(accountId)
-    const { canAccessApartment } = require('../../frameworks/webserver/middleware/scope')
-    if (!acc || !(await canAccessApartment(acc, apartmentId))) return '❌ บัญชีนี้ไม่มีสิทธิ์ในหอนี้'
+    const v = await verifyStaffPayload(`s_${mm[1]}${mm[2]}${mm[3]}`)
+    if (!v.ok) return v.message
+    const { accountId, apartmentId } = v
+    if (String(bot.apartmantId) !== apartmentId) return '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาเปิดลิงก์ใหม่จากหน้าตั้งค่าแจ้งเตือน'
+    const acc = { username: v.username }
     await SocialAccounModel.findOneAndUpdate(
         { role: 'staff', accountId, apartmentId, socialName: 'telegram' },
         { $set: { socialId: String(m.chat_id), socialDisplayName: m.from || null, active: true } },
@@ -200,21 +212,26 @@ async function tenantApartmentId(tenant) {
     return null
 }
 
-/** คืน { hasBot, botUsername, botName, link, signature, linked, account } */
+const lineService = () => require('./lineService')
+const socialView = (social) => (social ? {
+    username: social.socialUsername || null,
+    displayName: social.socialDisplayName || null,
+    active: social.active !== false,
+    linkedAt: social.updatedAt || social.createdAt,
+} : null)
+
+/** คืน { hasBot, botUsername, botName, link, signature, linked, account, line: {...} } */
 async function linkInfoForTenant(tenant, { refresh = false } = {}) {
     const apartmentId = await tenantApartmentId(tenant)
     const bot = apartmentId ? await botModel.findOne({ apartmantId: apartmentId }) : null
     if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
 
     const social = await SocialAccounModel.findOne({ tenantId: tenant._id, socialName: 'telegram' }).lean()
-    const account = social ? {
-        username: social.socialUsername || null,
-        displayName: social.socialDisplayName || null,
-        active: social.active !== false,
-        linkedAt: social.updatedAt || social.createdAt,
-    } : null
+    const account = socialView(social)
 
     const botUsername = bot ? await getBotUsername(bot) : null
+    const lc = apartmentId ? await lineService().channelFor(apartmentId) : null
+    const lineSocial = await SocialAccounModel.findOne({ tenantId: tenant._id, socialName: 'line' }).lean()
     return {
         hasBot: !!bot,
         botName: bot?.botName || null,
@@ -223,6 +240,13 @@ async function linkInfoForTenant(tenant, { refresh = false } = {}) {
         link: botUsername && tenant.signature ? `https://t.me/${botUsername}?start=${encodeURIComponent(tenant.signature)}` : null,
         linked: !!account,
         account,
+        line: {
+            hasChannel: !!lc,
+            botName: lc?.displayName || null,
+            link: lc && tenant.signature ? lineService().oaMessageLink(lc.basicId, `LINK-${tenant.signature}`) : null,
+            linked: !!lineSocial,
+            account: socialView(lineSocial),
+        },
     }
 }
 
@@ -242,29 +266,35 @@ async function staffLinkInfo(accountId, apartmentId, { refresh = false } = {}) {
     if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
     const social = await SocialAccounModel.findOne({ role: 'staff', accountId, apartmentId, socialName: 'telegram' }).lean()
     const botUsername = bot ? await getBotUsername(bot) : null
+    const lc = await lineService().channelFor(apartmentId)
+    const lineSocial = await SocialAccounModel.findOne({ role: 'staff', accountId, apartmentId, socialName: 'line' }).lean()
     return {
         hasBot: !!bot,
         botName: bot?.botName || null,
         botUsername,
         link: botUsername ? `https://t.me/${botUsername}?start=${staffPayload(accountId, apartmentId)}` : null,
         linked: !!social,
-        account: social ? {
-            username: social.socialUsername || null,
-            displayName: social.socialDisplayName || null,
-            active: social.active !== false,
-            linkedAt: social.updatedAt || social.createdAt,
-        } : null,
+        account: socialView(social),
+        line: {
+            hasChannel: !!lc,
+            botName: lc?.displayName || null,
+            link: lc ? lineService().oaMessageLink(lc.basicId, `STAFF-${staffPayload(accountId, apartmentId)}`) : null,
+            linked: !!lineSocial,
+            account: socialView(lineSocial),
+        },
     }
 }
 
-async function unlinkStaff(accountId, apartmentId) {
-    const r = await SocialAccounModel.deleteMany({ role: 'staff', accountId, apartmentId, socialName: 'telegram' })
+const channelFilter = (channel) => (['telegram', 'line'].includes(channel) ? channel : { $in: ['telegram', 'line'] })
+
+async function unlinkStaff(accountId, apartmentId, channel = 'telegram') {
+    const r = await SocialAccounModel.deleteMany({ role: 'staff', accountId, apartmentId, socialName: channelFilter(channel) })
     return r.deletedCount || 0
 }
 
 // ---------- ผู้เช่า: ยกเลิกการเชื่อม / สร้างรหัสใหม่ ----------
-async function unlinkTenant(tenantId) {
-    const r = await SocialAccounModel.deleteMany({ tenantId, socialName: 'telegram' })
+async function unlinkTenant(tenantId, channel = 'all') {
+    const r = await SocialAccounModel.deleteMany({ tenantId, socialName: channelFilter(channel) })
     return r.deletedCount || 0
 }
 
@@ -284,5 +314,5 @@ async function resetTenantCode(tenantId) {
 
 module.exports = {
     startTelegramPoller, syncBot, syncApartment, getBotUsername, linkInfoByTenantId, linkInfoByAccountId,
-    staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode,
+    staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode, verifyStaffPayload, staffPayload,
 }

@@ -23,6 +23,9 @@ const {
     getNotifySettings, updateNotifySettings, listNotifyLogs,
 } = require('../../../adapters/controllers/telegramLinkController')
 const {
+    getLineChannel, saveLineChannel, deleteLineChannel, lineQuota, lineWebhook,
+} = require('../../../adapters/controllers/lineController')
+const {
     myRepairs, createRepair, myRepairMessage, myRepairCancel, myRepairConfirm,
     listRepairs, repairCounts, updateRepair, staffRepairMessage,
 } = require('../../../adapters/controllers/repairController')
@@ -135,6 +138,14 @@ appApartment.put('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announc
 appApartment.delete('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), deleteAnnouncement);
 appApartment.post('/announcements/:id/send-telegram', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), sendAnnouncementTelegram);
 appApartment.get('/my-announcements', auth, myAnnouncements);
+
+// LINE OA ของหอ
+appApartment.get('/line-channel', auth, adminCheck, scope, getLineChannel);
+appApartment.put('/line-channel', auth, adminCheck, scope, saveLineChannel);
+appApartment.delete('/line-channel', auth, adminCheck, scope, deleteLineChannel);
+appApartment.get('/line-channel/quota', auth, adminCheck, scope, lineQuota);
+// webhook ที่ LINE เรียก (สาธารณะ ตรวจลายเซ็นในตัว)
+appApartment.post('/webhooks/line/:apartmentId', lineWebhook);
 
 // แจ้งซ่อม — ผู้เช่า
 appApartment.get('/my-repairs', auth, myRepairs);
