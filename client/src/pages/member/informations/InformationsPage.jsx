@@ -1,10 +1,12 @@
-import { CopyOutlined, EnvironmentOutlined, HomeOutlined, PhoneOutlined, WalletOutlined } from '@ant-design/icons';
+import { BellOutlined, CopyOutlined, EnvironmentOutlined, HomeOutlined, PhoneOutlined, WalletOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Avatar, Button, ConfigProvider, message, Skeleton } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { listBillingTenant, listDataInformations } from '../../../service/api/tenants/informations.api';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import TelegramLinkContent from '../../../components/telegram/TelegramLinkCard.jsx';
+import { getMyTelegramLink } from '../../../service/api/telegramLink.js';
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -193,6 +195,10 @@ const ApartmentInformations = () => {
                                 />
                             </div>
                         ))}
+                    </Section>
+
+                    <Section icon={<BellOutlined />} title="รับแจ้งเตือนทาง Telegram">
+                        <TelegramLinkContent variant="tenant" queryKey={['my-telegram-link']} fetcher={getMyTelegramLink} />
                     </Section>
                 </div>
             </div>

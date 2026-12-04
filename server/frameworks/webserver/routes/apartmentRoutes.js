@@ -18,6 +18,7 @@ const {
 } = require('../../../adapters/controllers/forTenantController')
 const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapters/controllers/slipuploadController')
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
+const {tenantTelegramLink, myTelegramLink} = require('../../../adapters/controllers/telegramLinkController')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
 const {dashboardSummary} = require('../../../adapters/controllers/dashboardController')
 const {recallBill, updateRecalledBill, resendBill, cancelBill, adjustLateFee} = require('../../../adapters/controllers/billRevisionController')
@@ -103,6 +104,10 @@ appApartment.get('/key', auth, developerOnly, fullkey);
 appApartment.post('/checkBotUpdate', auth, adminCheck, scope, checkBotUpdate);
 appApartment.post('/add-social-account', auth, adminCheck, scope, addSocialAccount);
 appApartment.post('/send-message', auth, adminCheck, scope, sendMessage);
+
+// ลิงก์/QR เชื่อม Telegram ของผู้เช่า (?refresh=1 = ดึงข้อความจากบอทก่อน)
+appApartment.get('/tenants/:tenantId/telegram-link', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), tenantTelegramLink);
+appApartment.get('/my-telegram-link', auth, myTelegramLink);
 
 // Bot Telegram CRUD
 appApartment.get('/bots', auth, adminCheck, scope, listBots);

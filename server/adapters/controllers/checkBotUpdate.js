@@ -87,7 +87,17 @@ const addSocialAccount = async (c) => {
         return c.json({ error: error.message }, 500)
     }
 }
-const addSocialAccountToTenant = async (updates, social = 'telegram') => {
+// ข้อความจากผู้เช่า: พิมพ์รหัสเอง ("Ab3dE9x") หรือกดลิงก์ t.me/บอท?start=รหัส ("/start Ab3dE9x")
+const extractSignature = (text) => {
+    const t = String(text || '').trim()
+    const m = t.match(/^\/start(?:@\w+)?(?:\s+(\S+))?/)
+    return m ? (m[1] || '') : t
+}
+
+/**
+ * options.apartmentId: ผูกเฉพาะผู้เช่าของหอที่บอทนี้สังกัด (กันสแกน QR ของหอหนึ่งกับบอทอีกหอ)
+ */
+const addSocialAccountToTenant = async (updates, social = 'telegram', options = {}) => {
     try {
 
         // ตรวจสอบว่า updates เป็น array
@@ -127,10 +137,14 @@ const addSocialAccountToTenant = async (updates, social = 'telegram') => {
                     continue
                 }
 
-                const signature = update.text.trim()
+                const signature = extractSignature(update.text)
 
                 // ค้นหา Tenant จาก signature
-                const dataTenant = await Tenant.findOne({ signature })
+                let dataTenant = signature ? await Tenant.findOne({ signature }).populate('room', 'roomNumber apartmentId') : null
+                if (dataTenant && options.apartmentId) {
+                    const aptId = dataTenant.apartmentId || dataTenant.room?.apartmentId
+                    if (aptId && String(aptId) !== String(options.apartmentId)) dataTenant = null
+                }
 
                 if (!dataTenant) {
                     errors.push({
@@ -178,7 +192,8 @@ const addSocialAccountToTenant = async (updates, social = 'telegram') => {
                         socialName: socialName,
                         socialId: socialId,
                         socialUsername: fromInfo.username || null,
-                        socialDisplayName: fromInfo.first_name || null
+                        socialDisplayName: fromInfo.first_name || null,
+                        active: true
                     })
                     await newSocial.save()
 
@@ -189,7 +204,8 @@ const addSocialAccountToTenant = async (updates, social = 'telegram') => {
                             _id: dataTenant._id,
                             firstName: dataTenant.firstName,
                             lastName: dataTenant.lastName,
-                            fullName: `${dataTenant.firstName} ${dataTenant.lastName}`
+                            fullName: `${dataTenant.firstName} ${dataTenant.lastName}`,
+                            roomNumber: dataTenant.room?.roomNumber || null
                         },
                         socialAccount: {
                             _id: newSocial._id,
@@ -202,6 +218,7 @@ const addSocialAccountToTenant = async (updates, social = 'telegram') => {
                 } else {
                     // อัปเดต SocialAccount ที่มีอยู่แล้ว (ถ้าต้องการ)
                     existingSocial.socialId = socialId
+                    existingSocial.active = true
                     if (fromInfo.username) existingSocial.socialUsername = fromInfo.username
                     if (fromInfo.first_name) existingSocial.socialDisplayName = fromInfo.first_name
                     await existingSocial.save()
@@ -213,7 +230,8 @@ const addSocialAccountToTenant = async (updates, social = 'telegram') => {
                             _id: dataTenant._id,
                             firstName: dataTenant.firstName,
                             lastName: dataTenant.lastName,
-                            fullName: `${dataTenant.firstName} ${dataTenant.lastName}`
+                            fullName: `${dataTenant.firstName} ${dataTenant.lastName}`,
+                            roomNumber: dataTenant.room?.roomNumber || null
                         },
                         socialAccount: {
                             _id: existingSocial._id,

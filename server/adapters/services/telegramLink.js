@@ -1,0 +1,192 @@
+// ผูกบัญชี Telegram ของผู้เช่าผ่านลิงก์ t.me/<บอท>?start=<signature>
+// - ดึงข้อความจากบอททุกหออัตโนมัติ (TELEGRAM_POLL_SECONDS, ค่าเริ่มต้น 60, 0 = ปิด)
+// - ผูกบัญชีแล้วตอบกลับผู้เช่าในแชท
+// - หน้าเว็บกด "ตรวจสอบ" เพื่อดึงทันทีได้ (syncApartment)
+const botModel = require('../../frameworks/database/mongoDB/models/botModel')
+const SocialAccounModel = require('../../frameworks/database/mongoDB/models/socailAccountModel')
+const Tenant = require('../../frameworks/database/mongoDB/models/tenant')
+const { saveTelegramUpdates } = require('../repositories/telegramUpdate')
+
+const TG = (token, method) => `https://api.telegram.org/bot${token}/${method}`
+
+// ---------- ชื่อผู้ใช้ของบอท (getMe) ----------
+const usernameCache = new Map() // botId -> { token, username }
+
+async function getBotUsername(bot) {
+    const key = String(bot._id)
+    const hit = usernameCache.get(key)
+    if (hit && hit.token === bot.token) return hit.username
+    try {
+        const res = await fetch(TG(bot.token, 'getMe'))
+        const j = await res.json()
+        const username = j?.ok ? j.result?.username || null : null
+        if (username) usernameCache.set(key, { token: bot.token, username })
+        return username
+    } catch (e) {
+        console.error('telegram getMe error:', e.message)
+        return null
+    }
+}
+
+async function sendText(bot, chatId, text) {
+    try {
+        await fetch(TG(bot.token, 'sendMessage'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+        })
+    } catch (e) {
+        console.error('telegram reply error:', e.message)
+    }
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]))
+
+// ---------- ดึงข้อความของบอทหนึ่งตัว ----------
+const offsets = new Map()   // botId -> update_id ถัดไป
+const running = new Map()   // botId -> Promise (กันดึงซ้อนกัน)
+const lastRun = new Map()   // botId -> เวลา
+
+async function _syncBot(bot) {
+    const key = String(bot._id)
+    const body = { timeout: 0, allowed_updates: ['message', 'my_chat_member'] }
+    if (offsets.has(key)) body.offset = offsets.get(key)
+
+    const res = await fetch(TG(bot.token, 'getUpdates'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    })
+    const data = await res.json()
+    if (!data?.ok) {
+        // 409 = บอทตั้ง webhook ไว้หรือมีโปรแกรมอื่นดึงอยู่ ข้ามไป
+        if (data?.error_code !== 409) console.error(`telegram getUpdates (${bot.botName}):`, data?.description)
+        return { linked: 0 }
+    }
+    const updates = Array.isArray(data.result) ? data.result : []
+    if (!updates.length) return { linked: 0 }
+    offsets.set(key, Math.max(...updates.map((u) => u.update_id)) + 1)
+
+    const saved = await saveTelegramUpdates(updates, bot.apartmantId)
+    const savedUpdates = saved?.savedUpdates || []
+    if (!savedUpdates.length) return { linked: 0 }
+
+    // ผู้เช่าบล็อก/ปลดบล็อกบอท
+    for (const u of savedUpdates.filter((x) => x.type === 'my_chat_member' && x.chat_type === 'private' && x.chat_id)) {
+        const active = !['kicked', 'left'].includes(u.new_status)
+        await SocialAccounModel.updateMany({ socialName: 'telegram', socialId: String(u.chat_id) }, { $set: { active } })
+    }
+
+    const messages = savedUpdates.filter((x) => x.type === 'message' && x.chat_type === 'private')
+    if (!messages.length) return { linked: 0 }
+
+    // require ตอนใช้ เพื่อเลี่ยง require วนกันกับ controller
+    const { addSocialAccountToTenant } = require('../controllers/checkBotUpdate')
+    const result = await addSocialAccountToTenant(messages, 'telegram', { apartmentId: bot.apartmantId })
+
+    for (const r of result?.results || []) {
+        const room = r.tenant?.roomNumber ? ` ห้อง ${esc(r.tenant.roomNumber)}` : ''
+        await sendText(bot, r.socialAccount?.socialId,
+            `✅ <b>เชื่อมต่อสำเร็จ</b>\nคุณ ${esc(r.tenant?.fullName)}${room}\nต่อไปจะได้รับแจ้งเตือนค่าเช่าทางแชทนี้`)
+    }
+    // ตอบเฉพาะคนที่กด Start (ไม่ตอบข้อความทั่วไป)
+    const okIds = new Set((result?.results || []).map((r) => r.update_id))
+    for (const m of messages) {
+        if (okIds.has(m.update_id) || !String(m.text || '').startsWith('/start')) continue
+        const hasCode = /^\/start(?:@\w+)?\s+\S+/.test(m.text)
+        await sendText(bot, m.chat_id, hasCode
+            ? '❌ ลิงก์นี้ใช้ไม่ได้ กรุณาขอลิงก์หรือ QR ใหม่จากผู้ดูแลหอ'
+            : '👋 สวัสดีครับ กรุณาสแกน QR หรือกดลิงก์ที่ได้รับจากหอพัก เพื่อเชื่อมต่อรับแจ้งเตือนค่าเช่า')
+    }
+    return { linked: result?.results?.length || 0 }
+}
+
+async function syncBot(bot, { minGapMs = 0 } = {}) {
+    const key = String(bot._id)
+    if (running.has(key)) return running.get(key)
+    if (minGapMs && Date.now() - (lastRun.get(key) || 0) < minGapMs) return { linked: 0, skipped: true }
+    const p = _syncBot(bot)
+        .catch((e) => { console.error(`telegram sync (${bot.botName}):`, e.message); return { linked: 0 } })
+        .finally(() => { running.delete(key); lastRun.set(key, Date.now()) })
+    running.set(key, p)
+    return p
+}
+
+async function syncApartment(apartmentId) {
+    if (!apartmentId) return
+    const bot = await botModel.findOne({ apartmantId: apartmentId })
+    if (bot) await syncBot(bot, { minGapMs: 3000 })
+}
+
+// ---------- ตัวดึงอัตโนมัติ ----------
+let timer = null
+function startTelegramPoller() {
+    const sec = Number(process.env.TELEGRAM_POLL_SECONDS ?? 60)
+    if (!sec || sec < 0 || timer) return
+    let busy = false
+    const tick = async () => {
+        if (busy) return
+        busy = true
+        try {
+            const bots = await botModel.find({}).lean()
+            for (const bot of bots) await syncBot(bot)
+        } catch (e) {
+            console.error('telegram poller:', e.message)
+        } finally {
+            busy = false
+        }
+    }
+    timer = setInterval(tick, Math.max(10, sec) * 1000)
+    setTimeout(tick, 5000)
+    console.log(`🤖 Telegram poller: every ${Math.max(10, sec)}s`)
+}
+
+// ---------- ข้อมูลลิงก์ของผู้เช่า ----------
+async function tenantApartmentId(tenant) {
+    if (tenant.apartmentId) return tenant.apartmentId
+    if (tenant.room?.apartmentId) return tenant.room.apartmentId
+    if (tenant.room) {
+        const Room = require('mongoose').model('Room')
+        const room = await Room.findById(tenant.room).select('apartmentId').lean()
+        return room?.apartmentId || null
+    }
+    return null
+}
+
+/** คืน { hasBot, botUsername, botName, link, signature, linked, account } */
+async function linkInfoForTenant(tenant, { refresh = false } = {}) {
+    const apartmentId = await tenantApartmentId(tenant)
+    const bot = apartmentId ? await botModel.findOne({ apartmantId: apartmentId }) : null
+    if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
+
+    const social = await SocialAccounModel.findOne({ tenantId: tenant._id, socialName: 'telegram' }).lean()
+    const account = social ? {
+        username: social.socialUsername || null,
+        displayName: social.socialDisplayName || null,
+        active: social.active !== false,
+        linkedAt: social.updatedAt || social.createdAt,
+    } : null
+
+    const botUsername = bot ? await getBotUsername(bot) : null
+    return {
+        hasBot: !!bot,
+        botName: bot?.botName || null,
+        botUsername,
+        signature: tenant.signature,
+        link: botUsername && tenant.signature ? `https://t.me/${botUsername}?start=${encodeURIComponent(tenant.signature)}` : null,
+        linked: !!account,
+        account,
+    }
+}
+
+async function linkInfoByTenantId(tenantId, opts) {
+    const tenant = await Tenant.findById(tenantId).select('signature apartmentId room').lean()
+    return tenant ? linkInfoForTenant(tenant, opts) : null
+}
+
+async function linkInfoByAccountId(accountId, opts) {
+    const tenant = await Tenant.findOne({ accountId }).select('signature apartmentId room').lean()
+    return tenant ? linkInfoForTenant(tenant, opts) : null
+}
+
+module.exports = { startTelegramPoller, syncBot, syncApartment, getBotUsername, linkInfoByTenantId, linkInfoByAccountId }

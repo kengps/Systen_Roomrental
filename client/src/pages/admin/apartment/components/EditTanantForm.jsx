@@ -37,6 +37,8 @@ import {useFloorRoomSelector} from "../../../../contexts/selectedFloorContext.js
 import {formatDuration} from "../../../../utils/formatDuration.js";
 import {resetPasswordTenant} from "../../../../service/api/users.js";
 import {toast} from "react-toastify";
+import TelegramLinkContent from "../../../../components/telegram/TelegramLinkCard.jsx";
+import {getTenantTelegramLink} from "../../../../service/api/telegramLink.js";
 
 const {Text} = Typography;
 const {Option} = Select;
@@ -262,6 +264,17 @@ const EditTenantForm = ({
                     </Text>
                 </div>
             </Card>
+
+            {tenant?._id && (
+                <Card size="small" style={{marginBottom: 20}} title="แจ้งเตือนทาง Telegram">
+                    <TelegramLinkContent
+                        variant="owner"
+                        queryKey={['telegram-link', tenant._id]}
+                        fetcher={(refresh) => getTenantTelegramLink(tenant._id, refresh)}
+                        fileName={`telegram-${tenant.room?.roomNumber || tenant.signature || tenant._id}`}
+                    />
+                </Card>
+            )}
 
             {/* ส่วนข้อมูลพื้นฐานที่แก้ไขได้ */}
             <Card
