@@ -40,7 +40,7 @@ export const menuItems = [
             { key: 'meters', icon: <ExperimentOutlined />, label: 'อัตราค่าน้ำ-ไฟ', path: '/apartment/meters' },
             { key: 'services', icon: <TagsOutlined />, label: 'ค่าบริการเพิ่มเติม', path: '/apartment/sevices' },
             { key: 'bot', icon: <SendOutlined />, label: 'บอท Telegram', path: '/apartment/botTelegram' },
-            { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน Telegram', path: '/apartment/notifications' },
+            { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน (Telegram/LINE)', path: '/apartment/notifications' },
         ],
     },
     {

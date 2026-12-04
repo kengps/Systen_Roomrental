@@ -104,7 +104,7 @@ function AnnouncementForm({ open, initial, onClose, apartmentId }) {
                 )}
                 {!isEdit && (
                     <Form.Item name="sendTelegram" valuePropName="checked" style={{ marginBottom: 0 }}>
-                        <Checkbox>ส่งทาง Telegram ถึงผู้เช่าทุกคนที่เชื่อมไว้ทันที</Checkbox>
+                        <Checkbox>ส่งแจ้งเตือน (Telegram / LINE) ถึงผู้เช่าทุกคนที่เชื่อมไว้ทันที</Checkbox>
                     </Form.Item>
                 )}
             </Form>
@@ -153,20 +153,20 @@ export default function AnnouncementsPage() {
             ),
         },
         {
-            title: 'Telegram', key: 'tg', width: 190,
+            title: 'Telegram / LINE', key: 'tg', width: 190,
             render: (_, a) => (
                 <Space direction="vertical" size={4}>
                     {a.telegramSentAt ? (
-                        <Tooltip title={`ข้าม = ผู้เช่าที่ยังไม่เชื่อม Telegram (${a.telegramResult?.skipped || 0} คน)`}>
+                        <Tooltip title={`ข้าม = ผู้เช่าที่ยังไม่เชื่อม Telegram/LINE (${a.telegramResult?.skipped || 0} คน)`}>
                             <Text style={{ fontSize: 13 }}>
                                 ส่งแล้ว {a.telegramResult?.sent || 0} คน
                                 {a.telegramResult?.failed ? <Text type="danger"> · ไม่สำเร็จ {a.telegramResult.failed}</Text> : null}
                             </Text>
                         </Tooltip>
                     ) : a.sendTelegram ? <Text type="secondary" style={{ fontSize: 13 }}>กำลังส่ง…</Text> : <Text type="secondary" style={{ fontSize: 13 }}>ยังไม่ได้ส่ง</Text>}
-                    <Popconfirm title={a.telegramSentAt ? 'ส่งประกาศนี้ซ้ำทาง Telegram?' : 'ส่งประกาศนี้ทาง Telegram?'}
-                        description="ส่งถึงผู้เช่าทุกคนที่เชื่อม Telegram ไว้" okText="ส่ง" cancelText="ยกเลิก" onConfirm={() => send.mutateAsync(a._id)}>
-                        <Button size="small" icon={<SendOutlined />}>{a.telegramSentAt ? 'ส่งซ้ำ' : 'ส่ง Telegram'}</Button>
+                    <Popconfirm title={a.telegramSentAt ? 'ส่งประกาศนี้ซ้ำ?' : 'ส่งประกาศนี้ทาง Telegram / LINE?'}
+                        description="ส่งถึงผู้เช่าทุกคนที่เชื่อม Telegram หรือ LINE ไว้" okText="ส่ง" cancelText="ยกเลิก" onConfirm={() => send.mutateAsync(a._id)}>
+                        <Button size="small" icon={<SendOutlined />}>{a.telegramSentAt ? 'ส่งซ้ำ' : 'ส่งแจ้งเตือน'}</Button>
                     </Popconfirm>
                 </Space>
             ),

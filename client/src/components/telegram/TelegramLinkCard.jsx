@@ -6,23 +6,57 @@ import { useRef } from 'react';
 
 const { Text } = Typography;
 
+const CH = {
+    telegram: {
+        name: 'Telegram',
+        pick: (d) => d,
+        notSetupOwner: 'หอนี้ยังไม่ได้ตั้งค่าบอท Telegram (เมนู "บอท Telegram")',
+        brokenLink: 'เชื่อมต่อบอท Telegram ไม่ได้ ตรวจสอบ token ของบอทในหน้าตั้งค่า',
+        howTo: {
+            owner: 'ให้ผู้เช่าสแกน QR หรือกดลิงก์ แล้วกดปุ่ม Start ในแชทบอท ระบบจะผูกบัญชีให้เอง',
+            tenant: 'กดปุ่มด้านล่าง (หรือสแกน QR จากอีกเครื่อง) แล้วกด Start ในแชทบอท เพื่อรับแจ้งเตือนค่าเช่าทาง Telegram',
+            staff: 'สแกน QR หรือกดลิงก์ด้วย Telegram ของคุณ แล้วกด Start เพื่อรับแจ้งเตือนของหอ เช่น มีสลิปรอตรวจ',
+        },
+        blocked: 'บล็อกบอท',
+        color: undefined,
+    },
+    line: {
+        name: 'LINE',
+        pick: (d) => d?.line,
+        notSetupOwner: 'หอนี้ยังไม่ได้เชื่อม LINE OA (เมนู "แจ้งเตือน" → แท็บ LINE OA)',
+        brokenLink: 'LINE OA ยังตั้งค่าไม่ครบ ตรวจสอบในเมนู "แจ้งเตือน" → แท็บ LINE OA',
+        howTo: {
+            owner: 'ให้ผู้เช่าสแกน QR หรือกดลิงก์ แล้วกด "ส่ง" ข้อความรหัสในแชท LINE ระบบจะผูกบัญชีให้ทันที',
+            tenant: 'กดปุ่มด้านล่าง (หรือสแกน QR จากอีกเครื่อง) แล้วกด "ส่ง" ข้อความรหัสในแชท LINE เพื่อรับแจ้งเตือนค่าเช่าทาง LINE',
+            staff: 'สแกน QR หรือกดลิงก์ด้วย LINE ของคุณ แล้วกด "ส่ง" ข้อความรหัส เพื่อรับแจ้งเตือนของหอ เช่น มีสลิปรอตรวจ',
+        },
+        blocked: 'บล็อก LINE OA',
+        color: '#06C755',
+    },
+};
+
 /**
- * ลิงก์/QR เชื่อม Telegram ของผู้เช่า
- * - variant="owner": แสดง QR ใหญ่ + คัดลอกลิงก์ + ดาวน์โหลดรูป QR
- * - variant="tenant": ปุ่มเปิด Telegram (มือถือ) + QR (สแกนจากเครื่องอื่น)
- * - variant="staff": เจ้าของหอ/staff เชื่อม Telegram ของตัวเอง
- * fetcher(refresh) → { hasBot, botUsername, link, linked, account }
+ * ลิงก์/QR เชื่อมช่องทางแจ้งเตือน (Telegram / LINE)
+ * - variant="owner": QR ใหญ่ + คัดลอกลิงก์ + ดาวน์โหลดรูป QR
+ * - variant="tenant": ปุ่มเปิดแอป (มือถือ) + QR (สแกนจากเครื่องอื่น)
+ * - variant="staff": เจ้าของหอ/staff เชื่อมของตัวเอง
+ * fetcher(refresh) → { hasBot, link, linked, account, line: { hasChannel, link, linked, account } }
  * onUnlink() / onReset() (ไม่บังคับ) → คืนข้อมูลชุดใหม่เหมือน fetcher
  */
-export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owner', fileName = 'telegram-qr', onUnlink, onReset }) {
+export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owner', channel = 'telegram', fileName = 'telegram-qr', onUnlink, onReset }) {
     const qc = useQueryClient();
     const qrRef = useRef(null);
+    const ch = CH[channel] || CH.telegram;
 
     const { data, isLoading, error } = useQuery({
         queryKey,
         queryFn: () => fetcher(false),
-        // ยังไม่เชื่อม → เช็คซ้ำเป็นระยะ (server ดึงข้อความจากบอทเองทุก ~1 นาที)
-        refetchInterval: (q) => (q.state.data && !q.state.data.linked && q.state.data.link ? 15000 : false),
+        // ยังไม่เชื่อม → เช็คซ้ำเป็นระยะ
+        refetchInterval: (q) => {
+            const d = q.state.data;
+            const pending = (x) => x && !x.linked && x.link;
+            return pending(d) || pending(d?.line) ? 15000 : false;
+        },
     });
 
     const refresh = useMutation({
@@ -50,49 +84,43 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
 
     if (isLoading) return <Skeleton active paragraph={{ rows: 3 }} />;
     if (error) return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'} />;
-    if (!data?.hasBot) {
+    const info = ch.pick(data);
+    const ready = channel === 'line' ? info?.hasChannel : info?.hasBot;
+    if (!ready) {
         return (
             <Alert
                 type="info"
                 showIcon
-                message={variant === 'tenant'
-                    ? 'หอพักยังไม่เปิดใช้การแจ้งเตือนทาง Telegram'
-                    : 'หอนี้ยังไม่ได้ตั้งค่าบอท Telegram (เมนู "บอท Telegram")'}
+                message={variant === 'tenant' ? `หอพักยังไม่เปิดใช้การแจ้งเตือนทาง ${ch.name}` : ch.notSetupOwner}
             />
         );
     }
-    if (!data.link) {
-        return <Alert type="warning" showIcon message="เชื่อมต่อบอท Telegram ไม่ได้ ตรวจสอบ token ของบอทในหน้าตั้งค่า" />;
-    }
+    if (!info.link) return <Alert type="warning" showIcon message={ch.brokenLink} />;
 
-    const status = data.linked ? (
+    const status = info.linked ? (
         <Space direction="vertical" size={2}>
             <Space wrap>
-                <Tag color={data.account?.active ? 'success' : 'warning'} icon={<CheckCircleFilled />} style={{ marginInlineEnd: 0 }}>
-                    {data.account?.active ? 'เชื่อม Telegram แล้ว' : `เชื่อมแล้ว แต่${variant === 'staff' ? '' : 'ผู้เช่า'}บล็อกบอท`}
+                <Tag color={info.account?.active ? 'success' : 'warning'} icon={<CheckCircleFilled />} style={{ marginInlineEnd: 0 }}>
+                    {info.account?.active ? `เชื่อม ${ch.name} แล้ว` : `เชื่อมแล้ว แต่${variant === 'staff' ? '' : 'ผู้เช่า'}${ch.blocked}`}
                 </Tag>
-                {(data.account?.displayName || data.account?.username) && (
+                {(info.account?.displayName || info.account?.username) && (
                     <Text type="secondary">
-                        {data.account.displayName}{data.account.username ? ` (@${data.account.username})` : ''}
+                        {info.account.displayName}{info.account.username ? ` (@${info.account.username})` : ''}
                     </Text>
                 )}
             </Space>
-            {data.account?.linkedAt && (
+            {info.account?.linkedAt && (
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                    เชื่อมเมื่อ {dayjs(data.account.linkedAt).format('DD/MM/YYYY HH:mm')}
+                    เชื่อมเมื่อ {dayjs(info.account.linkedAt).format('DD/MM/YYYY HH:mm')}
                 </Text>
             )}
         </Space>
     ) : (
-        <Tag color="default" style={{ marginInlineEnd: 0 }}>ยังไม่เชื่อม Telegram</Tag>
+        <Tag color="default" style={{ marginInlineEnd: 0 }}>ยังไม่เชื่อม {ch.name}</Tag>
     );
 
-    const howTo = {
-        owner: 'ให้ผู้เช่าสแกน QR หรือกดลิงก์ แล้วกดปุ่ม Start ในแชทบอท ระบบจะผูกบัญชีให้เอง',
-        tenant: 'กดปุ่มด้านล่าง (หรือสแกน QR จากอีกเครื่อง) แล้วกด Start ในแชทบอท เพื่อรับแจ้งเตือนค่าเช่าทาง Telegram',
-        staff: 'สแกน QR หรือกดลิงก์ด้วย Telegram ของคุณ แล้วกด Start เพื่อรับแจ้งเตือนของหอ เช่น มีสลิปรอตรวจ',
-    }[variant];
-    const showQr = !data.linked || variant === 'owner';
+    const showQr = !info.linked || variant === 'owner';
+    const btnStyle = ch.color ? { background: ch.color, borderColor: ch.color } : undefined;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -102,10 +130,10 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
                     <Button size="small" icon={<ReloadOutlined />} loading={refresh.isPending} onClick={() => refresh.mutate()}>
                         ตรวจสอบสถานะ
                     </Button>
-                    {data.linked && onUnlink && (
+                    {info.linked && onUnlink && (
                         <Popconfirm
-                            title="ยกเลิกการเชื่อม Telegram?"
-                            description="จะไม่ได้รับแจ้งเตือนทาง Telegram จนกว่าจะเชื่อมใหม่"
+                            title={`ยกเลิกการเชื่อม ${ch.name}?`}
+                            description={`จะไม่ได้รับแจ้งเตือนทาง ${ch.name} จนกว่าจะเชื่อมใหม่`}
                             okText="ยกเลิกการเชื่อม" cancelText="ไม่"
                             okButtonProps={{ danger: true }}
                             onConfirm={() => action.mutateAsync({ fn: onUnlink, kind: 'unlink' })}
@@ -118,7 +146,7 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
                     {onReset && (
                         <Popconfirm
                             title="สร้างรหัสใหม่?"
-                            description="ลิงก์/QR เดิมจะใช้ไม่ได้ และยกเลิกการเชื่อมเดิม (ใช้เมื่อ QR หลุดไปถึงคนอื่น)"
+                            description="ลิงก์/QR เดิม (ทั้ง Telegram และ LINE) จะใช้ไม่ได้ และยกเลิกการเชื่อมเดิมทั้งหมด (ใช้เมื่อ QR หลุดไปถึงคนอื่น)"
                             okText="สร้างรหัสใหม่" cancelText="ไม่"
                             onConfirm={() => action.mutateAsync({ fn: onReset, kind: 'reset' })}
                         >
@@ -133,28 +161,28 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
             {showQr && (
                 <>
                     <Text type="secondary" style={{ fontSize: 13 }}>
-                        {data.linked ? 'ถ้าผู้เช่าเปลี่ยนบัญชี Telegram ใช้ QR เดิมเชื่อมใหม่ได้' : howTo}
+                        {info.linked ? `ถ้าผู้เช่าเปลี่ยนบัญชี ${ch.name} ใช้ QR เดิมเชื่อมใหม่ได้` : ch.howTo[variant]}
                     </Text>
                     <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
                         <div ref={qrRef} style={{ flex: 'none' }}>
-                            <QRCode value={data.link} size={variant === 'owner' ? 160 : 140} bgColor="#fff" type="canvas" />
+                            <QRCode value={info.link} size={variant === 'owner' ? 160 : 140} bgColor="#fff" type="canvas" color={ch.color ? '#0B3D1F' : undefined} />
                         </div>
                         <Space direction="vertical" size={8} style={{ minWidth: 0, flex: 1 }}>
                             {variant !== 'owner' && (
-                                <Button type="primary" icon={<SendOutlined />} href={data.link} target="_blank" rel="noopener noreferrer" block>
-                                    {variant === 'tenant' ? 'เปิด Telegram เพื่อเชื่อมต่อ' : 'เปิดใน Telegram'}
+                                <Button type="primary" icon={<SendOutlined />} href={info.link} target="_blank" rel="noopener noreferrer" block style={btnStyle}>
+                                    {variant === 'tenant' ? `เปิด ${ch.name} เพื่อเชื่อมต่อ` : `เปิดใน ${ch.name}`}
                                 </Button>
                             )}
                             <Text
-                                copyable={{ text: data.link, tooltips: ['คัดลอกลิงก์', 'คัดลอกแล้ว'] }}
+                                copyable={{ text: info.link, tooltips: ['คัดลอกลิงก์', 'คัดลอกแล้ว'] }}
                                 style={{ fontSize: 13, wordBreak: 'break-all' }}
                             >
-                                {data.link}
+                                {info.link}
                             </Text>
                             {variant === 'owner' && (
                                 <Space wrap>
                                     <Button size="small" icon={<DownloadOutlined />} onClick={downloadQr}>ดาวน์โหลด QR</Button>
-                                    <Button size="small" icon={<SendOutlined />} href={data.link} target="_blank" rel="noopener noreferrer">
+                                    <Button size="small" icon={<SendOutlined />} href={info.link} target="_blank" rel="noopener noreferrer">
                                         เปิดลิงก์
                                     </Button>
                                 </Space>

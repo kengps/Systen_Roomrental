@@ -291,6 +291,19 @@ const EditTenantForm = ({
                 </Card>
             )}
 
+            {tenant?._id && (
+                <Card size="small" style={{marginBottom: 20}} title="แจ้งเตือนทาง LINE">
+                    <TelegramLinkContent
+                        variant="owner"
+                        channel="line"
+                        queryKey={['telegram-link', tenant._id]}
+                        fetcher={(refresh) => getTenantTelegramLink(tenant._id, refresh)}
+                        fileName={`line-${tenant.room?.roomNumber || tenant.signature || tenant._id}`}
+                        onUnlink={() => unlinkTenantTelegram(tenant._id, 'line')}
+                    />
+                </Card>
+            )}
+
             {/* ส่วนข้อมูลพื้นฐานที่แก้ไขได้ */}
             <Card
                 size="small"

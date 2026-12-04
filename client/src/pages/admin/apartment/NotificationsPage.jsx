@@ -1,4 +1,4 @@
-import { BellOutlined, HistoryOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
+import { BellOutlined, HistoryOutlined, MessageOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     Alert, Button, Card, Col, Empty, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Typography, message,
@@ -10,6 +10,7 @@ import {
     getNotifySettings, getStaffTelegramLink, listNotifyLogs, unlinkStaffTelegram, updateNotifySettings,
 } from '../../../service/api/notify.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import LineChannelTab from './components/LineChannelTab.jsx';
 
 const { Title, Text } = Typography;
 
@@ -138,6 +139,13 @@ function SettingsTab({ apartmentId }) {
                             title="แจ้งซ่อม" desc="มีแจ้งซ่อมใหม่ ผู้เช่าตอบข้อความ หรือแจ้งว่ายังซ่อมไม่เรียบร้อย" />
                     </Card>
 
+                    <Card size="small" title="ช่องทาง LINE (ประหยัดโควตา)">
+                        <SwitchRow checked={form.linePreferTelegram} onChange={set('linePreferTelegram')}
+                            title="คนที่เชื่อมทั้ง Telegram และ LINE ส่งทาง Telegram อย่างเดียว" desc="Telegram ส่งฟรีไม่จำกัด ส่วน LINE OA แพ็กเกจฟรีส่งได้ 300 ข้อความต่อเดือน" />
+                        <SwitchRow checked={form.lineAnnouncements} onChange={set('lineAnnouncements')}
+                            title="ส่งประกาศทาง LINE ด้วย" desc="ประกาศ 1 ครั้งใช้โควตาเท่ากับจำนวนผู้เช่าที่เชื่อม LINE" />
+                    </Card>
+
                     <div>
                         <Button type="primary" icon={<SaveOutlined />} disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
                             บันทึกการตั้งค่า
@@ -154,11 +162,20 @@ function SettingsTab({ apartmentId }) {
                         onUnlink={() => unlinkStaffTelegram(apartmentId)}
                     />
                 </Card>
+                <Card size="small" title="LINE ของฉัน (รับแจ้งเตือนเจ้าของหอ)" style={{ marginTop: 16 }}>
+                    <TelegramLinkContent
+                        variant="staff"
+                        channel="line"
+                        queryKey={['telegram-staff-link', apartmentId]}
+                        fetcher={(refresh) => getStaffTelegramLink(apartmentId, refresh)}
+                        onUnlink={() => unlinkStaffTelegram(apartmentId, 'line')}
+                    />
+                </Card>
                 <Alert
                     style={{ marginTop: 16 }}
                     type="info"
                     showIcon
-                    message="ผู้เช่าต้องเชื่อม Telegram ก่อนจึงจะได้รับข้อความ"
+                    message="ผู้เช่าต้องเชื่อม Telegram หรือ LINE ก่อนจึงจะได้รับข้อความ"
                     description="ส่ง QR ให้ผู้เช่าได้จากหน้ารายละเอียดผู้เช่า หรือผู้เช่าเชื่อมเองจากหน้าข้อมูลหอพักของผู้เช่า"
                 />
             </Col>
@@ -193,6 +210,10 @@ function LogsTab({ apartmentId }) {
                     {r.recipientType === 'staff' ? <Tag style={{ marginLeft: 6 }}>เจ้าของ/staff</Tag> : null}
                 </span>
             ),
+        },
+        {
+            title: 'ช่องทาง', dataIndex: 'channel', width: 90,
+            render: (v) => <Tag color={v === 'line' ? 'green' : 'blue'}>{v === 'line' ? 'LINE' : 'Telegram'}</Tag>,
         },
         {
             title: 'สถานะ', dataIndex: 'status', width: 110,
@@ -254,13 +275,14 @@ export default function NotificationsPage() {
 
     return (
         <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-            <Title level={3} style={{ marginTop: 0 }}>แจ้งเตือน Telegram</Title>
+            <Title level={3} style={{ marginTop: 0 }}>แจ้งเตือน (Telegram / LINE)</Title>
             {!currentApartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
                 <Tabs
                     activeKey={tab}
                     onChange={setTab}
                     items={[
                         { key: 'settings', label: <span><BellOutlined /> ตั้งค่า</span>, children: <SettingsTab apartmentId={currentApartmentId} /> },
+                        { key: 'line', label: <span><MessageOutlined /> LINE OA</span>, children: tab === 'line' ? <LineChannelTab apartmentId={currentApartmentId} /> : null },
                         { key: 'logs', label: <span><HistoryOutlined /> ประวัติการส่ง</span>, children: tab === 'logs' ? <LogsTab apartmentId={currentApartmentId} /> : null },
                     ]}
                 />
