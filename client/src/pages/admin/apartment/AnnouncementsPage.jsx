@@ -20,7 +20,7 @@ export const LEVELS = {
 
 /** สถานะข้อความวิ่ง ณ ตอนนี้ */
 export const marqueeState = (a, now = dayjs()) => {
-    if (!a?.marquee || !a.marqueeEnd) return null;
+    if (!a?.marquee || !a.marqueeEnd) return { color: 'default', text: 'ไม่แสดงเป็นข้อความวิ่ง' };
     if (a.marqueeStart && dayjs(a.marqueeStart).isAfter(now)) return { color: 'gold', text: `เริ่มวิ่ง ${dayjs(a.marqueeStart).format('DD/MM HH:mm')}` };
     if (dayjs(a.marqueeEnd).isAfter(now)) return { color: 'green', text: `กำลังวิ่ง ถึง ${dayjs(a.marqueeEnd).format('DD/MM HH:mm')}` };
     return { color: 'default', text: 'ข้อความวิ่งหมดเวลาแล้ว' };
@@ -57,7 +57,7 @@ function AnnouncementForm({ open, initial, onClose, apartmentId }) {
         title: initial.title, body: initial.body, level: initial.level || 'info', pinned: !!initial.pinned,
         marquee: !!initial.marquee,
         range: initial.marquee ? [initial.marqueeStart ? dayjs(initial.marqueeStart) : dayjs(), initial.marqueeEnd ? dayjs(initial.marqueeEnd) : null] : [dayjs(), dayjs().add(3, 'day').endOf('day')],
-    } : { level: 'info', marquee: false, pinned: false, sendTelegram: false, range: [dayjs(), dayjs().add(3, 'day').endOf('day')] };
+    } : { level: 'info', marquee: true, pinned: false, sendTelegram: false, range: [dayjs(), dayjs().add(3, 'day').endOf('day')] };
 
     return (
         <Modal
