@@ -28,6 +28,10 @@ export const KIND_LABEL = {
     announcement: 'ประกาศ',
     staff_payment_waiting: 'สลิปรอตรวจ (ถึงเจ้าของ)',
     staff_payment_confirmed: 'ยืนยันอัตโนมัติ (ถึงเจ้าของ)',
+    repair_updated: 'แจ้งซ่อม: อัปเดต',
+    repair_message: 'แจ้งซ่อม: ข้อความ',
+    staff_repair_new: 'แจ้งซ่อมใหม่ (ถึงเจ้าของ)',
+    staff_repair_message: 'แจ้งซ่อม: ข้อความ (ถึงเจ้าของ)',
 };
 const STATUS_TAG = {
     sent: { color: 'success', text: 'ส่งแล้ว' },
@@ -85,6 +89,8 @@ function SettingsTab({ apartmentId }) {
                             title="แจ้งผลการชำระ" desc="ยืนยันการชำระ ชำระบางส่วน หรือสลิปไม่ผ่าน (รวมที่ระบบตรวจสลิปผ่านอัตโนมัติ)" />
                         <SwitchRow checked={form.billChanges} onChange={set('billChanges')}
                             title="แจ้งเมื่อบิลเปลี่ยน" desc="ดึงบิลกลับเพื่อแก้ไข ยกเลิกบิล หรือแก้/ยกเว้นค่าปรับ" />
+                        <SwitchRow checked={form.repairUpdates} onChange={set('repairUpdates')}
+                            title="แจ้งความคืบหน้าแจ้งซ่อม" desc="รับเรื่อง นัดวันซ่อม ซ่อมเสร็จ ค่าซ่อม และข้อความจากเจ้าของหอ" />
                     </Card>
 
                     <Card size="small" title="เตือนค่าเช่าอัตโนมัติ">
@@ -128,6 +134,8 @@ function SettingsTab({ apartmentId }) {
                             title="มีสลิปรอตรวจ" desc="ผู้เช่าส่งสลิปที่ต้องตรวจเอง (รวมที่ระบบตรวจอัตโนมัติไม่ผ่าน)" />
                         <SwitchRow checked={form.ownerAutoConfirmed} onChange={set('ownerAutoConfirmed')}
                             title="ระบบยืนยันสลิปให้อัตโนมัติ" />
+                        <SwitchRow checked={form.ownerRepair} onChange={set('ownerRepair')}
+                            title="แจ้งซ่อม" desc="มีแจ้งซ่อมใหม่ ผู้เช่าตอบข้อความ หรือแจ้งว่ายังซ่อมไม่เรียบร้อย" />
                     </Card>
 
                     <div>

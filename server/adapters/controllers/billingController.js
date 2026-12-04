@@ -46,6 +46,14 @@ exports.getDataBilling = handleRequestError(async (c) => {
                 return r ? { ...t, meterReading: { water: r.water, electric: r.electric, source: r.source } } : t
             })
         }
+
+        // ค่าซ่อมที่เจ้าของหอเลือกเก็บจากผู้เช่าและยังไม่เข้าบิล → หน้าออกบิลเติมเป็นรายการอื่นๆ ให้
+        const { pendingRepairCharges } = require('./repairController')
+        const repairs = await pendingRepairCharges(resultBill.apartment._id).catch(() => new Map())
+        resultBill.tenants = resultBill.tenants.map((t) => {
+            const list = repairs.get(String(t._id))
+            return list?.length ? { ...t, repairCharges: list } : t
+        })
     }
 
     return c.json(resultBill)
@@ -69,6 +77,7 @@ exports.addBilling = handleRequestError(async (c) => {
         totalDiscount,
         totalAmount,
         status,
+        repairIds,
     } = await c.req.json();
 
     // หา ownerId
@@ -138,6 +147,12 @@ exports.addBilling = handleRequestError(async (c) => {
 
         // 3. อัปเดตมิเตอร์
         await updateMeter(accountId, tenantId, billingPeriod, utilityCharges);
+
+        // 4. ค่าซ่อมที่รวมในบิลนี้ → ทำเครื่องหมายว่าเข้าบิลแล้ว (ไม่เติมซ้ำในบิลหน้า)
+        if (Array.isArray(repairIds) && repairIds.length) {
+            const { markRepairsBilled } = require('./repairController')
+            await markRepairsBilled(repairIds, tenantId, saveBill._id).catch((e) => console.error('markRepairsBilled:', e.message))
+        }
 
         //await updateMeterHistory(ownerId,accountId, tenantId, billingPeriod,utilityCharges);
 

@@ -185,6 +185,7 @@ export default function BillingSystem() {
       prevElectric: item.room.unitMeter.electric,
       serviceUsage: item.serviceUsage,
       meterReading: item.meterReading, // เลขมิเตอร์ที่นำเข้าไว้ของรอบนี้ (ถ้ามี)
+      repairCharges: item.repairCharges || [], // ค่าซ่อมที่เจ้าของหอเลือกเก็บจากผู้เช่า (ยังไม่เข้าบิล)
       phone: item.phone,
       isBilled: billedTenantIds.includes(item._id), // ✅ มี flag สถานะแล้ว
     }));
@@ -300,19 +301,23 @@ export default function BillingSystem() {
           setValue("utilities.waterFlatRate", waterMeter.flatRate);
         }
       }
-      if (selectedTenant.serviceUsage?.length > 0) {
-        const additionalChargesFromTenant = selectedTenant.serviceUsage.map(
-          (service) => ({
-            id: service._id,
-            description: service.name,
-            amount: service.price,
-            type: 'existing', // 👈 กำหนด type ใหม่สำหรับบริการที่มีอยู่แล้ว
-          })
-        );
-        setValue("additionalCharges", additionalChargesFromTenant);
-      } else {
-        setValue("additionalCharges", []);
-      }
+      const additionalChargesFromTenant = (selectedTenant.serviceUsage || []).map(
+        (service) => ({
+          id: service._id,
+          description: service.name,
+          amount: service.price,
+          type: 'existing', // 👈 กำหนด type ใหม่สำหรับบริการที่มีอยู่แล้ว
+        })
+      );
+      // ค่าซ่อมที่ต้องเก็บจากผู้เช่า → เติมเป็นรายการอื่นๆ (ลบออกได้ถ้าไม่ต้องการเก็บรอบนี้)
+      const repairCharges = (selectedTenant.repairCharges || []).map((r) => ({
+        id: `repair-${r._id}`,
+        repairId: r._id,
+        description: `ค่าซ่อม #${r.number} ${r.title}`.slice(0, 100),
+        amount: Number(r.amount) || 0,
+        type: 'repair',
+      }));
+      setValue("additionalCharges", [...additionalChargesFromTenant, ...repairCharges]);
 
     }
   }, [selectedTenantId, tenantDataForUI, detailApartment]); // 3. นำ setValue ออก
@@ -643,6 +648,9 @@ export default function BillingSystem() {
         description: discount.description,
         amount: discount.amount,
       })),
+
+      // ค่าซ่อมที่รวมในบิลนี้ (server ทำเครื่องหมายว่าเข้าบิลแล้ว)
+      repairIds: additionalCharges.filter((c) => c.repairId).map((c) => c.repairId),
 
       // ยอดรวม
       subTotal: (roomCharges.monthlyRent || 0) + electricCost + waterCost + additionalCharges.reduce((sum, charge) => sum + charge.amount, 0),

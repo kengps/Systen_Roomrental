@@ -30,6 +30,8 @@ const TrialsPage = React.lazy(() => import("./pages/admin/system/TrialsPage"));
 const NotificationsPage = React.lazy(() => import("./pages/admin/apartment/NotificationsPage"));
 const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/AnnouncementsPage"));
 const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
+const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
+const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
 const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
 const TenantManagementPage = React.lazy(() => import("./pages/admin/apartment/TenantManagementPage"));
@@ -81,6 +83,7 @@ const adminRouteConfig = [
     { path: 'trials', title: 'trials', element: TrialsPage },
     { path: 'notifications', title: 'notifications', element: NotificationsPage },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
+    { path: 'repairs', title: 'repairs', element: RepairsPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
     { path: 'sevices', title: 'sevices', element: ManageServicesPage },
     { path: 'bank', title: 'bank', element: BankAccountPage },
@@ -163,6 +166,9 @@ const routes = [
             ]),
             createRoute('/member/announcements', 'Announcements', MemberPage, [
                 { index: true, element: MemberAnnouncements },
+            ]),
+            createRoute('/member/repairs', 'Repairs', MemberPage, [
+                { index: true, element: MemberRepairs },
             ]),
             // URL เก่าในเมนูเดิม /member/payments/* → ใช้หน้าเดียวกัน
             createUserRoute('/member/payments', 'Payments'),

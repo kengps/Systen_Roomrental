@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS = {
     sendHour: 9,               // เวลาส่งเตือน (ชั่วโมง เวลาไทย)
     ownerNewSlip: true,        // แจ้งเจ้าของหอเมื่อมีสลิปรอตรวจ
     ownerAutoConfirmed: true,  // แจ้งเจ้าของหอเมื่อระบบยืนยันสลิปให้อัตโนมัติ
+    ownerRepair: true,         // แจ้งเจ้าของหอเมื่อมีแจ้งซ่อมใหม่ / ผู้เช่าตอบ
+    repairUpdates: true,       // แจ้งผู้เช่าเมื่อเรื่องแจ้งซ่อมคืบหน้า / เจ้าของหอตอบ
 }
 
 const clampInt = (v, min, max, d) => {
@@ -51,6 +53,8 @@ function normalizeSettings(s = {}) {
         sendHour: clampInt(o.sendHour, 0, 23, 9),
         ownerNewSlip: bool('ownerNewSlip'),
         ownerAutoConfirmed: bool('ownerAutoConfirmed'),
+        ownerRepair: bool('ownerRepair'),
+        repairUpdates: bool('repairUpdates'),
     }
 }
 
@@ -79,6 +83,7 @@ const ICON = {
     bill_generated: '🧾', bill_revised: '🧾', payment_confirmed: '✅', payment_outstanding: '💸', partial_payment: '💸',
     payment_rejected: '❌', bill_recalled: '↩️', bill_cancelled: '🚫', late_fee_adjusted: '💡',
     bill_due_reminder: '⏰', bill_overdue: '🚨', payment_waiting: '📥', announcement: '📢',
+    repair_new: '🛠️', repair_updated: '🛠️', repair_message: '💬',
 }
 
 // ---------------- ส่งข้อความ (คิว) ----------------
@@ -231,8 +236,12 @@ const TENANT_SETTING = {
     payment_confirmed: 'paymentResult', payment_outstanding: 'paymentResult', partial_payment: 'paymentResult', payment_rejected: 'paymentResult',
     bill_recalled: 'billChanges', bill_cancelled: 'billChanges', late_fee_adjusted: 'billChanges',
     bill_due_reminder: null, bill_overdue: null, // ตัวตั้งเวลาเช็คการตั้งค่าเองแล้ว
+    repair_updated: 'repairUpdates', repair_message: 'repairUpdates',
 }
-const STAFF_SETTING = { payment_waiting: 'ownerNewSlip', payment_confirmed: 'ownerAutoConfirmed' }
+const STAFF_SETTING = {
+    payment_waiting: 'ownerNewSlip', payment_confirmed: 'ownerAutoConfirmed',
+    repair_new: 'ownerRepair', repair_message: 'ownerRepair',
+}
 
 async function loadBill(rel) {
     const { Bill } = require('../../frameworks/database/mongoDB/models/bill/bill')
@@ -267,7 +276,7 @@ async function fromNotification(n) {
             if (!settings[key]) return
             const text = `${ICON[type] || '🔔'} <b>${esc(n.message?.title)}</b>\n${esc(n.message?.body)}`
             const url = publicUrl(n.message?.actionUrl)
-            await sendToStaff(apartmentId, { kind: `staff_${type}`, text, billId: bill?._id, button: url ? { url, text: 'เปิดดูรายการ' } : null })
+            await sendToStaff(apartmentId, { kind: `staff_${type}`, text, billId: bill?._id, button: url ? { url, text: type.startsWith('repair_') ? 'เปิดเรื่องแจ้งซ่อม' : 'เปิดดูรายการ' } : null })
             return
         }
 
@@ -303,7 +312,7 @@ async function fromNotification(n) {
         await sendToTenant(tenant, {
             kind: type, apartmentId, billId: bill?._id,
             text: lines.join('\n'),
-            button: url ? { url, text: payKinds.includes(type) ? 'ดูบิล / ชำระเงิน' : 'เปิดดูบิล' } : null,
+            button: url ? { url, text: type.startsWith('repair_') ? 'เปิดเรื่องแจ้งซ่อม' : payKinds.includes(type) ? 'ดูบิล / ชำระเงิน' : 'เปิดดูบิล' } : null,
         })
     } catch (e) {
         console.error('telegramNotify.fromNotification:', e.message)

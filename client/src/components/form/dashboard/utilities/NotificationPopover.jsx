@@ -338,6 +338,9 @@ const NotificationPopover = ({
             'payment': <DollarOutlined />,
             'rent': <HomeOutlined />,
             'maintenance': <ToolOutlined />,
+            'repair_new': <ToolOutlined />,
+            'repair_updated': <ToolOutlined />,
+            'repair_message': <MessageOutlined />,
             'system': <SettingOutlined />,
             'default': <BellOutlined />
         };

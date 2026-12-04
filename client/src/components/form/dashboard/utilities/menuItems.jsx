@@ -1,7 +1,7 @@
 import {
     BankOutlined, BellOutlined, CheckSquareOutlined, NotificationOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
     HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
-    ThunderboltOutlined, UserOutlined, WalletOutlined,
+    ThunderboltOutlined, ToolOutlined, UserOutlined, WalletOutlined,
 } from '@ant-design/icons';
 
 /*
@@ -19,6 +19,7 @@ export const menuItems = [
             { key: 'addroom', icon: <PlusSquareOutlined />, label: 'เพิ่มห้องพัก', path: '/admin/dashboard/addroom' },
             { key: 'tenants', icon: <TeamOutlined />, label: 'ผู้เช่า', path: '/admin/dashboard/tenantManagement' },
             { key: 'contract', icon: <FileTextOutlined />, label: 'สัญญาเช่า', path: '/setting/leaseAgreement' },
+            { key: 'repairs', icon: <ToolOutlined />, label: 'แจ้งซ่อม', path: '/apartment/repairs', badge: 'repairs' },
             { key: 'announcements', icon: <NotificationOutlined />, label: 'ประกาศ', path: '/apartment/announcements' },
         ],
     },
@@ -70,6 +71,7 @@ export const menuItemsUser = [
             { key: 'history', icon: <HistoryOutlined />, label: 'ประวัติการชำระเงิน', short: 'ประวัติ', path: '/member/listbills/history' },
         ],
     },
+    { key: 'repairs', icon: <ToolOutlined />, label: 'แจ้งซ่อม', short: 'แจ้งซ่อม', path: '/member/repairs' },
     { key: 'announcements', icon: <NotificationOutlined />, label: 'ประกาศ', short: 'ประกาศ', path: '/member/announcements' },
 ];
 

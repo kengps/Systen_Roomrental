@@ -208,6 +208,9 @@ exports.cancelBill = handleRequestError(async (c) => {
     ).lean();
     if (!updated) return sendResponseHono(c, 409, 'สถานะบิลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่');
 
+    // ค่าซ่อมที่อยู่ในบิลนี้ → กลับไปรอเข้าบิลใหม่
+    await require('./repairController').releaseRepairsFromBill(updated._id);
+
     await notifyTenant(updated, 'bill_cancelled', 'บิลถูกยกเลิก',
         `บิลเดือน ${periodText(updated)} ถูกยกเลิกโดยเจ้าของหอ${cleanReason ? ` (${cleanReason})` : ''}`);
     await log('cancelBill', me?.id, { billId: updated.billId, reason: cleanReason, writtenOff });

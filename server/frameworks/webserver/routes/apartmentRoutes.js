@@ -23,6 +23,10 @@ const {
     getNotifySettings, updateNotifySettings, listNotifyLogs,
 } = require('../../../adapters/controllers/telegramLinkController')
 const {
+    myRepairs, createRepair, myRepairMessage, myRepairCancel, myRepairConfirm,
+    listRepairs, repairCounts, updateRepair, staffRepairMessage,
+} = require('../../../adapters/controllers/repairController')
+const {
     listAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement, sendAnnouncementTelegram, myAnnouncements,
 } = require('../../../adapters/controllers/announcementController')
 const {listBots, createBot, updateBot, deleteBot} = require('../../../adapters/controllers/botTelegramController')
@@ -131,6 +135,18 @@ appApartment.put('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announc
 appApartment.delete('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), deleteAnnouncement);
 appApartment.post('/announcements/:id/send-telegram', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), sendAnnouncementTelegram);
 appApartment.get('/my-announcements', auth, myAnnouncements);
+
+// แจ้งซ่อม — ผู้เช่า
+appApartment.get('/my-repairs', auth, myRepairs);
+appApartment.post('/my-repairs', auth, createRepair);
+appApartment.post('/my-repairs/:id/messages', auth, myRepairMessage);
+appApartment.post('/my-repairs/:id/cancel', auth, myRepairCancel);
+appApartment.post('/my-repairs/:id/confirm', auth, myRepairConfirm);
+// แจ้งซ่อม — เจ้าของหอ/staff
+appApartment.get('/repairs', auth, adminCheck, scope, listRepairs);
+appApartment.get('/repairs/counts', auth, adminCheck, scope, repairCounts);
+appApartment.patch('/repairs/:id', auth, adminCheck, scope, ownsDoc('RepairRequest', 'id'), updateRepair);
+appApartment.post('/repairs/:id/messages', auth, adminCheck, scope, ownsDoc('RepairRequest', 'id'), staffRepairMessage);
 
 // Bot Telegram CRUD
 appApartment.get('/bots', auth, adminCheck, scope, listBots);

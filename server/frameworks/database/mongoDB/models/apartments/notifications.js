@@ -22,7 +22,10 @@ const NotificationSchema = new Schema({
             'late_fee_adjusted',    // เจ้าของลด/ยกเว้นค่าปรับ
             'bill_due_reminder',    // แจ้งเตือนครบกำหนด
             'bill_overdue',         // เกินกำหนดชำระ
-            'partial_payment'       // แจ้งชำระบางส่วน
+            'partial_payment',      // แจ้งชำระบางส่วน
+            'repair_new',           // แจ้งซ่อมใหม่ / เปิดเรื่องใหม่ (ถึงเจ้าของหอ)
+            'repair_updated',       // สถานะ/นัด/ค่าซ่อมเปลี่ยน (ถึงผู้เช่า)
+            'repair_message'        // ข้อความในเรื่องแจ้งซ่อม
         ],
         required: true
     },
@@ -46,6 +49,7 @@ const NotificationSchema = new Schema({
         billId: String,
         paymentId: mongoose.Schema.ObjectId,
         apartmentId: mongoose.Schema.ObjectId,
+        repairId: mongoose.Schema.ObjectId,
         amount: Number
     },
     message: {

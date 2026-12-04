@@ -86,6 +86,8 @@ const ApartmentSchema = new Schema(
             sendHour: Number,
             ownerNewSlip: Boolean,
             ownerAutoConfirmed: Boolean,
+            ownerRepair: Boolean,
+            repairUpdates: Boolean,
         },
         meters: [
             {

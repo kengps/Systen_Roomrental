@@ -18,6 +18,7 @@ import {developerMenuGroup, findActiveItem, menuItems as baseMenuItems} from './
 import TrialBanner from './elements/antd/TrialBanner';
 import {useQuery} from '@tanstack/react-query';
 import {getDashboardSummary} from '../../../service/api/dashboard';
+import {getRepairCounts} from '../../../service/api/repairs.js';
 import {ExclamationCircleFilled, SettingOutlined} from "@ant-design/icons";
 
 const {Sider, Content, Header, Footer} = Layout;
@@ -140,7 +141,14 @@ const FormAdmin = () => {
         enabled: !!currentApartmentId && !missingApartment,
         refetchInterval: 60_000,
     });
-    const badges = {payments: summary?.result?.pendingSlips?.count || 0};
+    // ตัวนับแจ้งซ่อมที่รอรับเรื่อง
+    const {data: repairCounts} = useQuery({
+        queryKey: ['repair-counts', currentApartmentId],
+        queryFn: () => getRepairCounts(currentApartmentId),
+        enabled: !!currentApartmentId && !missingApartment,
+        refetchInterval: 60_000,
+    });
+    const badges = {payments: summary?.result?.pendingSlips?.count || 0, repairs: repairCounts?.open || 0};
 
     // ชื่อหน้าปัจจุบันบน header (จากเมนูที่ตรงกับ URL)
     const pageTitle = findActiveItem(menuItems, location.pathname)?.label;
