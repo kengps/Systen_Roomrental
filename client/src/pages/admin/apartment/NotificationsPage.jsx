@@ -1,0 +1,262 @@
+import { BellOutlined, HistoryOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    Alert, Button, Card, Col, Empty, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Typography, message,
+} from 'antd';
+import dayjs from 'dayjs';
+import { useEffect, useState } from 'react';
+import TelegramLinkContent from '../../../components/telegram/TelegramLinkCard.jsx';
+import {
+    getNotifySettings, getStaffTelegramLink, listNotifyLogs, unlinkStaffTelegram, updateNotifySettings,
+} from '../../../service/api/notify.js';
+import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+
+const { Title, Text } = Typography;
+
+export const KIND_LABEL = {
+    bill_generated: 'บิลใหม่',
+    bill_revised: 'บิลฉบับแก้ไข',
+    payment_confirmed: 'ยืนยันการชำระ',
+    payment_outstanding: 'ชำระบางส่วน',
+    partial_payment: 'ชำระบางส่วน',
+    payment_rejected: 'สลิปไม่ผ่าน',
+    bill_recalled: 'ดึงบิลกลับ',
+    bill_cancelled: 'ยกเลิกบิล',
+    late_fee_adjusted: 'แก้ค่าปรับ',
+    bill_due_reminder: 'เตือนครบกำหนด',
+    bill_overdue: 'เตือนเลยกำหนด',
+    announcement: 'ประกาศ',
+    staff_payment_waiting: 'สลิปรอตรวจ (ถึงเจ้าของ)',
+    staff_payment_confirmed: 'ยืนยันอัตโนมัติ (ถึงเจ้าของ)',
+};
+const STATUS_TAG = {
+    sent: { color: 'success', text: 'ส่งแล้ว' },
+    failed: { color: 'error', text: 'ส่งไม่สำเร็จ' },
+    skipped: { color: 'default', text: 'ข้าม' },
+};
+const DAY_OPTIONS = [1, 2, 3, 5, 7, 10, 14].map((d) => ({ value: d, label: `${d} วัน` }));
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00 น.` }));
+const stripHtml = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+function SwitchRow({ checked, onChange, title, desc }) {
+    return (
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', padding: '6px 0' }}>
+            <div style={{ minWidth: 0 }}>
+                <Text strong>{title}</Text>
+                {desc && <div><Text type="secondary" style={{ fontSize: 13 }}>{desc}</Text></div>}
+            </div>
+            <Switch checked={!!checked} onChange={onChange} />
+        </div>
+    );
+}
+
+function SettingsTab({ apartmentId }) {
+    const qc = useQueryClient();
+    const { data, isLoading, error } = useQuery({
+        queryKey: ['notify-settings', apartmentId],
+        queryFn: () => getNotifySettings(apartmentId),
+        enabled: !!apartmentId,
+    });
+    const [form, setForm] = useState(null);
+    useEffect(() => { if (data?.settings) setForm(data.settings); }, [data]);
+    const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+
+    const save = useMutation({
+        mutationFn: () => updateNotifySettings(apartmentId, form),
+        onSuccess: (d) => {
+            qc.setQueryData(['notify-settings', apartmentId], d);
+            message.success('บันทึกการตั้งค่าแจ้งเตือนแล้ว');
+        },
+        onError: (e) => message.error(e.message || 'บันทึกไม่สำเร็จ'),
+    });
+
+    if (isLoading || (!form && !error)) return <Skeleton active />;
+    if (error) return <Alert type="error" showIcon message={error.message} />;
+    const dirty = JSON.stringify(form) !== JSON.stringify(data?.settings);
+
+    return (
+        <Row gutter={[16, 16]}>
+            <Col xs={24} lg={14}>
+                <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                    <Card size="small" title="แจ้งผู้เช่าทาง Telegram">
+                        <SwitchRow checked={form.billIssued} onChange={set('billIssued')}
+                            title="แจ้งบิลใหม่" desc="ส่งทันทีเมื่อออกบิล หรือส่งบิลฉบับแก้ไข พร้อมยอดและวันครบกำหนด" />
+                        <SwitchRow checked={form.paymentResult} onChange={set('paymentResult')}
+                            title="แจ้งผลการชำระ" desc="ยืนยันการชำระ ชำระบางส่วน หรือสลิปไม่ผ่าน (รวมที่ระบบตรวจสลิปผ่านอัตโนมัติ)" />
+                        <SwitchRow checked={form.billChanges} onChange={set('billChanges')}
+                            title="แจ้งเมื่อบิลเปลี่ยน" desc="ดึงบิลกลับเพื่อแก้ไข ยกเลิกบิล หรือแก้/ยกเว้นค่าปรับ" />
+                    </Card>
+
+                    <Card size="small" title="เตือนค่าเช่าอัตโนมัติ">
+                        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                            <div>
+                                <Text strong>เตือนก่อนครบกำหนด</Text>
+                                <Select
+                                    mode="multiple"
+                                    allowClear
+                                    placeholder="ไม่เตือนล่วงหน้า"
+                                    options={DAY_OPTIONS}
+                                    value={form.remindBeforeDays}
+                                    onChange={(v) => set('remindBeforeDays')([...v].sort((a, b) => b - a))}
+                                    style={{ width: '100%', marginTop: 6 }}
+                                />
+                            </div>
+                            <SwitchRow checked={form.remindOnDueDate} onChange={set('remindOnDueDate')} title="เตือนในวันครบกำหนด" />
+                            <SwitchRow checked={form.overdueEnabled} onChange={set('overdueEnabled')}
+                                title="เตือนหลังเลยกำหนด" desc="แจ้งยอดค้างพร้อมค่าปรับ เริ่มวันแรกที่เลยกำหนด" />
+                            {form.overdueEnabled && (
+                                <Space wrap>
+                                    <span>เตือนซ้ำทุก</span>
+                                    <InputNumber min={1} max={30} value={form.overdueEveryDays} onChange={set('overdueEveryDays')} style={{ width: 80 }} />
+                                    <span>วัน สูงสุด</span>
+                                    <InputNumber min={1} max={30} value={form.overdueMaxTimes} onChange={set('overdueMaxTimes')} style={{ width: 80 }} />
+                                    <span>ครั้ง</span>
+                                </Space>
+                            )}
+                            <div>
+                                <Text strong>เวลาส่งเตือน</Text>
+                                <Select options={HOUR_OPTIONS} value={form.sendHour} onChange={set('sendHour')} style={{ width: 160, marginLeft: 12 }} />
+                            </div>
+                            <Text type="secondary" style={{ fontSize: 13 }}>
+                                บิลหนึ่งใบเตือนแต่ละครั้งได้ครั้งเดียว บิลที่ส่งสลิปแล้ว ชำระแล้ว หรือยกเลิกจะไม่ถูกเตือน
+                            </Text>
+                        </Space>
+                    </Card>
+
+                    <Card size="small" title="แจ้งเจ้าของหอ / staff">
+                        <SwitchRow checked={form.ownerNewSlip} onChange={set('ownerNewSlip')}
+                            title="มีสลิปรอตรวจ" desc="ผู้เช่าส่งสลิปที่ต้องตรวจเอง (รวมที่ระบบตรวจอัตโนมัติไม่ผ่าน)" />
+                        <SwitchRow checked={form.ownerAutoConfirmed} onChange={set('ownerAutoConfirmed')}
+                            title="ระบบยืนยันสลิปให้อัตโนมัติ" />
+                    </Card>
+
+                    <div>
+                        <Button type="primary" icon={<SaveOutlined />} disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
+                            บันทึกการตั้งค่า
+                        </Button>
+                    </div>
+                </Space>
+            </Col>
+            <Col xs={24} lg={10}>
+                <Card size="small" title="Telegram ของฉัน (รับแจ้งเตือนเจ้าของหอ)">
+                    <TelegramLinkContent
+                        variant="staff"
+                        queryKey={['telegram-staff-link', apartmentId]}
+                        fetcher={(refresh) => getStaffTelegramLink(apartmentId, refresh)}
+                        onUnlink={() => unlinkStaffTelegram(apartmentId)}
+                    />
+                </Card>
+                <Alert
+                    style={{ marginTop: 16 }}
+                    type="info"
+                    showIcon
+                    message="ผู้เช่าต้องเชื่อม Telegram ก่อนจึงจะได้รับข้อความ"
+                    description="ส่ง QR ให้ผู้เช่าได้จากหน้ารายละเอียดผู้เช่า หรือผู้เช่าเชื่อมเองจากหน้าข้อมูลหอพักของผู้เช่า"
+                />
+            </Col>
+        </Row>
+    );
+}
+
+function LogsTab({ apartmentId }) {
+    const [page, setPage] = useState(1);
+    const [status, setStatus] = useState();
+    const [kind, setKind] = useState();
+    const [q, setQ] = useState('');
+    const [search, setSearch] = useState('');
+    useEffect(() => { setPage(1); }, [status, kind, search]);
+
+    const { data, isFetching, error } = useQuery({
+        queryKey: ['notify-logs', apartmentId, page, status, kind, search],
+        queryFn: () => listNotifyLogs(apartmentId, { page, limit: 20, status, kind, q: search || undefined }),
+        enabled: !!apartmentId,
+        placeholderData: keepPreviousData,
+    });
+
+    const columns = [
+        { title: 'เวลา', dataIndex: 'createdAt', width: 140, render: (v) => dayjs(v).format('DD/MM/YY HH:mm') },
+        { title: 'ประเภท', dataIndex: 'kind', width: 150, render: (v) => KIND_LABEL[v] || v },
+        {
+            title: 'ผู้รับ', key: 'to', width: 180,
+            render: (_, r) => (
+                <span>
+                    {r.recipientName || '-'}
+                    {r.roomNumber ? <Text type="secondary"> · ห้อง {r.roomNumber}</Text> : null}
+                    {r.recipientType === 'staff' ? <Tag style={{ marginLeft: 6 }}>เจ้าของ/staff</Tag> : null}
+                </span>
+            ),
+        },
+        {
+            title: 'สถานะ', dataIndex: 'status', width: 110,
+            render: (v, r) => (
+                <Space direction="vertical" size={0}>
+                    <Tag color={STATUS_TAG[v]?.color}>{STATUS_TAG[v]?.text || v}</Tag>
+                    {r.error && <Text type="danger" style={{ fontSize: 12 }}>{r.error}</Text>}
+                </Space>
+            ),
+        },
+        {
+            title: 'ข้อความ', dataIndex: 'text',
+            render: (v) => (
+                <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line', fontSize: 13 }}
+                    ellipsis={{ rows: 2, expandable: true, symbol: 'ดูทั้งหมด' }}>
+                    {stripHtml(v)}
+                </Typography.Paragraph>
+            ),
+        },
+    ];
+
+    return (
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            {data?.failedLast7Days > 0 && (
+                <Alert type="warning" showIcon
+                    message={`7 วันที่ผ่านมาส่งไม่สำเร็จ ${data.failedLast7Days} ข้อความ`}
+                    description="ส่วนใหญ่เกิดจากผู้รับบล็อกบอทหรือลบแชท ให้ผู้รับกด Start ในแชทบอทอีกครั้ง" />
+            )}
+            <Space wrap>
+                <Select allowClear placeholder="ทุกสถานะ" style={{ width: 150 }} value={status} onChange={setStatus}
+                    options={Object.entries(STATUS_TAG).map(([value, s]) => ({ value, label: s.text }))} />
+                <Select allowClear placeholder="ทุกประเภท" style={{ width: 200 }} value={kind} onChange={setKind}
+                    options={[
+                        ...Object.entries(KIND_LABEL).filter(([k]) => !k.startsWith('staff_') && k !== 'partial_payment').map(([value, label]) => ({ value, label })),
+                        { value: 'staff', label: 'ถึงเจ้าของหอ/staff' },
+                    ]} />
+                <Input.Search allowClear placeholder="ค้นหาชื่อ ห้อง หรือข้อความ" style={{ width: 260 }}
+                    value={q} onChange={(e) => setQ(e.target.value)} onSearch={(v) => setSearch(v.trim())} enterButton={<SearchOutlined />} />
+            </Space>
+            {error ? <Alert type="error" showIcon message={error.message} /> : (
+                <Table
+                    rowKey="_id"
+                    size="small"
+                    loading={isFetching}
+                    columns={columns}
+                    dataSource={data?.items || []}
+                    scroll={{ x: 800 }}
+                    locale={{ emptyText: <Empty description="ยังไม่มีการส่งแจ้งเตือน" /> }}
+                    pagination={{ current: page, pageSize: 20, total: data?.total || 0, onChange: setPage, showSizeChanger: false }}
+                />
+            )}
+        </Space>
+    );
+}
+
+export default function NotificationsPage() {
+    const { currentApartmentId } = persistMiddleware();
+    const [tab, setTab] = useState('settings');
+
+    return (
+        <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
+            <Title level={3} style={{ marginTop: 0 }}>แจ้งเตือน Telegram</Title>
+            {!currentApartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
+                <Tabs
+                    activeKey={tab}
+                    onChange={setTab}
+                    items={[
+                        { key: 'settings', label: <span><BellOutlined /> ตั้งค่า</span>, children: <SettingsTab apartmentId={currentApartmentId} /> },
+                        { key: 'logs', label: <span><HistoryOutlined /> ประวัติการส่ง</span>, children: tab === 'logs' ? <LogsTab apartmentId={currentApartmentId} /> : null },
+                    ]}
+                />
+            )}
+        </div>
+    );
+}

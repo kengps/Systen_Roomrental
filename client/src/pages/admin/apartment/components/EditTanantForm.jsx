@@ -39,6 +39,8 @@ import {resetPasswordTenant} from "../../../../service/api/users.js";
 import {toast} from "react-toastify";
 import TelegramLinkContent from "../../../../components/telegram/TelegramLinkCard.jsx";
 import {getTenantTelegramLink} from "../../../../service/api/telegramLink.js";
+import {resetTenantTelegram, unlinkTenantTelegram} from "../../../../service/api/notify.js";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 
 const {Text} = Typography;
 const {Option} = Select;
@@ -54,6 +56,13 @@ const EditTenantForm = ({
     const [showPasswordReset, setShowPasswordReset] = useState(false);
     const [newPassword, setNewPassword] = useState('');
     const [isEditingBasicInfo, setIsEditingBasicInfo] = useState(false);
+    const queryClient = useQueryClient();
+    // รหัสล่าสุด (หลังกด "สร้างรหัสใหม่" ในส่วน Telegram) — อ่านจาก cache ของการ์ด Telegram
+    const {data: telegramLink} = useQuery({
+        queryKey: ['telegram-link', tenant?._id],
+        queryFn: () => getTenantTelegramLink(tenant._id),
+        enabled: false,
+    });
     const [isMoveOut, setIsMoveOut] = useState(false);
 
     // Form for basic info editing
@@ -260,7 +269,7 @@ const EditTenantForm = ({
                         }}
                         style={{fontSize: '1.3em', color: '#555'}}
                     >
-                        {tenant.signature || tenant._id}
+                        {telegramLink?.signature || tenant.signature || tenant._id}
                     </Text>
                 </div>
             </Card>
@@ -272,6 +281,12 @@ const EditTenantForm = ({
                         queryKey={['telegram-link', tenant._id]}
                         fetcher={(refresh) => getTenantTelegramLink(tenant._id, refresh)}
                         fileName={`telegram-${tenant.room?.roomNumber || tenant.signature || tenant._id}`}
+                        onUnlink={() => unlinkTenantTelegram(tenant._id)}
+                        onReset={async () => {
+                            const d = await resetTenantTelegram(tenant._id);
+                            queryClient.invalidateQueries({queryKey: ['listTenant']});
+                            return d;
+                        }}
                     />
                 </Card>
             )}

@@ -1,5 +1,5 @@
 import {
-    BankOutlined, CheckSquareOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
+    BankOutlined, BellOutlined, CheckSquareOutlined, NotificationOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
     HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
     ThunderboltOutlined, UserOutlined, WalletOutlined,
 } from '@ant-design/icons';
@@ -19,6 +19,7 @@ export const menuItems = [
             { key: 'addroom', icon: <PlusSquareOutlined />, label: 'เพิ่มห้องพัก', path: '/admin/dashboard/addroom' },
             { key: 'tenants', icon: <TeamOutlined />, label: 'ผู้เช่า', path: '/admin/dashboard/tenantManagement' },
             { key: 'contract', icon: <FileTextOutlined />, label: 'สัญญาเช่า', path: '/setting/leaseAgreement' },
+            { key: 'announcements', icon: <NotificationOutlined />, label: 'ประกาศ', path: '/apartment/announcements' },
         ],
     },
     {
@@ -38,6 +39,7 @@ export const menuItems = [
             { key: 'meters', icon: <ExperimentOutlined />, label: 'อัตราค่าน้ำ-ไฟ', path: '/apartment/meters' },
             { key: 'services', icon: <TagsOutlined />, label: 'ค่าบริการเพิ่มเติม', path: '/apartment/sevices' },
             { key: 'bot', icon: <SendOutlined />, label: 'บอท Telegram', path: '/apartment/botTelegram' },
+            { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน Telegram', path: '/apartment/notifications' },
         ],
     },
     {
@@ -68,6 +70,7 @@ export const menuItemsUser = [
             { key: 'history', icon: <HistoryOutlined />, label: 'ประวัติการชำระเงิน', short: 'ประวัติ', path: '/member/listbills/history' },
         ],
     },
+    { key: 'announcements', icon: <NotificationOutlined />, label: 'ประกาศ', short: 'ประกาศ', path: '/member/announcements' },
 ];
 
 

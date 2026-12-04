@@ -7,6 +7,7 @@ import AppContent from './elements/antd/AppContent';
 import AppFooter from './elements/antd/AppFooter';
 import AppHeader from './elements/antd/AppHeader';
 import AppSidebar from './elements/antd/AppSidebar';
+import AnnouncementMarquee from '../../announcements/AnnouncementMarquee';
 
 import sweetalert from 'sweetalert2';
 import { useMobile } from '../../../contexts/MobileContext';
@@ -104,6 +105,7 @@ const FormMember = () => {
             <Box sx={{ minHeight: '100vh', background: '#F4F5F9' }}>
                 <AppSidebar {...sidebarProps} collapsed={false} />
                 <Box sx={{ pt: `${MOBILE_TOP}px`, pb: `${MOBILE_BOTTOM}px` }}>
+                    <AnnouncementMarquee />
                     <AppContent colorBg={colorBgContainer} borderLG={borderRadiusLG} />
                 </Box>
             </Box>
@@ -123,6 +125,7 @@ const FormMember = () => {
                             apartmentData={apartmentData}
                             title={apartmentData?.result?.apartmentName || 'ระบบห้องเช่า'}
                         />
+                        <AnnouncementMarquee />
                         <AppContent colorBg={colorBgContainer} borderLG={borderRadiusLG} />
                         <AppFooter />
                     </Layout>

@@ -27,6 +27,9 @@ const MetersPages = React.lazy(() => import("./pages/admin/apartment/Meters"));
 const MeterImportPage = React.lazy(() => import("./pages/admin/apartment/MeterImportPage"));
 const SignupPage = React.lazy(() => import("./pages/signup/SignupPage"));
 const TrialsPage = React.lazy(() => import("./pages/admin/system/TrialsPage"));
+const NotificationsPage = React.lazy(() => import("./pages/admin/apartment/NotificationsPage"));
+const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/AnnouncementsPage"));
+const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
 const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
 const TenantManagementPage = React.lazy(() => import("./pages/admin/apartment/TenantManagementPage"));
@@ -76,6 +79,8 @@ const adminRouteConfig = [
     { path: 'meters', title: 'meters', element: MetersPages },
     { path: 'meterImport', title: 'meterImport', element: MeterImportPage },
     { path: 'trials', title: 'trials', element: TrialsPage },
+    { path: 'notifications', title: 'notifications', element: NotificationsPage },
+    { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
     { path: 'sevices', title: 'sevices', element: ManageServicesPage },
     { path: 'bank', title: 'bank', element: BankAccountPage },
@@ -155,6 +160,9 @@ const routes = [
             createRoute('/member/listbills', 'Payments', MemberPage, [
                 { index: true, element: PayMent },
                 ...memberRouteConfig,
+            ]),
+            createRoute('/member/announcements', 'Announcements', MemberPage, [
+                { index: true, element: MemberAnnouncements },
             ]),
             // URL เก่าในเมนูเดิม /member/payments/* → ใช้หน้าเดียวกัน
             createUserRoute('/member/payments', 'Payments'),
