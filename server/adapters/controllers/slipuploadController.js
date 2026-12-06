@@ -87,13 +87,20 @@ exports.saveSlip = async (data) => {
 
 exports.checkSlip = async (c) => {
     try {
-        const { accountId, accountNumber, attachments, billId, tenant } = await c.req.json();
+        const { accountId, accountNumber, bankId, attachments, billId, tenant } = await c.req.json();
 
         if (!attachments) return c.json({ status: 400, message: 'รายการนี้ไม่มีรูปสลิปแนบมา' }, 400);
 
         // ขั้นตอนแรก ตรวจสอบข้อมูล API_KEY BRANCH_ID จากข้อมูล bank
-        const bank = await findBankNumber(accountNumber);
-        if (!bank) return c.json({ status: 404, message: 'ไม่พบบัญชีธนาคารที่เลือก' }, 404);
+        // หาตาม id ของบัญชีที่เลือกก่อน (แม่นกว่าเลขบัญชีที่อาจเก็บคนละรูปแบบ) แล้วค่อยหาตามเลขบัญชี
+        let bank = null;
+        if (bankId && mongoose.isValidObjectId(bankId)) bank = await mongoose.model('bank').findById(bankId).lean();
+        if (!bank) bank = await findBankNumber(accountNumber);
+        if (!bank) return c.json({ status: 404, message: 'ไม่พบบัญชีธนาคารที่เลือก กรุณาเลือกบัญชีใหม่' }, 404);
+        const billDoc = await Bill.findById(billId).select('apartment').lean();
+        if (billDoc?.apartment && bank.apartmentId && String(billDoc.apartment) !== String(bank.apartmentId)) {
+            return c.json({ status: 400, message: 'บัญชีที่เลือกไม่ใช่บัญชีของหอนี้' }, 400);
+        }
         if (!bank.API_KEY || !bank.BRANCH_ID) {
             return c.json({ status: 400, message: 'บัญชีนี้ยังไม่ได้ตั้ง API Key และ Branch ID ของ SlipOK จึงตรวจสลิปอัตโนมัติไม่ได้ (ตั้งได้ที่หน้าบัญชีธนาคาร) ระหว่างนี้ตรวจสลิปด้วยตาแล้วกดยืนยันการชำระได้เลย' }, 400);
         }

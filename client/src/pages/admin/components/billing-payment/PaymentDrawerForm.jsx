@@ -243,9 +243,32 @@ const SlipImage = ({ src }) => (
     </div>
 );
 
-const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onReject }) => (
+const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onReject, onRejectWithReason, onManualConfirm }) => (
     <Section icon={<ScanOutlined />} title="ผลการตรวจสอบ">
-        {slipResult ? (
+        {slipResult?.error ? (
+            <Space direction="vertical" style={{ width: "100%" }} size={16}>
+                <Field label="สถานะ">
+                    <Pill tone="bad">ตรวจไม่ผ่าน</Pill>
+                </Field>
+                <Field label="เหตุผล">
+                    <Text style={{ whiteSpace: 'pre-line' }}>{slipResult.message}</Text>
+                </Field>
+                <div className="pda-rule" />
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                    ถ้าสลิปไม่ถูกต้อง กด "ปฏิเสธการชำระ" ระบบจะแจ้งผู้เช่าให้ส่งใหม่ ถ้าดูสลิปแล้วถูกต้อง (เช่น ตรวจอัตโนมัติใช้ไม่ได้) กดยืนยันเองได้
+                </Text>
+                <div className="pda-actions">
+                    <Button danger type="primary" onClick={onRejectWithReason || onReject}>
+                        ปฏิเสธการชำระ
+                    </Button>
+                    {onManualConfirm && (
+                        <Button onClick={onManualConfirm}>
+                            ยืนยันเอง (ตรวจด้วยตาแล้ว)
+                        </Button>
+                    )}
+                </div>
+            </Space>
+        ) : slipResult ? (
             <Space direction="vertical" style={{ width: "100%" }} size={16}>
                 <Field label="สถานะ">
                     <Pill tone={slipResult.success ? 'ok' : 'bad'}>
@@ -608,6 +631,8 @@ const PaymentDrawerAdmin = ({
                                                         onApprove={() => handleConfirmSlip(paymentData, slipResult)}
                                                         onPartial={() => setModalVisible(true)}
                                                         onReject={() => handleCanceledSlip(paymentData, slipResult)}
+                                                        onRejectWithReason={() => setModalVisibleCancel(true)}
+                                                        onManualConfirm={() => setModalVisible(true)}
                                                     />
                                                 </div>
                                             ))}
@@ -630,6 +655,7 @@ const PaymentDrawerAdmin = ({
                                                 onApprove={() => handleConfirmSlip(paymentData, slipResult)}
                                                 onPartial={() => setModalVisible(true)}
                                                 onReject={() => setModalVisibleCancel(true)}
+                                                onManualConfirm={() => setModalVisible(true)}
                                             />
                                         </div>
                                     )}
@@ -687,7 +713,7 @@ const PaymentDrawerAdmin = ({
                             { id: 2, amount: 1000, method: 'cash', date: '2024-01-20', reference: '' }
                         ]
                     }}
-                    slipResult={slipResult}
+                    slipResult={slipResult?.error ? null : slipResult}
                     paymentData={paymentData}
                 />
 

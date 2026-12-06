@@ -626,6 +626,7 @@ export default function PaymentsPage() {
             const values = {
                 accountId: accountId,
                 accountNumber: selectedBank.accountNumber,
+                bankId: selectedBank._id,
                 attachments: data.attachments,
                 billId: data.billId._id,
                 tenant: data.tenantInfo.id
@@ -646,10 +647,10 @@ export default function PaymentsPage() {
             }
 
         } catch (error) {
-            Swal.fire({
-                icon: 'error',
-                title: 'ตรวจสลิปไม่สำเร็จ',
-                text: error?.response?.data?.message || error?.message || 'กรุณาลองใหม่อีกครั้ง',
+            // แสดงในช่อง "ผลการตรวจสอบ" ให้เจ้าของหอเลือกปฏิเสธ หรือยืนยันเองหลังดูสลิป
+            setSlipResult({
+                error: true,
+                message: error?.response?.data?.message || error?.message || 'ตรวจสลิปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
             })
         }
 
