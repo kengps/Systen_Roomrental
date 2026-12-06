@@ -1,4 +1,5 @@
 import {
+    HistoryOutlined,
     HomeOutlined,
     RightOutlined,
     SearchOutlined,
@@ -17,6 +18,7 @@ import {
     Modal,
     Pagination,
     Segmented,
+    Select,
     Skeleton,
     Tag,
 } from "antd";
@@ -39,6 +41,7 @@ import {
 import persistMiddleware from "../../../service/zustand/middleware/persistMiddleware";
 import AddTenantForm from "./components/AddTenantForm.jsx";
 import EditTenantForm from "./components/EditTanantForm.jsx";
+import RoomHistoryModal from "./components/RoomHistoryModal.jsx";
 
 dayjs.locale("th");
 dayjs.extend(relativeTime);
@@ -234,6 +237,9 @@ const TenantManagementPage = () => {
     const [addDrawerVisible, setAddDrawerVisible] = useState(false);
     const [editDrawerVisible, setEditDrawerVisible] = useState(false);
     const [selectedTenant, setSelectedTenant] = useState(null);
+    const [floorFilter, setFloorFilter] = useState(() => sessionStorage.getItem("tm-floor") || "all");
+    const [historyRoomId, setHistoryRoomId] = useState(null);
+    const [historyOpen, setHistoryOpen] = useState(false);
 
     const { user, currentApartmentId } = persistMiddleware();
     const authtoken = user?.token;
@@ -251,7 +257,7 @@ const TenantManagementPage = () => {
         refetch: refetchTenants,
     } = useQuery({
         queryKey: ["listTenant", profileId, currentApartmentId],
-        queryFn: () => getTenants(profileId, { apartmentId: currentApartmentId }),
+        queryFn: () => getTenants(profileId, { apartmentId: currentApartmentId, limit: 100 }),
         enabled: !!profileId,
     });
 
@@ -334,6 +340,7 @@ const TenantManagementPage = () => {
         return tenants
             .filter((t) => {
                 if (t.tenancyStatus !== filterStatus) return false;
+                if (floorFilter !== "all" && String(t.room?.floor ?? "") !== floorFilter) return false;
                 if (!q) return true;
                 const fullName = `${t.prefix || ""} ${t.firstName || ""} ${t.lastName || ""}`.toLowerCase();
                 const roomNo = String(t.room?.roomNumber || "").toLowerCase();
@@ -348,7 +355,7 @@ const TenantManagementPage = () => {
                 const roomB = Number(b.room?.roomNumber) || 0;
                 return roomA - roomB;
             });
-    }, [tenants, filterStatus, searchQuery]);
+    }, [tenants, filterStatus, searchQuery, floorFilter]);
 
     const paginatedTenants = filteredTenants.slice(
         (currentPage - 1) * pageSize,
@@ -369,9 +376,17 @@ const TenantManagementPage = () => {
         if (currentPage > maxPage) setCurrentPage(maxPage);
     }, [filteredTenants.length, pageSize, currentPage]);
 
-    const rentingCount = tenants.filter((t) => t.tenancyStatus === "renting").length;
-    const movedCount = tenants.filter((t) => t.tenancyStatus === "moved").length;
-    const vacantRoomsCount = rooms.filter((r) => !r.isOccupied && r.status !== "occupied").length;
+    const floors = [...new Set(rooms.map((r) => r.floor).filter((f) => f !== undefined && f !== null && f !== ""))]
+        .sort((a, b) => Number(a) - Number(b));
+    const onFloor = (floor) => floorFilter === "all" || String(floor ?? "") === floorFilter;
+    const floorTenants = tenants.filter((t) => onFloor(t.room?.floor));
+    const rentingCount = floorTenants.filter((t) => t.tenancyStatus === "renting").length;
+    const movedCount = floorTenants.filter((t) => t.tenancyStatus === "moved").length;
+    const vacantRoomsCount = rooms.filter((r) => onFloor(r.floor) && !r.isOccupied && r.status !== "occupied" && r.status !== "unavailable").length;
+    const openRoomHistory = (roomId) => {
+        setHistoryRoomId(roomId || null);
+        setHistoryOpen(true);
+    };
     const isLoading = isLoadingTenants || isLoadingRooms;
 
     const statusOptions = [
@@ -505,6 +520,23 @@ const TenantManagementPage = () => {
                                 options={statusOptions}
                                 aria-label="กรองสถานะผู้เช่า"
                             />
+                            <Select
+                                value={floorFilter}
+                                onChange={(v) => {
+                                    setFloorFilter(v);
+                                    sessionStorage.setItem("tm-floor", v);
+                                    setCurrentPage(1);
+                                }}
+                                style={{ minWidth: 130 }}
+                                aria-label="กรองตามชั้น"
+                                options={[
+                                    { value: "all", label: "ทุกชั้น" },
+                                    ...floors.map((f) => ({ value: String(f), label: `ชั้น ${f}` })),
+                                ]}
+                            />
+                            <Button icon={<HistoryOutlined />} onClick={() => openRoomHistory(null)}>
+                                ประวัติห้อง
+                            </Button>
                         </div>
 
                         {isLoading ? (
@@ -567,6 +599,14 @@ const TenantManagementPage = () => {
                                                         )}
                                                     </div>
                                                 </div>
+                                                <Button
+                                                    type="text"
+                                                    icon={<HistoryOutlined />}
+                                                    onClick={() => openRoomHistory(item.room?._id)}
+                                                    disabled={!item.room?._id}
+                                                    title={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
+                                                    aria-label={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
+                                                />
                                                 <Button
                                                     className="tm-detail"
                                                     icon={<RightOutlined />}
@@ -631,6 +671,13 @@ const TenantManagementPage = () => {
                         <Empty description="ไม่สามารถเพิ่มผู้เช่าได้ เนื่องจากไม่มีห้องว่าง" />
                     )}
                 </Modal>
+
+                <RoomHistoryModal
+                    open={historyOpen}
+                    onClose={() => setHistoryOpen(false)}
+                    rooms={floorFilter === "all" ? rooms : rooms.filter((r) => onFloor(r.floor))}
+                    initialRoomId={historyRoomId}
+                />
 
                 <EditTenantForm
                     tenant={selectedTenant}

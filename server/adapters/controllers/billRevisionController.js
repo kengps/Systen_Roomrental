@@ -48,6 +48,33 @@ const notifyTenant = async (bill, type, title, body) => {
 const log = (action, actor, details) =>
     SubmitLogs({ ipAddress: '', action, actor, details }).catch(() => {});
 
+// แก้บิล: เก็บประวัติห้องว่าเลขมิเตอร์/ค่าเช่าถูกแก้จากเท่าไรเป็นเท่าไร
+const logBillCorrections = async (before, after, by) => {
+    try {
+        const { logRoomEvents, tenantNameOf } = require('../services/roomHistory');
+        const tenant = await Tenant.findById(before.tenant).select('room firstName lastName').lean();
+        if (!tenant?.room) return;
+        const pick = (bill, names) => (bill.items || []).find((it) => names.includes(String(it.categoryName || '').trim()));
+        const period = { month: before.billingPeriod?.month, year: before.billingPeriod?.year };
+        const base = { room: tenant.room, apartmentId: before.apartment, tenant: tenant._id, tenantName: tenantNameOf(tenant), period, by, source: 'bill_edit', note: `แก้ไขบิล ${before.billNumber || before.billId || ''}`.trim() };
+        const evts = [];
+        for (const [field, names] of [['water', ['ค่าน้ำ', 'ค่าน้ำประปา']], ['electric', ['ค่าไฟฟ้า', 'ค่าไฟ']]]) {
+            const a = pick(before, names); const b = pick(after, names);
+            if (!a || !b) continue;
+            for (const k of ['previousUnit', 'currentUnit']) {
+                if (a[k] != null && b[k] != null && Number(a[k]) !== Number(b[k])) {
+                    evts.push({ ...base, type: 'meter_correction', field, from: Number(a[k]), to: Number(b[k]), note: `${base.note} (${k === 'previousUnit' ? 'เลขเดิม' : 'เลขใหม่'})` });
+                }
+            }
+        }
+        const ra = pick(before, ['ค่าเช่าห้อง', 'ค่าเช่า']); const rb = pick(after, ['ค่าเช่าห้อง', 'ค่าเช่า']);
+        if (ra && rb && Number(ra.amount) !== Number(rb.amount)) evts.push({ ...base, type: 'rent_correction', field: 'rent', from: Number(ra.amount), to: Number(rb.amount) });
+        await logRoomEvents(evts);
+    } catch (e) {
+        console.warn('room history (bill edit) failed:', e.message);
+    }
+};
+
 /* ------------------------------------------------------------------ */
 /* ดึงกลับ                                                             */
 /* ------------------------------------------------------------------ */
@@ -138,6 +165,7 @@ exports.updateRecalledBill = handleRequestError(async (c) => {
     await require('../services/billIntegrity').signBill(updated._id).catch(() => {});
 
     await log('updateRecalledBill', me?.id, { billId: updated.billId, totalAmount: total });
+    await logBillCorrections(bill, updated, me?.id);
     return sendResponseHono(c, 200, 'บันทึกการแก้ไขแล้ว', updated);
 });
 

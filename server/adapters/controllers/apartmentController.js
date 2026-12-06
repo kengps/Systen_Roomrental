@@ -16,6 +16,8 @@ const {
 const {RegistersWithTenant} = require("./registerController");
 
 const {createTenant, editTenant, getTeanantInParent, updateTenancys} = require("../repositories/tenant/tanantReposit");
+const {logRoomEvent, tenantNameOf} = require("../services/roomHistory");
+const TenantModel = require("../../frameworks/database/mongoDB/models/tenant");
 
 const {findOwner, diableAccountId} = require("../repositories/register");
 const {SubmitLogs} = require("../repositories/logactions/logactionsRepository");
@@ -109,6 +111,11 @@ const addTenants = handleRequestError(async (c) => {
         await session.commitTransaction();
         session.endSession();
 
+        await logRoomEvent({
+            room: tenant?.room || roomId, apartmentId: tenant?.apartmentId || resolvedApartmentId, type: 'move_in',
+            at: moveInDate ? new Date(moveInDate) : new Date(), tenant: tenant?._id,
+            tenantName: `${firstName || ''} ${lastName || ''}`.trim(), by: c.get('user')?.id,
+        });
 
         await SubmitLogs(
             {
@@ -158,7 +165,14 @@ const editTenants = handleRequestError(async (c) => {
         session.endSession();
 
 
+        const prev = await TenantModel.findById(data?.id).select('room apartmentId firstName lastName tenancyStatus').lean().catch(() => null);
         const tenant = await editTenant(data);
+        if (prev?.room && tenant?.room && String(prev.room) !== String(tenant.room)) {
+            const name = tenantNameOf(tenant);
+            const by = c.get('user')?.id;
+            await logRoomEvent({ room: prev.room, apartmentId: prev.apartmentId, type: 'room_change', tenant: tenant._id, tenantName: name, note: 'ย้ายออกไปห้องอื่น', from: String(prev.room), to: String(tenant.room), by });
+            await logRoomEvent({ room: tenant.room, apartmentId: tenant.apartmentId, type: 'room_change', tenant: tenant._id, tenantName: name, note: 'ย้ายเข้ามาจากห้องอื่น', from: String(prev.room), to: String(tenant.room), by });
+        }
 
         return c.json({
             success: true,
@@ -209,7 +223,16 @@ const updateTenancy = handleRequestError(async (c) => {
     const {tenantId} = await c.req.param()
     const {moveOutDate, tenancyStatus, disableAccuont} = await c.req.json()
 
+    const before = await TenantModel.findById(tenantId).select('tenancyStatus').lean().catch(() => null)
     const data = await updateTenancys(tenantId, tenancyStatus, moveOutDate)
+    if (data?.room && before?.tenancyStatus !== tenancyStatus) {
+        await logRoomEvent({
+            room: data.room, apartmentId: data.apartmentId,
+            type: tenancyStatus === 'moved' ? 'move_out' : 'move_in',
+            at: tenancyStatus === 'moved' && moveOutDate ? new Date(moveOutDate) : new Date(),
+            tenant: data._id, tenantName: tenantNameOf(data), by: c.get('user')?.id,
+        });
+    }
 
     // ปิดการใช้งาน accountId
     if (disableAccuont) {

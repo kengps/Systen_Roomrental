@@ -82,6 +82,7 @@ async function saveForPeriod(apartmentId, period, rows, { source = 'excel', by =
     const seen = new Set();
     const errors = [];
     const ops = [];
+    const history = [];
 
     for (const row of rows) {
         const rn = normRoom(row?.roomNumber);
@@ -101,6 +102,12 @@ async function saveForPeriod(apartmentId, period, rows, { source = 'excel', by =
             if (v < prev && !row.confirmLower) { bad = `เลข${kind === 'water' ? 'น้ำ' : 'ไฟ'}ใหม่ (${v}) น้อยกว่าเลขเดิม (${prev})`; break; }
             set[`${kind}.previous`] = prev;
             set[`${kind}.current`] = v;
+            const old = room[kind].current;
+            if (old == null) {
+                history.push({ room: room.roomId, apartmentId, type: 'meter_reading', field: kind, from: prev, to: v, tenantName: room.tenantName, period: { month: Number(period.month), year: Number(period.year) }, by, source });
+            } else if (Number(old) !== v) {
+                history.push({ room: room.roomId, apartmentId, type: 'meter_correction', field: kind, from: Number(old), to: v, tenantName: room.tenantName, period: { month: Number(period.month), year: Number(period.year) }, by, source, note: 'แก้เลขมิเตอร์ของรอบ' });
+            }
         }
         if (bad) { errors.push({ roomNumber: row.roomNumber, reason: bad }); continue; }
         if (!Object.keys(set).length) continue;
@@ -118,6 +125,10 @@ async function saveForPeriod(apartmentId, period, rows, { source = 'excel', by =
     }
 
     if (ops.length) await MeterReading.bulkWrite(ops, { ordered: false });
+    if (history.length) {
+        const ok = new Set(ops.map((o) => String(o.updateOne.filter.room)));
+        await require('./roomHistory').logRoomEvents(history.filter((h) => ok.has(String(h.room))));
+    }
     return { saved: ops.length, errors };
 }
 

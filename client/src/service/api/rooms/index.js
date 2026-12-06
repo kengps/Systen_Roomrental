@@ -50,3 +50,16 @@ export const updateUnitMeter = async (value,accountId) => {
     })
     return res.data
 }
+
+// ประวัติห้องรายเดือน
+export const getRoomHistory = async (roomId) => {
+    const res = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/rooms/${roomId}/history`);
+    if (res.data?.status && res.data.status >= 400) throw new Error(res.data.message || 'โหลดประวัติห้องไม่สำเร็จ');
+    return res.data?.result;
+};
+
+export const addRoomHistory = async (roomId, body) => {
+    const res = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/rooms/${roomId}/history`, body);
+    if (res.data?.status && res.data.status >= 400) throw new Error(res.data.message || 'บันทึกไม่สำเร็จ');
+    return res.data?.result;
+};

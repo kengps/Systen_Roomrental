@@ -240,6 +240,25 @@ const listRentDetails = handleRequestError(async (c) => {
     }
 })
 
+// บันทึกประวัติห้องเมื่อค่าเปลี่ยน (เก็บค่าเดิม → ค่าใหม่)
+const logRoomChanges = async (rooms, type, field, getOld, newValue, by) => {
+    try {
+        const {logRoomEvents, tenantNameOf} = require('../services/roomHistory');
+        const Tenant = require('../../frameworks/database/mongoDB/models/tenant');
+        const changed = (rooms || []).filter((r) => Number(getOld(r) ?? 0) !== Number(newValue));
+        if (!changed.length) return;
+        const tenants = await Tenant.find({room: {$in: changed.map((r) => r._id)}, tenancyStatus: 'renting'}).select('room firstName lastName').lean();
+        const tOf = new Map(tenants.map((t) => [String(t.room), t]));
+        await logRoomEvents(changed.map((r) => ({
+            room: r._id, apartmentId: r.apartmentId, type, field,
+            from: getOld(r) ?? null, to: newValue, by,
+            tenant: tOf.get(String(r._id))?._id, tenantName: tenantNameOf(tOf.get(String(r._id))),
+        })));
+    } catch (e) {
+        console.warn('room history failed:', e.message);
+    }
+};
+
 const updatePrice = handleRequestError(async (c) => {
 
     const {value} = await c.req.json()
@@ -247,11 +266,13 @@ const updatePrice = handleRequestError(async (c) => {
 
 
     try {
+        const before = await Room.find({_id: {$in: roomNumber}}).select('price apartmentId').lean().catch(() => []);
         // ที่ไม่ใช้ id ผู้อัปเดตเพราะให้ส่ง id ของ ห้องนั้นๆมา
         await Room.updateMany(
             {_id: {$in: roomNumber}},
             {$set: {price: price}}
         )
+        await logRoomChanges(before, 'rent_change', 'rent', (r) => r.price, Number(price), c.get('user')?.id);
 
         return sendResponseHono(c, 200, 'update price success')
     } catch (error) {
@@ -278,6 +299,10 @@ const updateUnitMeter = handleRequestError(async (c) => {
     }
 
     try {
+        const before = await Room.find({_id: {$in: roomNumber}}).select('unitMeter apartmentId').lean().catch(() => []);
+        if (['water', 'electric'].includes(meterType)) {
+            await logRoomChanges(before, 'meter_set', meterType, (r) => r.unitMeter?.[meterType], Number(value[meterType]), c.get('user')?.id);
+        }
         // ที่ไม่ใช้ id ผู้อัปเดตเพราะให้ส่ง id ของ ห้องนั้นๆมา
         await Room.updateMany(
             {_id: {$in: roomNumber}},
