@@ -53,7 +53,8 @@ export const createBilling = async (value) => {
 
 }
 // --- Updated API function ---
-export const getListPayments = async (accountId, page = 1, limit = 10, from = null, to = null, apartmentId = null) => {
+// extra: { by: 'period' | 'paid', status: 'waiting' }
+export const getListPayments = async (accountId, page = 1, limit = 10, from = null, to = null, apartmentId = null, extra = {}) => {
     const token = getToken();
     const params = new URLSearchParams({
         page: page,
@@ -63,6 +64,8 @@ export const getListPayments = async (accountId, page = 1, limit = 10, from = nu
     if (from) params.append('from', from);
     if (to) params.append('to', to);
     if (apartmentId) params.append('apartmentId', apartmentId);
+    if (extra.by) params.append('by', extra.by);
+    if (extra.status) params.append('status', extra.status);
 
     const response = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/payments/${accountId}?${params}`, {
         withCredentials: true,

@@ -331,7 +331,11 @@ exports.ListBill = async (ownerId, month, year, apartmentId = null) => {
 //     }
 // };
 
-exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentId = null) => {
+/**
+ * opts.by: 'period' = กรองตามรอบบิล (เดือนของบิล) / 'paid' = กรองตามวันที่ชำระ (ค่าเดิม)
+ * opts.status: 'waiting' = เฉพาะรายการรอตรวจ "ทุกเดือน" (ไม่กรองเดือน) เรียงเก่าไปใหม่
+ */
+exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentId = null, opts = {}) => {
     try {
         const skip = (page - 1) * limit;
 
@@ -350,8 +354,11 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
             }
         ];
 
-        // Filter by date (เดือนนั้น ๆ)
-        if (from) {
+        const waitingOnly = opts.status === 'waiting';
+        const byPeriod = opts.by === 'period';
+
+        // Filter by date (เดือนนั้น ๆ) — เฉพาะโหมดวันที่ชำระ
+        if (from && !waitingOnly && !byPeriod) {
             const startDate = new Date(from);
             startDate.setDate(1);
             startDate.setHours(0, 0, 0, 0);
@@ -426,6 +433,15 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
         });
         pipeline.push({ $unwind: { path: '$bill', preserveNullAndEmptyArrays: false } });
 
+        // กรองตามรอบบิล (ปีในบิลเก็บเป็น พ.ศ. — รองรับ ค.ศ. ของข้อมูลเก่าด้วย)
+        if (from && byPeriod && !waitingOnly) {
+            const [y, m] = String(from).slice(0, 7).split('-').map(Number);
+            if (y && m) {
+                const ce = y > 2400 ? y - 543 : y;
+                pipeline.push({ $match: { 'bill.billingPeriod.month': m, 'bill.billingPeriod.year': { $in: [ce, ce + 543, String(ce), String(ce + 543)] } } });
+            }
+        }
+
         // Sort ก่อน Group เพื่อให้ $first คือ payment ล่าสุด
         pipeline.push({ $sort: { paymentDate: -1 } });
 
@@ -465,13 +481,19 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
                 }
             }
         });
-        // Sort bills by period
-        pipeline.push({
-            $sort: {
-                'bill.billingPeriod.year': -1,
-                'bill.billingPeriod.month': -1
-            }
-        });
+        if (waitingOnly) {
+            // รอตรวจ: ดูจากการชำระล่าสุดของบิล, เก่าสุดขึ้นก่อน (ต้องทำก่อน)
+            pipeline.push({ $match: { 'latestPayment.paymentStatus': { $in: ['waiting', 'pending'] } } });
+            pipeline.push({ $sort: { 'latestPayment.paymentDate': 1 } });
+        } else {
+            // Sort bills by period
+            pipeline.push({
+                $sort: {
+                    'bill.billingPeriod.year': -1,
+                    'bill.billingPeriod.month': -1
+                }
+            });
+        }
 
         // Count pipeline
         const countPipeline = [...pipeline, { $count: 'total' }];

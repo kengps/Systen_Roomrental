@@ -221,7 +221,7 @@ exports.Billing = handleRequestError(async (c) => {
 });
 exports.ListPayments = handleRequestError(async (c) => {
     const { accountId } = await c.req.param()
-    const { page, limit, from, apartmentId } = await c.req.query()
+    const { page, limit, from, apartmentId, by, status } = await c.req.query()
 
 
 
@@ -232,7 +232,7 @@ exports.ListPayments = handleRequestError(async (c) => {
         ownerId = accountId;
     }
 
-    const data = await getListPayments(ownerId, page, limit, from, apartmentId)
+    const data = await getListPayments(ownerId, Number(page) || 1, Number(limit) || 10, from, apartmentId, { by, status })
 
     return c.json({ status: 200, message: 'get payment successfully', data })
 

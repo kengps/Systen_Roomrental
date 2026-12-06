@@ -78,7 +78,7 @@ const css = `
 .pp-section-icon { width: 36px; height: 36px; border-radius: 10px; background: ${C.primarySoft}; color: ${C.primary}; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
 .pp-section-title { margin: 0; font-size: 16px; font-weight: 700; }
 .pp-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
-.pp-toolbar-month { display: flex; align-items: center; gap: 8px; }
+.pp-toolbar-month { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pp-toolbar-month label { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pp-toolbar-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .pp-table-scroll { overflow-x: auto; }
@@ -193,6 +193,8 @@ export default function PaymentsPage() {
     const [isNotifyAllLoading, setIsNotifyAllLoading] = useState(false);
     // แท็บสถานะ (ค่าเริ่มต้น = รอตรวจ เพราะเป็นงานที่ต้องทำก่อน)
     const [statusTab, setStatusTab] = useState('waiting');
+    // ดูตาม: รอบบิล (เดือนของบิล) หรือ วันที่ชำระ
+    const [filterBy, setFilterBy] = useState('period');
 
 
     const match = matchPath("/apartment/payment/:paymentId", pathname);
@@ -214,12 +216,21 @@ export default function PaymentsPage() {
 
 
     // --- API call with pagination and date filtering ---
-    const {data: apiData, isLoading, error, refetch} = useQuery({
-        queryKey: ['listpayment', accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId],
-        queryFn: () => getListPayments(accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId),
+    const {data: monthApi, isLoading: monthLoading, error, refetch: refetchMonth} = useQuery({
+        queryKey: ['listpayment', accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId, filterBy],
+        queryFn: () => getListPayments(accountId, currentPage, pageSize, fromDate, toDate, currentApartmentId, {by: filterBy}),
         enabled: !!accountId,
         keepPreviousData: true, // Keep previous data while loading new data
     });
+    // รอตรวจ: ทุกเดือน (ไม่ให้สลิปของบิลเดือนก่อนหลุดจากสายตา)
+    const {data: waitingApi, isLoading: waitingLoading, refetch: refetchWaiting} = useQuery({
+        queryKey: ['listpayment', accountId, 'waiting-all', currentApartmentId],
+        queryFn: () => getListPayments(accountId, 1, 300, null, null, currentApartmentId, {status: 'waiting'}),
+        enabled: !!accountId,
+    });
+    const apiData = statusTab === 'waiting' ? waitingApi : monthApi;
+    const isLoading = statusTab === 'waiting' ? waitingLoading : monthLoading;
+    const refetch = () => { refetchMonth(); refetchWaiting(); };
 
 
     const {data: dataBank} = useQuery({
@@ -312,8 +323,9 @@ export default function PaymentsPage() {
 
     // แล้วใน useEffect ก็เปลี่ยนเป็น
     useEffect(() => {
-        if (paymentId && apiData && apiData?.data?.listPayment?.length > 0) {
-            const foundBill = findBillById(paymentId, apiData?.data?.listPayment);
+        const allLists = [...(waitingApi?.data?.listPayment || []), ...(monthApi?.data?.listPayment || [])];
+        if (paymentId && allLists.length > 0) {
+            const foundBill = findBillById(paymentId, allLists);
 
             if (foundBill) {
                 setPaymentData(foundBill); // ใช้ transformed data ทั้งหมด
@@ -326,7 +338,7 @@ export default function PaymentsPage() {
             setPaymentData(null);
             setOpen(false);
         }
-    }, [paymentId, apiData, navigate]);
+    }, [paymentId, waitingApi, monthApi, navigate]);
 
     // เก็บ path ก่อนหน้าไว้ก่อนเปลี่ยนหน้า
     useEffect(() => {
@@ -967,7 +979,12 @@ export default function PaymentsPage() {
         return '-';
     };
     const inTab = (bill, tab) => tab === 'all' || (TAB_GROUP[tab] || []).includes(String(bill.paymentStatus || '').trim());
-    const tabCount = (tab) => filteredData.filter((b) => inTab(b, tab)).length;
+    // ตัวนับ: รอตรวจ = ทุกเดือน, แท็บอื่น = ตามเดือนที่เลือก
+    const rawList = (api) => api?.data?.listPayment || [];
+    const rawIn = (item, tab) => tab === 'all' || (TAB_GROUP[tab] || []).includes(String(item?.firstPayment?.paymentStatus || '').trim());
+    const tabCount = (tab) => tab === 'waiting'
+        ? rawList(waitingApi).length
+        : rawList(monthApi).filter((it) => rawIn(it, tab)).length;
     // รอตรวจ: เก่าสุดขึ้นก่อน (ต้องทำก่อน) / อื่นๆ: ล่าสุดขึ้นก่อน
     const shownPayments = filteredData
         .filter((b) => inTab(b, statusTab))
@@ -1017,9 +1034,16 @@ export default function PaymentsPage() {
 
                             {/* เลือกเดือน */}
                             <div className="pp-toolbar-month">
+                                <Segmented
+                                    size="middle"
+                                    value={filterBy}
+                                    onChange={(v) => { setFilterBy(v); setCurrentPage(1); }}
+                                    options={[{value: 'period', label: 'รอบบิล'}, {value: 'paid', label: 'วันที่ชำระ'}]}
+                                    aria-label="ดูตาม"
+                                />
                                 <label htmlFor="pp-month" className="pp-toolbar-label">
                                     <CalendarOutlined style={{color: C.primary, marginRight: '6px'}}/>
-                                    เลือกเดือน:
+                                    {filterBy === 'period' ? 'บิลเดือน:' : 'ชำระในเดือน:'}
                                 </label>
                                 <DatePicker
                                     id="pp-month"
@@ -1029,6 +1053,9 @@ export default function PaymentsPage() {
                                     format="MMMM BBBB"
                                     className="pp-datepicker"
                                 />
+                                {statusTab === 'waiting' && (
+                                    <span style={{fontSize: 12, color: C.muted}}>แท็บรอตรวจแสดงทุกเดือน</span>
+                                )}
                             </div>
 
                             {/* ปุ่มการทำงาน */}
@@ -1074,7 +1101,7 @@ export default function PaymentsPage() {
                                         {value: 'waiting', label: `รอตรวจ (${tabCount('waiting')})`},
                                         {value: 'completed', label: `ยืนยันแล้ว (${tabCount('completed')})`},
                                         {value: 'rejected', label: `ปฏิเสธ (${tabCount('rejected')})`},
-                                        {value: 'all', label: `ทั้งหมด (${filteredData.length})`},
+                                        {value: 'all', label: `ทั้งหมด (${tabCount('all')})`},
                                     ]}
                                 />
                             </div>
@@ -1085,7 +1112,7 @@ export default function PaymentsPage() {
                         ) : shownPayments.length === 0 ? (
                             <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description={statusTab === 'waiting' ? 'ไม่มีสลิปรอตรวจในเดือนนี้' : 'ไม่มีรายการ'}
+                                description={statusTab === 'waiting' ? 'ไม่มีสลิปรอตรวจ' : 'ไม่มีรายการในเดือนนี้'}
                             />
                         ) : (
                             <div className="pp-cards">

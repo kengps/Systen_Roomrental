@@ -131,7 +131,20 @@ function nameMatches(slipName, accountName) {
  * @returns {{ ok:boolean, blocking:string[], warnings:string[], receiverStatus:'match'|'other'|'mismatch'|'unknown' }}
  *  blocking = ห้ามอนุมัติ (ให้ปฏิเสธ) / warnings = อนุมัติได้แต่ควรดูให้แน่ใจ
  */
-function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billDate, usedByOtherBill = false, now = new Date() }) {
+/** วันแรกของรอบบิล (เวลาไทย) จาก billingPeriod { month, year(พ.ศ./ค.ศ.) } */
+function periodStartOf(bp) {
+    const m = Number(bp?.month), y0 = Number(bp?.year);
+    if (!m || !y0) return null;
+    const y = y0 > 2400 ? y0 - 543 : y0;
+    return new Date(Date.UTC(y, m - 1, 1) - 7 * 3600 * 1000);
+}
+const TH_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+/**
+ * วันโอนต้องไม่ก่อน "วันแรกของรอบบิล" (เผื่อ 1 วัน) — จ่ายก่อนออกบิล/ออกบิลย้อนหลังได้ตามจริง
+ * แต่สลิปเก่าข้ามเดือนจะถูกเตือน (ไม่มีรอบบิล → เทียบกับวันออกบิลแบบเดิม)
+ */
+function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billDate, billingPeriod, usedByOtherBill = false, now = new Date() }) {
     const blocking = [];
     const warnings = [];
     if (!slip || slip.success === false) {
@@ -185,9 +198,16 @@ function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billD
     // วันที่
     const t = slipTime(slip);
     if (t) {
-        const issued = billDate ? new Date(billDate) : null;
-        if (issued && !Number.isNaN(issued.getTime()) && t.getTime() < issued.getTime() - DAY_MS) {
-            warnings.push(`โอนวันที่ ${fmtDate(t)} ก่อนวันออกบิล (${fmtDate(issued)})`);
+        const pStart = periodStartOf(billingPeriod);
+        if (pStart) {
+            if (t.getTime() < pStart.getTime() - DAY_MS) {
+                warnings.push(`โอนวันที่ ${fmtDate(t)} ก่อนรอบบิล${TH_MONTHS[Number(billingPeriod.month)] ? `เดือน${TH_MONTHS[Number(billingPeriod.month)]}` : ''} (อาจเป็นสลิปเก่า)`);
+            }
+        } else {
+            const issued = billDate ? new Date(billDate) : null;
+            if (issued && !Number.isNaN(issued.getTime()) && t.getTime() < issued.getTime() - DAY_MS) {
+                warnings.push(`โอนวันที่ ${fmtDate(t)} ก่อนวันออกบิล (${fmtDate(issued)})`);
+            }
         }
         if (t.getTime() > now.getTime() + 10 * 60 * 1000) blocking.push('วันที่โอนบนสลิปอยู่ในอนาคต');
     }
@@ -195,4 +215,4 @@ function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billD
     return { ok: blocking.length === 0, blocking, warnings, receiverStatus };
 }
 
-module.exports = { evaluateSlip, accountMatches, slipTime, checkManualSlip, nameMatches };
+module.exports = { evaluateSlip, accountMatches, slipTime, checkManualSlip, nameMatches, periodStartOf };

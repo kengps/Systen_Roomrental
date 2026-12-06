@@ -92,7 +92,7 @@ async function autoVerifyPayment(payment) {
     const outstanding = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0) - (Number(bill.paidAmount) || 0);
     const existing = slip.transRef ? await SlipUpload.findOne({ transRef: slip.transRef }).select('_id').lean() : null;
     const usedByOtherBill = existing ? !!(await Bill.exists({ slip: existing._id, _id: { $ne: bill._id } })) : false;
-    const v = checkManualSlip({ slip, selectedBank: null, banks: bankList, expectedAmount: outstanding, billDate: bill.billDate, usedByOtherBill });
+    const v = checkManualSlip({ slip, selectedBank: null, banks: bankList, expectedAmount: outstanding, billDate: bill.billDate, billingPeriod: bill.billingPeriod, usedByOtherBill });
     if (!slip.transRef) v.warnings.push('ไม่พบเลขอ้างอิงรายการบนสลิป');
 
     // ใช้ไม่ได้แน่นอน (ไม่ใช่บัญชีของหอ / สลิปซ้ำ / จ่ายบิลให้บริษัทอื่น) → ปฏิเสธให้เลย ผู้เช่าส่งใหม่ได้ทันที

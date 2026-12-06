@@ -99,7 +99,7 @@ exports.checkSlip = async (c) => {
         if (bankId && mongoose.isValidObjectId(bankId)) bank = await mongoose.model('bank').findById(bankId).lean();
         if (!bank) bank = await findBankNumber(accountNumber);
         if (!bank) return c.json({ status: 404, message: 'ไม่พบบัญชีธนาคารที่เลือก กรุณาเลือกบัญชีใหม่' }, 404);
-        const billDoc = await Bill.findById(billId).select('apartment totalAmount penaltyAmount paidAmount billDate').lean();
+        const billDoc = await Bill.findById(billId).select('apartment totalAmount penaltyAmount paidAmount billDate billingPeriod').lean();
         if (billDoc?.apartment && bank.apartmentId && String(billDoc.apartment) !== String(bank.apartmentId)) {
             return c.json({ status: 400, message: 'บัญชีที่เลือกไม่ใช่บัญชีของหอนี้' }, 400);
         }
@@ -121,7 +121,7 @@ exports.checkSlip = async (c) => {
         const outstanding = (Number(billDoc?.totalAmount) || 0) + (Number(billDoc?.penaltyAmount) || 0) - (Number(billDoc?.paidAmount) || 0);
         const validation = checkManualSlip({
             slip: data, selectedBank: bank, banks: aptBanks, expectedAmount: outstanding,
-            billDate: billDoc?.billDate, usedByOtherBill,
+            billDate: billDoc?.billDate, billingPeriod: billDoc?.billingPeriod, usedByOtherBill,
         });
 
         // ขั้นตอนที่ 4 เก็บสลิปผูกกับบิล — เฉพาะที่ผ่าน (สลิปที่ไม่ใช่ของหอไม่ต้องจองเลขอ้างอิงไว้)
