@@ -11,7 +11,7 @@ const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const C = { ink: '#0F172A', line: '#E6E8F0', muted: '#5B6478', primary: '#4F46E5', soft: '#EEF0FF' };
 
 const css = `
-.pmm { font-family: ${FONT}; color: ${C.ink}; padding: clamp(12px, 3vw, 32px); max-width: 980px; margin: 0 auto; }
+.pmm { font-family: ${FONT}; color: ${C.ink}; padding: clamp(12px, 3vw, 32px); }
 .pmm-group { font-size: 13px; font-weight: 700; color: ${C.muted}; margin: 18px 0 10px; letter-spacing: .3px; }
 .pmm-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
 .pmm-mode { text-align: left; background: #fff; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px 18px; cursor: pointer;

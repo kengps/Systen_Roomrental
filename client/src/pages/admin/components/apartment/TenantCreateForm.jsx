@@ -90,7 +90,7 @@ export default function TenantCreateForm({ onSubmit }) {
   }
 
   return (
-    <Card style={{ maxWidth: 1100, margin: '0 auto' }} styles={{ body: { padding: 24 } }}>
+    <Card style={{ width: '100%' }} styles={{ body: { padding: 24 } }}>
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Title level={3} style={{ margin: 0 }}>เพิ่มข้อมูลผู้เช่า</Title>
         <Form layout="vertical" onFinish={handleSubmit(internalSubmit)}>

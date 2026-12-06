@@ -49,9 +49,7 @@ const theme = {
 
 const css = `
 .cr-page {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 24px;
+    padding: clamp(12px, 3vw, 32px);
     width: 100%;
     box-sizing: border-box;
     font-family: ${FONT};

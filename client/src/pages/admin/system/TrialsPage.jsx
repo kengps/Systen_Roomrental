@@ -69,10 +69,10 @@ export default function TrialsPage() {
     return (
         <ConfigProvider theme={{ token: { colorPrimary: '#4F46E5', borderRadius: 12, fontFamily: FONT } }}>
             <div style={{ padding: 'clamp(12px, 3vw, 32px)', fontFamily: FONT }}>
-                <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+                <div>
                     <PageHeader icon={<ExperimentOutlined />} title="หอทดลองใช้" subtitle="รายชื่อหอที่สมัครทดลองใช้ฟรี ต่ออายุ หรือเปลี่ยนเป็นลูกค้าจริง" />
                 </div>
-                <div style={{ maxWidth: 1200, margin: '0 auto', background: '#fff', border: '1px solid #E6E8F0', borderRadius: 20, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ background: '#fff', border: '1px solid #E6E8F0', borderRadius: 20, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontWeight: 600 }}>รายชื่อหอทดลองใช้</span>
                         <span>ต่ออายุครั้งละ <InputNumber min={1} max={365} value={days} onChange={(v) => setDays(v || 30)} style={{ width: 80 }} /> วัน</span>

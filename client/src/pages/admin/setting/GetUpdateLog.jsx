@@ -55,8 +55,8 @@ const theme = {
 };
 
 const css = `
-.gul-page { background:${C.page}; min-height:100vh; padding:32px 24px; font-family:${FONT}; }
-.gul-wrap { max-width:1400px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
+.gul-page { background:${C.page}; min-height:100vh; padding: clamp(12px, 3vw, 32px); font-family:${FONT}; }
+.gul-wrap { width:100%; display:flex; flex-direction:column; gap:20px; }
 
 .gul-banner { background:${C.ink}; border-radius:20px; padding:24px 28px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .gul-banner-icon { width:52px; height:52px; border-radius:14px; background:${C.raised}; color:${C.onDarkIcon}; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0; }

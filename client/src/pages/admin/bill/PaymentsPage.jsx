@@ -65,8 +65,8 @@ const theme = {
 };
 
 const css = `
-.pp-root { background: ${C.page}; min-height: 100vh; padding: 24px 16px 48px; font-family: ${FONT}; color: ${C.ink}; }
-.pp-wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.pp-root { background: ${C.page}; min-height: 100vh; padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 48px; font-family: ${FONT}; color: ${C.ink}; }
+.pp-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
 .pp-banner { background: ${C.ink}; border-radius: 20px; padding: 24px 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .pp-banner-icon { width: 52px; height: 52px; border-radius: 10px; background: ${C.raised}; color: ${C.onInkIcon}; display: flex; align-items: center; justify-content: center; font-size: 24px; flex: none; }
 .pp-banner-text { flex: 1 1 240px; min-width: 0; }

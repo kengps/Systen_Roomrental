@@ -275,7 +275,7 @@ export default function NotificationsPage() {
     const [tab, setTab] = useState('settings');
 
     return (
-        <div style={{ padding: 'clamp(12px, 3vw, 32px)', maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ padding: 'clamp(12px, 3vw, 32px)' }}>
             <PageHeader
                 icon={<BellOutlined />}
                 title="แจ้งเตือน (Telegram / LINE)"

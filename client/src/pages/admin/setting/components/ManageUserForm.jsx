@@ -83,9 +83,9 @@ const theme = {
 const css = `
 .mu-root {
     background: ${C.page}; min-height: 100vh;
-    padding: 24px 16px 56px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
+    padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 56px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
 }
-.mu-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.mu-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
 
 .mu-stats {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;

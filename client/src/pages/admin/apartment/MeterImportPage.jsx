@@ -27,7 +27,7 @@ const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', '�
 
 const css = `
 .mi-page { background: ${C.page}; min-height: 100%; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; }
-.mi-wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.mi-wrap { width: 100%; display: flex; flex-direction: column; gap: 16px; }
 .mi-card { background: #fff; border: 1px solid ${C.line}; border-radius: 20px; padding: clamp(16px, 2.5vw, 24px); display: flex; flex-direction: column; gap: 14px; }
 .mi-h { margin: 0; font-size: 22px; font-weight: 700; display: flex; gap: 10px; align-items: center; }
 .mi-sub { margin: 0; color: ${C.muted}; font-size: 14px; line-height: 1.6; }

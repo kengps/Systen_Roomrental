@@ -79,9 +79,9 @@ const theme = {
 const css = `
 .tm-root {
     background: ${C.page}; min-height: 100vh;
-    padding: 24px 16px 56px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
+    padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 56px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
 }
-.tm-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.tm-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
 
 /* Banner */
 .tm-banner {

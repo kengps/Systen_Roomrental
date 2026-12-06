@@ -60,7 +60,7 @@ const theme = {
 
 const css = `
 .bt-page {
-    max-width: 1200px; margin: 0 auto; padding: 24px; width: 100%; min-height: 100vh;
+    padding: clamp(12px, 3vw, 32px); width: 100%; min-height: 100vh;
     box-sizing: border-box; font-family: ${FONT}; color: ${C.ink}; background: ${C.page};
 }
 .bt-stack { display: flex; flex-direction: column; gap: 20px; }

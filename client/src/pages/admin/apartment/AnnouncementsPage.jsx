@@ -189,7 +189,7 @@ export default function AnnouncementsPage() {
     ];
 
     return (
-        <div style={{ padding: 'clamp(12px, 3vw, 32px)', maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ padding: 'clamp(12px, 3vw, 32px)' }}>
             <PageHeader
                 icon={<NotificationOutlined />}
                 title="ประกาศ"

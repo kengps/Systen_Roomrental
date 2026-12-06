@@ -113,9 +113,9 @@ const BillingPolicyNote = ({ current = {}, saved = {} }) => {
 const css = `
 .sa-page {
     background: ${C.page}; min-height: 100vh;
-    padding: 24px 16px 64px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
+    padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 64px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
 }
-.sa-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.sa-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
 
 /* Header Banner */
 .sa-banner {

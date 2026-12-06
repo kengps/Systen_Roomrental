@@ -73,9 +73,9 @@ const theme = {
 const css = `
 .bk-root {
     min-height: 100vh; width: 100%; box-sizing: border-box;
-    padding: 24px 16px 56px; font-family: ${FONT}; color: ${C.ink}; background: ${C.page};
+    padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 56px; font-family: ${FONT}; color: ${C.ink}; background: ${C.page};
 }
-.bk-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.bk-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
 
 /* Hero Banner */
 .bk-banner {

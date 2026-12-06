@@ -80,7 +80,7 @@ const periodToDayjs = (p) => {
 // responsive อยู่ใน CSS แทน window.innerWidth (ไม่ต้อง re-render ตอน resize)
 const css = `
 .bf-page { background: ${C.page}; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; }
-.bf-wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.bf-wrap { width: 100%; display: flex; flex-direction: column; gap: 24px; }
 .bf-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .bf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .bf-sticky { position: sticky; top: 24px; }
