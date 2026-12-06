@@ -334,6 +334,7 @@ const PaymentDrawerAdmin = ({
     const [modalVisible, setModalVisible] = useState(false);
     const [modalVisibleCancel, setModalVisibleCancel] = useState(false);
     const [feeBill, setFeeBill] = useState(null);
+    const [checking, setChecking] = useState(false);
     const queryClient = useQueryClient();
     const billOf = paymentData?.billId;
     const feeNow = Number(billOf?.penaltyAmount) || 0;
@@ -426,14 +427,23 @@ const PaymentDrawerAdmin = ({
     );
 
     const checkSlipButton = (
-        <Button
-            disabled={!selectedBank}
-            type="primary"
-            block
-            onClick={() => handleCheckSlip(paymentData)}
-        >
-            ตรวจสอบสลิปการโอน
-        </Button>
+        <>
+            <Button
+                disabled={!selectedBank}
+                type="primary"
+                block
+                loading={checking}
+                onClick={async () => {
+                    setChecking(true);
+                    try { await handleCheckSlip(paymentData); } finally { setChecking(false); }
+                }}
+            >
+                {checking ? 'กำลังตรวจสลิปกับธนาคาร…' : 'ตรวจสอบสลิปการโอน'}
+            </Button>
+            {!selectedBank && (
+                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>เลือกบัญชีที่ได้รับโอนก่อน</Text>
+            )}
+        </>
     );
 
     return (

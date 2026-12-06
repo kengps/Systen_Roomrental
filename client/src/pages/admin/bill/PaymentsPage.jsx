@@ -12,7 +12,7 @@ import {
     UnorderedListOutlined
 } from '@ant-design/icons';
 import {useQuery} from '@tanstack/react-query';
-import {Button, ConfigProvider, DatePicker, Empty, Pagination, Segmented, Space, Spin, Table, Tooltip, Typography} from 'antd';
+import {Button, ConfigProvider, DatePicker, Empty, Pagination, Segmented, Space, Spin, Table, Tooltip, Typography, message} from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
 import buddhistEra from 'dayjs/plugin/buddhistEra';
@@ -634,16 +634,23 @@ export default function PaymentsPage() {
             }
 
 
+            if (!values.attachments) throw new Error('รายการนี้ไม่มีรูปสลิปแนบมา')
+            setSlipResult(null)
             const res = await checkSlip(values)
 
-            if (res.status === 201) {
+            if (res.status === 201 && res.slip) {
                 setSlipResult(res.slip)
+                message.success('ตรวจสลิปเสร็จแล้ว ดูผลด้านล่าง')
+            } else {
+                throw new Error(res?.message || 'ตรวจสลิปไม่สำเร็จ')
             }
 
         } catch (error) {
-            console.log(`⩇⩇:⩇⩇🚨 ~ error :`, error);
-
-
+            Swal.fire({
+                icon: 'error',
+                title: 'ตรวจสลิปไม่สำเร็จ',
+                text: error?.response?.data?.message || error?.message || 'กรุณาลองใหม่อีกครั้ง',
+            })
         }
 
     }
