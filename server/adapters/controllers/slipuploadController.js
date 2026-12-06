@@ -12,6 +12,7 @@ const { sendError } = require("../../frameworks/webserver/utils/responseMessage"
 const { findBankNumber } = require("../repositories/apartment");
 const Tenant = require("../../frameworks/database/mongoDB/models/tenant");
 const { findOwner } = require("../repositories/register");
+const { SubmitLogs } = require("../repositories/logactions/logactionsRepository");
 
 
 
@@ -121,6 +122,7 @@ exports.checkSlip = async (c) => {
             { $set: { slip: slip._id } }
         );
 
+        // บันทึกประวัติไม่สำเร็จไม่ควรทำให้ผลตรวจสลิปหาย
         await SubmitLogs(
             {
                 ipAddress: 0 || '',
@@ -128,7 +130,7 @@ exports.checkSlip = async (c) => {
                 actor: accountId,
                 details: slip
             }
-        )
+        ).catch(() => {})
 
 
 
