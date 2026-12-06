@@ -86,6 +86,29 @@ export const confirmPayment = async (value) => {
 
 };
 
+// ยกเลิกการยืนยันการชำระ (เฉพาะเจ้าของหอ) — server ตอบ status ใน body
+export const reversePayment = async (paymentId, reason) => {
+    const token = getToken();
+    const res = await axios.post(`${import.meta.env.VITE_REACT_APP_API}/payments/${paymentId}/reverse`, { reason }, {
+        withCredentials: true,
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+    }).catch((e) => { if (e?.response?.data?.message) e.message = e.response.data.message; throw e; });
+    if (res?.data && Number(res.data.status) >= 400) throw new Error(res.data.message || 'ยกเลิกไม่สำเร็จ');
+    return res.data;
+};
+
+// ตรวจลายเซ็นบิล (ไม่ระบุหอ = ทั้งระบบ สำหรับ Developer)
+export const scanBillIntegrity = async (apartmentId) => {
+    const token = getToken();
+    const res = await axios.get(`${import.meta.env.VITE_REACT_APP_API}/bill-integrity`, {
+        params: apartmentId ? { apartmentId } : {},
+        withCredentials: true,
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+    }).catch((e) => { if (e?.response?.data?.message) e.message = e.response.data.message; throw e; });
+    if (res?.data && Number(res.data.status) >= 400) throw new Error(res.data.message || 'ตรวจไม่สำเร็จ');
+    return res.data?.data;
+};
+
 export const canclePayment = async (value) => {
 
     const response = await axios.patch(`${import.meta.env.VITE_REACT_APP_API}/payments/cancel/${value.paymentId}`, value)

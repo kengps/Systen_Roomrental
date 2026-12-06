@@ -30,6 +30,7 @@ const TrialsPage = React.lazy(() => import("./pages/admin/system/TrialsPage"));
 const NotificationsPage = React.lazy(() => import("./pages/admin/apartment/NotificationsPage"));
 const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/AnnouncementsPage"));
 const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
+const BillIntegrityPage = React.lazy(() => import("./pages/admin/system/BillIntegrityPage"));
 const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
 const PaymentMethodsPage = React.lazy(() => import("./pages/admin/apartment/PaymentMethodsPage"));
 const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
@@ -82,6 +83,7 @@ const adminRouteConfig = [
     { path: 'meters', title: 'meters', element: MetersPages },
     { path: 'meterImport', title: 'meterImport', element: MeterImportPage },
     { path: 'trials', title: 'trials', element: TrialsPage },
+    { path: 'billIntegrity', title: 'billIntegrity', element: BillIntegrityPage },
     { path: 'notifications', title: 'notifications', element: NotificationsPage },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'repairs', title: 'repairs', element: RepairsPage },

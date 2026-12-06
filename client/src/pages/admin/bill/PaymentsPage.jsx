@@ -298,6 +298,9 @@ export default function PaymentsPage() {
             paymentDate: item?.firstPayment?.paymentDate,
             paymentMethod: item?.firstPayment?.paymentMethod === 'transfer' ? 'โอนผ่านธนาคาร' : 'เงินสด',
             paymentStatus: item?.firstPayment?.paymentStatus,
+                integrityStatus: item?.bill?.integrityStatus,
+                confirmedBy: item?.firstPayment?.confirmedBy ? {name: item.firstPayment.confirmedByName, auto: !!item.firstPayment.confirmedAuto, at: item.firstPayment.confirmedAt} : null,
+                reversal: item?.firstPayment?.reversal || null,
             slipCheck: item?.firstPayment?.slipCheck,
             status: 'unprinted',
             tenantInfo: {
@@ -399,6 +402,9 @@ export default function PaymentsPage() {
                 paymentDate: item?.firstPayment?.paymentDate,
                 paymentMethod: item?.firstPayment?.paymentMethod === 'transfer' ? 'โอนผ่านธนาคาร' : 'เงินสด',
                 paymentStatus: item?.firstPayment?.paymentStatus,
+                integrityStatus: item?.bill?.integrityStatus,
+                confirmedBy: item?.firstPayment?.confirmedBy ? {name: item.firstPayment.confirmedByName, auto: !!item.firstPayment.confirmedAuto, at: item.firstPayment.confirmedAt} : null,
+                reversal: item?.firstPayment?.reversal || null,
                 status: 'unprinted',
                 tenantInfo: {
                     id: item?.firstPayment?.tenant._id,
@@ -417,6 +423,7 @@ export default function PaymentsPage() {
                 }],
                 totalAmount: item?.firstPayment?.totalAmount,
                 attachments: item?.firstPayment?.attachments,
+                slipCheck: item?.firstPayment?.slipCheck,
                 partialPayments: linePartialPayments
 
             };
@@ -963,11 +970,12 @@ export default function PaymentsPage() {
         refunded: {tone: 'neutral', label: 'คืนเงินแล้ว', icon: <RedoOutlined/>},
         outstanding: {tone: 'bad', label: 'ค้างชำระ', icon: <CloseCircleOutlined/>},
         rejected: {tone: 'bad', label: 'ปฏิเสธการชำระ', icon: <CloseCircleOutlined/>},
+        reversed: {tone: 'bad', label: 'ยกเลิกการยืนยันแล้ว', icon: <RedoOutlined/>},
     };
     const TAB_GROUP = {
         waiting: ['waiting', 'pending'],
         completed: ['completed'],
-        rejected: ['rejected', 'failed', 'cancelled'],
+        rejected: ['rejected', 'failed', 'cancelled', 'reversed'],
     };
     // รอบบิล: ใช้ billingPeriod จากบิลโดยตรง (เดิม parse จากข้อความ description ซึ่งรูปแบบไม่ตรง → "ไม่ระบุ")
     const TH_MONTHS = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -1139,6 +1147,9 @@ export default function PaymentsPage() {
                                                 <span className="pp-card-row" style={{alignItems: 'flex-end'}}>
                                                     <span style={{display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: C.muted}}>
                                                         <span>บิล {periodLabel(record)}</span>
+                                                        {record.integrityStatus === 'mismatch' && (
+                                                            <span style={{color: '#B91C1C', fontWeight: 700}}>⚠ บิลถูกแก้ไขนอกระบบ</span>
+                                                        )}
                                                         <span>{dayjs(record.paymentDate).locale('th').format('D MMM BB HH:mm น.')}</span>
                                                     </span>
                                                     <span style={{fontSize: 20, fontWeight: 700}}>

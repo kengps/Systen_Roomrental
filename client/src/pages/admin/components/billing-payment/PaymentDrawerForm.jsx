@@ -5,11 +5,13 @@
     PictureOutlined,
     ScanOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, ConfigProvider, Descriptions, Drawer, Image, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, ConfigProvider, Descriptions, Drawer, Image, Input, Modal, Select, Space, Table, Typography } from "antd";
+import dayjsLib from "dayjs";
+import persistMiddleware from "../../../../service/zustand/middleware/persistMiddleware";
 import FlexiblePaymentModal from './FlexiblePaymentModal';
 import { useState } from 'react';
 import FlexiblePaymentCancelModal from './DescriptionCancelModel';
-import { canclePayment, confirmPayment } from '../../../../service/api/bill';
+import { canclePayment, confirmPayment, reversePayment } from '../../../../service/api/bill';
 import Swal from 'sweetalert2';
 import PaymentHistory from '../../../member/components/paments/PaymentHistory';
 import { useQueryClient } from '@tanstack/react-query';
@@ -136,6 +138,8 @@ const partialStatus = (status) => {
     switch (status) {
         case 'approved': return { tone: 'ok', text: 'อนุมัติแล้ว' };
         case 'rejected': return { tone: 'bad', text: 'ปฏิเสธ' };
+        case 'reversed': return { tone: 'bad', text: 'ยกเลิกการยืนยัน' };
+        case 'completed': return { tone: 'ok', text: 'ยืนยันแล้ว' };
         case 'pending': return { tone: 'warn', text: 'รอการอนุมัติ' };
         default: return { tone: 'neutral', text: 'ไม่ทราบสถานะ' };
     }
@@ -390,6 +394,31 @@ const PaymentDrawerAdmin = ({
     const [modalVisibleCancel, setModalVisibleCancel] = useState(false);
     const [feeBill, setFeeBill] = useState(null);
     const [checking, setChecking] = useState(false);
+    const [reverseOpen, setReverseOpen] = useState(false);
+    const [reverseReason, setReverseReason] = useState('');
+    const [reversing, setReversing] = useState(false);
+    const { user } = persistMiddleware();
+    const myRole = String(user?.userPayLoad?.user?.role || '').trim();
+    const canReverse = ['Owner', 'Developer'].includes(myRole);
+    const confirmedStatus = ['completed', 'outstanding'].includes(String(paymentData?.paymentStatus || '').trim());
+
+    const doReverse = async () => {
+        const reason = reverseReason.trim();
+        if (reason.length < 3) return;
+        setReversing(true);
+        try {
+            const res = await reversePayment(paymentData.paymentId, reason);
+            setReverseOpen(false);
+            setReverseReason('');
+            Swal.fire({ icon: 'success', title: 'ยกเลิกการยืนยันแล้ว', text: `ย้อนยอด ${Number(res.amount || 0).toLocaleString('th-TH')} บาท ออกจากบิล และแจ้งผู้เช่าแล้ว`, timer: 2500, showConfirmButton: false });
+            queryClient.invalidateQueries({ queryKey: ['listpayment'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'ยกเลิกไม่สำเร็จ', text: e?.message || 'กรุณาลองใหม่อีกครั้ง' });
+        } finally {
+            setReversing(false);
+        }
+    };
     const queryClient = useQueryClient();
     const billOf = paymentData?.billId;
     const feeNow = Number(billOf?.penaltyAmount) || 0;
@@ -409,9 +438,9 @@ const PaymentDrawerAdmin = ({
         sender: { displayName: sc.senderName, account: { value: sc.senderAccount } },
         receiver: { displayName: sc.receiverName, account: { value: sc.receiverAccount } },
         validation: {
-            ok: sc.status !== 'rejected',
-            blocking: sc.status === 'rejected' ? (sc.reasons || []) : [],
-            warnings: sc.status === 'review' ? (sc.reasons || []) : [],
+            ok: sc.status !== 'rejected' && !sc.tampered,
+            blocking: sc.status === 'rejected' || sc.tampered ? (sc.reasons || []) : [],
+            warnings: sc.status === 'review' && !sc.tampered ? (sc.reasons || []) : [],
         },
     } : null;
     const shownResult = slipResult || autoResult;
@@ -492,7 +521,7 @@ const PaymentDrawerAdmin = ({
         }
     };
 
-    const isCompletedOrRejected = ['completed', 'rejected', 'outstanding'].includes(paymentData?.paymentStatus);
+    const isCompletedOrRejected = ['completed', 'rejected', 'outstanding', 'reversed'].includes(String(paymentData?.paymentStatus || '').trim());
 
     const bankSelect = (
         <Select
@@ -576,7 +605,36 @@ const PaymentDrawerAdmin = ({
                         </Descriptions>
                     </Section>
 
+                    {paymentData?.integrityStatus === 'mismatch' && (
+                        <Alert
+                            type="error"
+                            showIcon
+                            message="บิลนี้ถูกแก้ไขนอกระบบ"
+                            description="ยอดหรือรายการในบิลไม่ตรงกับตอนออกบิล ระบบระงับการยืนยันการชำระของบิลนี้ไว้ ตรวจสอบบิล แล้วดึงกลับมาแก้ไขผ่านระบบ (ระบบแจ้งเตือนคุณไว้แล้ว)"
+                        />
+                    )}
                     <SlipCheckBanner slipCheck={paymentData?.slipCheck} />
+                    {confirmedStatus && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+                            background: '#fff', border: '1px solid #E6E8F0', borderRadius: 16, padding: '12px 16px' }}>
+                            <span style={{ fontSize: 14 }}>
+                                ยืนยันโดย{' '}
+                                <b>{paymentData?.confirmedBy?.auto ? 'ระบบตรวจสลิปอัตโนมัติ' : (paymentData?.confirmedBy?.name || 'ไม่ทราบ (รายการเก่า)')}</b>
+                                {paymentData?.confirmedBy?.at ? ` · ${dayjsLib(paymentData.confirmedBy.at).format('DD/MM/YYYY HH:mm')}` : ''}
+                            </span>
+                            {canReverse && (
+                                <Button danger onClick={() => setReverseOpen(true)}>ยกเลิกการยืนยัน</Button>
+                            )}
+                        </div>
+                    )}
+                    {String(paymentData?.paymentStatus || '').trim() === 'reversed' && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            message="ยกเลิกการยืนยันการชำระแล้ว"
+                            description={`${paymentData?.reversal?.reason || ''}${paymentData?.reversal?.at ? ` · ${dayjsLib(paymentData.reversal.at).format('DD/MM/YYYY HH:mm')}` : ''}${paymentData?.reversal?.amount != null ? ` · ย้อนยอด ${Number(paymentData.reversal.amount).toLocaleString('th-TH')} บาท` : ''}`}
+                        />
+                    )}
 
                     {canAdjustFee && (
                         <div className="pda-pay-row" style={{ background: C.warnBg, color: C.warnFg, borderRadius: 16, padding: '12px 16px', flexWrap: 'wrap', gap: 8 }}>
@@ -744,6 +802,28 @@ const PaymentDrawerAdmin = ({
                         </>
                     )}
                 </div>
+
+                <Modal
+                    open={reverseOpen}
+                    title="ยกเลิกการยืนยันการชำระ"
+                    okText="ยกเลิกการยืนยัน"
+                    cancelText="ไม่"
+                    okButtonProps={{ danger: true, disabled: reverseReason.trim().length < 3, loading: reversing }}
+                    onOk={doReverse}
+                    onCancel={() => setReverseOpen(false)}
+                    destroyOnClose
+                >
+                    <Space direction="vertical" style={{ width: '100%' }}>
+                        <Text>ยอดที่ยืนยันไว้จะถูกหักออกจากบิล บิลกลับเป็น "ค้างชำระ" (ค่าปรับเดินต่อตามวันครบกำหนด) และแจ้งผู้เช่า รายการนี้จะถูกเก็บไว้เป็นประวัติ ไม่ถูกลบ</Text>
+                        <Input.TextArea
+                            rows={3}
+                            maxLength={300}
+                            value={reverseReason}
+                            onChange={(e) => setReverseReason(e.target.value)}
+                            placeholder="เหตุผล เช่น ยืนยันผิดคน / เงินไม่เข้าบัญชีจริง / สงสัยทุจริต"
+                        />
+                    </Space>
+                </Modal>
 
                 <LateFeeAdjustModal
                     bill={feeBill}

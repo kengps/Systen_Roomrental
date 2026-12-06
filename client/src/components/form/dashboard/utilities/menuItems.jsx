@@ -58,6 +58,7 @@ export const developerMenuGroup = {
     key: 'grp-dev', type: 'group', label: 'Developer',
     children: [
         { key: 'trials', icon: <UserOutlined />, label: 'หอทดลองใช้', path: '/system/trials' },
+        { key: 'billIntegrity', icon: <SettingOutlined />, label: 'ตรวจความถูกต้องของบิล', path: '/system/billIntegrity' },
     ],
 };
 
