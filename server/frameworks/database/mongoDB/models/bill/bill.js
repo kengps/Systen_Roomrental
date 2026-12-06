@@ -260,6 +260,13 @@ const BillSchema = new Schema({
         enum: ['noting', 'waiting'],
         default: 'noting'
     },
+    // ลายเซ็นข้อมูลสำคัญของบิล (adapters/services/billIntegrity.js) — กันการแก้ยอดในฐานข้อมูลโดยตรง
+    integrity: {
+        sig: String,
+        v: Number,
+        signedAt: Date,
+        backfilled: Boolean,
+    },
 
     // ข้อมูลเพิ่มเติม
     notes: {
@@ -346,8 +353,20 @@ const PaymentSchema = new Schema({
     },
     paymentStatus: {
         type: String,
-        enum: ['pending', 'waiting', 'outstanding ', 'rejected', 'cancelled', 'completed', 'failed', 'refunded'],
+        // reversed = เจ้าของหอยกเลิกการยืนยันการชำระ (ย้อนยอดออกจากบิลแล้ว)
+        enum: ['pending', 'waiting', 'outstanding ', 'outstanding', 'rejected', 'cancelled', 'completed', 'failed', 'refunded', 'reversed'],
         default: 'completed'
+    },
+    // ใครยืนยันการชำระ (บัญชีผู้ใช้ / ระบบตรวจสลิปอัตโนมัติ)
+    confirmedBy: String,
+    confirmedAt: Date,
+    confirmedAuto: Boolean,
+    // ยกเลิกการยืนยัน (ย้อนบิล)
+    reversal: {
+        at: Date,
+        by: String,
+        reason: String,
+        amount: Number,
     },
 
     // รายละเอียดการชำระ
@@ -406,6 +425,7 @@ const PaymentSchema = new Schema({
         transTime: String,
         sendingBank: String,
         receivingBank: String,
+        tampered: Boolean, // บิลถูกแก้นอกระบบ (ลายเซ็นไม่ตรง) → ห้ามอนุมัติ
     },
 
     // Audit fields

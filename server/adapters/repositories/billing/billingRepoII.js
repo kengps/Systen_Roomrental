@@ -510,6 +510,23 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
         const total = countResult.length > 0 ? countResult[0].total : 0;
         const totalPages = Math.ceil(total / limit);
 
+        // ตรวจลายเซ็นบิล + ชื่อผู้ยืนยันการชำระ
+        try {
+            const integrity = require('../../services/billIntegrity');
+            const ids = result.map((e) => e.bill?._id).filter(Boolean);
+            const full = await Bill.find({ _id: { $in: ids } }).select('apartment tenant billingPeriod dueDate items totalAmount lateFeePolicy lateFeeOverride integrity').lean();
+            const st = new Map(full.map((b) => [String(b._id), integrity.verify(b)]));
+            const confirmers = [...new Set(result.map((e) => e.latestPayment?.confirmedBy).filter((x) => x && mongoose.isValidObjectId(x)))];
+            const accs = confirmers.length ? await mongoose.connection.collection('accounts').find({ _id: { $in: confirmers.map((x) => new mongoose.Types.ObjectId(x)) } }).project({ username: 1 }).toArray() : [];
+            const names = new Map(accs.map((a) => [String(a._id), a.username]));
+            for (const e of result) {
+                if (e.bill) e.bill.integrityStatus = st.get(String(e.bill._id)) || 'unsigned';
+                if (e.latestPayment?.confirmedBy) e.latestPayment.confirmedByName = names.get(String(e.latestPayment.confirmedBy)) || null;
+            }
+        } catch (err) {
+            console.error('payments integrity/confirmer:', err.message);
+        }
+
         return {
             listPayment: result.map(entry => ({
                 bill: entry.bill,
@@ -629,7 +646,10 @@ exports.confirmBillAndPayment = async (
                     $set: {
                         paymentStatus: "completed",
                         isConfirm: true,
-                        paidAmount: paymentAmount
+                        paidAmount: paymentAmount,
+                        confirmedBy: String(accountId || ''),
+                        confirmedAt: new Date(),
+                        confirmedAuto: /^ยืนยันอัตโนมัติ/.test(String(description || '')),
                     }
                 },
                 { new: true, session }
@@ -684,7 +704,10 @@ exports.confirmBillAndPayment = async (
                     },
                     $set: {
                         paymentStatus: "outstanding",
-                        updatedAt: new Date()
+                        updatedAt: new Date(),
+                        confirmedBy: String(accountId || ''),
+                        confirmedAt: new Date(),
+                        confirmedAuto: /^ยืนยันอัตโนมัติ/.test(String(description || '')),
                     }
                 },
                 { new: true, session }
@@ -773,3 +796,54 @@ exports.cancelPayment = async (
     }
 };
 
+
+
+/**
+ * ยกเลิกการยืนยันการชำระ (ย้อนบิล) — ใช้เมื่อยืนยันผิด / เงินไม่เข้าจริง / สงสัยทุจริต
+ * - การชำระ → reversed (ไม่ลบ เก็บว่าใคร เมื่อไร เพราะอะไร), เลขอ้างอิงสลิปยังกันใช้ซ้ำ
+ * - บิล: หักยอดที่ชำระออก → "ค้างชำระ"/"ชำระบางส่วน" ค่าปรับกลับมาเดินตามวันครบกำหนด
+ */
+exports.reversePayment = async (paymentId, accountId, reason) => {
+    const payment = await Payment.findOne({ paymentId }).lean();
+    if (!payment) return { success: false, status: 404, error: 'ไม่พบรายการชำระ' };
+    const st = String(payment.paymentStatus || '').trim();
+    if (!['completed', 'outstanding'].includes(st)) return { success: false, status: 409, error: 'ยกเลิกได้เฉพาะรายการที่ยืนยันแล้ว' };
+    const amount = Math.max(0, Number(payment.paidAmount) || 0);
+
+    const session = await Bill.startSession();
+    session.startTransaction();
+    try {
+        const now = new Date();
+        const p = await Payment.findOneAndUpdate(
+            { _id: payment._id, paymentStatus: payment.paymentStatus },
+            { $set: { paymentStatus: 'reversed', isConfirm: false, reversal: { at: now, by: String(accountId || ''), reason, amount } } },
+            { new: true, session }
+        ).populate('tenant');
+        if (!p) throw Object.assign(new Error('สถานะรายการเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่'), { status: 409 });
+
+        const bill = await Bill.findById(payment.bill).session(session).lean();
+        if (!bill) throw Object.assign(new Error('ไม่พบบิล'), { status: 404 });
+        const newPaid = Math.max(0, Math.round(((Number(bill.paidAmount) || 0) - amount) * 100) / 100);
+        const billStatus = newPaid > 0 ? 'outstanding' : 'unpaid';
+        const updatedBill = await Bill.findOneAndUpdate(
+            { _id: bill._id },
+            {
+                $set: { paidAmount: newPaid, status: billStatus, isCheckPayment: 'noting', excess: 0 },
+                $push: {
+                    paymentHistory: {
+                        updatedAt: now, updatedBy: String(accountId || ''), amount: -amount, paymentId,
+                        paymentMethod: 'reversed', note: `ยกเลิกการยืนยันการชำระ: ${reason}`, remainingAmount: undefined,
+                    },
+                },
+            },
+            { new: true, session }
+        );
+        await session.commitTransaction();
+        session.endSession();
+        return { success: true, amount, updatedBill, updatedPayment: p };
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        return { success: false, status: error.status || 500, error: error.message };
+    }
+};

@@ -2,7 +2,9 @@
 const { NotificationService } = require("../../frameworks/database/mongoDB/models/apartments/notifications")
 const { handleRequestError } = require("../../frameworks/webserver/utils/HOCHandelRequest")
 const { getDataBillingRepo, BillingCategory, BillSave, updateMeter, updateMeterHistory } = require("../repositories/billing/billingRepo")
-const { ListBill, getListPayments, confirmBillAndPayment, cancelPayment } = require("../repositories/billing/billingRepoII")
+const { ListBill, getListPayments, confirmBillAndPayment, cancelPayment, reversePayment } = require("../repositories/billing/billingRepoII")
+const billIntegrity = require("../services/billIntegrity")
+const { loadAccount } = require("../../frameworks/webserver/middleware/scope")
 const { SubmitLogs } = require("../repositories/logactions/logactionsRepository")
 const { NotificationsRepository } = require("../repositories/noti")
 const { findOwner } = require("../repositories/register")
@@ -156,6 +158,9 @@ exports.addBilling = handleRequestError(async (c) => {
 
         //await updateMeterHistory(ownerId,accountId, tenantId, billingPeriod,utilityCharges);
 
+        // เซ็นบิลทันทีหลังออก (กันการแก้ยอดในฐานข้อมูลโดยตรง)
+        await billIntegrity.signBill(saveBill._id).catch((e) => console.error('signBill:', e.message))
+
         const populatedBill = await saveBill.populate(['apartment', 'tenant'])
 
 
@@ -260,6 +265,11 @@ exports.confirmPayments = handleRequestError(async (c) => {
     if (String(bill.status || '').trim() === 'cancelled') {
         return c.json({ status: 409, message: 'บิลนี้ถูกยกเลิกแล้ว' }, 409)
     }
+    // บิลถูกแก้นอกระบบ (ลายเซ็นไม่ตรง) → ห้ามยืนยัน + แจ้งเจ้าของหอ
+    if (billIntegrity.verify(bill) === 'mismatch') {
+        await billIntegrity.alertTamper(bill, 'ยืนยันการชำระ')
+        return c.json({ status: 409, message: billIntegrity.TAMPER_MESSAGE }, 409)
+    }
     const outstanding = (Number(bill.totalAmount) || 0) + (Number(bill.penaltyAmount) || 0) - (Number(bill.paidAmount) || 0)
     const remainingAfter = outstanding - paymentAmount
     const isFullPayment = remainingAfter <= 0
@@ -275,6 +285,29 @@ exports.confirmPayments = handleRequestError(async (c) => {
 
 
     await NotificationService.paymentConfirmed(result, paymentAmount)
+
+    // staff ยืนยัน (ไม่ใช่เจ้าของหอเอง) → แจ้งเจ้าของหอให้รู้ทุกครั้ง
+    try {
+        const apt = await ApartmentSchemaModel.findById(bill.apartment).select('owner').lean()
+        if (result?.success && apt?.owner && String(apt.owner) !== String(accountId)) {
+            const who = await loadAccount(c)
+            await NotificationService.create({
+                type: 'payment_confirmed',
+                recipient: { userId: apt.owner, tenantId: bill.tenant, userType: 'Owner' },
+                relatedData: { bill: bill._id, billId: bill.billId, apartmentId: bill.apartment, amount: paymentAmount },
+                message: {
+                    title: 'มีการยืนยันการชำระโดยผู้ช่วย',
+                    body: `${who?.username || 'ผู้ใช้'} ยืนยันการชำระ ห้อง ${bill.roomNumber || '-'} ยอด ${paymentAmount.toLocaleString('th-TH')} บาท`,
+                    actionUrl: `/apartment/payment/${paymentId}`,
+                },
+                channels: ['inapp'],
+                priority: 'low',
+            })
+        }
+    } catch (e) {
+        console.error('notify owner confirm:', e.message)
+    }
+
     await SubmitLogs(
         {
             ipAddress: 0 || '',
@@ -319,3 +352,49 @@ exports.canclePayments = handleRequestError(async (c) => {
     return c.json(result)
 
 }); 
+
+// POST /payments/:paymentId/reverse  { reason } — ยกเลิกการยืนยันการชำระ (เฉพาะเจ้าของหอ)
+exports.reversePayments = handleRequestError(async (c) => {
+    const account = await loadAccount(c)
+    const role = String(account?.role?.name || '').trim()
+    if (!['Owner', 'Developer'].includes(role)) {
+        return c.json({ status: 403, message: 'เฉพาะเจ้าของหอเท่านั้นที่ยกเลิกการยืนยันการชำระได้' }, 403)
+    }
+    const { paymentId } = c.req.param()
+    const body = await c.req.json().catch(() => ({}))
+    const reason = String(body.reason || '').trim().slice(0, 300)
+    if (reason.length < 3) return c.json({ status: 400, message: 'กรุณาระบุเหตุผลที่ยกเลิก' }, 400)
+
+    const result = await reversePayment(paymentId, String(account._id), reason)
+    if (!result.success) return c.json({ status: result.status || 500, message: result.error }, result.status || 500)
+
+    // แจ้งผู้เช่า
+    const bill = result.updatedBill
+    const tenantAcc = result.updatedPayment?.tenant?.accountId
+    if (tenantAcc) {
+        await NotificationService.create({
+            type: 'payment_reversed',
+            recipient: { userId: tenantAcc, tenantId: result.updatedPayment.tenant._id, userType: 'User' },
+            relatedData: { bill: bill._id, billId: bill.billId, apartmentId: bill.apartment, amount: result.amount },
+            message: {
+                title: 'ยกเลิกการยืนยันการชำระ',
+                body: `การชำระ ${result.amount.toLocaleString('th-TH')} บาท ถูกยกเลิกโดยเจ้าของหอ (${reason}) บิลกลับเป็นค้างชำระ กรุณาติดต่อเจ้าของหอ`,
+                actionUrl: `/member/listbills/bills/${bill.billId}`,
+            },
+            channels: ['inapp'],
+            priority: 'high',
+        }).catch((e) => console.error('notify reverse:', e.message))
+    }
+    await SubmitLogs({ ipAddress: '', action: 'reversePayment', actor: String(account._id), details: { paymentId, reason, amount: result.amount, billId: bill.billId } }).catch(() => {})
+    return c.json({ status: 200, success: true, message: 'ยกเลิกการยืนยันแล้ว', amount: result.amount })
+})
+
+// GET /bill-integrity?apartmentId=  — ตรวจลายเซ็นบิล (ไม่ระบุหอ = ทั้งระบบ เฉพาะ Developer)
+exports.billIntegrityScan = handleRequestError(async (c) => {
+    const { apartmentId } = c.req.query()
+    const account = await loadAccount(c)
+    const isDev = String(account?.role?.name || '').trim() === 'Developer'
+    if (!apartmentId && !isDev) return c.json({ status: 400, message: 'apartmentId is required' }, 400)
+    const data = await billIntegrity.scanAll({ apartmentId: apartmentId || undefined })
+    return c.json({ status: 200, data })
+})

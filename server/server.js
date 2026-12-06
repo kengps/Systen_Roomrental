@@ -118,6 +118,12 @@ async function start() {
         console.log('✅ Database connected!');
         require('./adapters/services/telegramLink').startTelegramPoller();
         require('./adapters/services/rentReminders').startRentReminders();
+        // เซ็นบิลเก่าที่ยังไม่มีลายเซ็น (ครั้งแรกที่เปิดใช้ / บิลจากระบบเดิม)
+        setTimeout(() => {
+            require('./adapters/services/billIntegrity').backfillUnsigned()
+                .then((n) => { if (n) console.log(`🔏 signed ${n} existing bills`); })
+                .catch((e) => console.error('bill backfill:', e.message));
+        }, 10_000);
         console.log(`🚀 Server is starting on port ${PORT}...`);
 
         const server = http.createServer(async (req, res) => {

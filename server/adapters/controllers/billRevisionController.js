@@ -134,6 +134,8 @@ exports.updateRecalledBill = handleRequestError(async (c) => {
 
     const updated = await Bill.findOneAndUpdate({ _id: bill._id, status: 'recalled' }, { $set }, { new: true }).lean();
     if (!updated) return sendResponseHono(c, 409, 'สถานะบิลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่');
+    // แก้บิลผ่านระบบ → เซ็นใหม่
+    await require('../services/billIntegrity').signBill(updated._id).catch(() => {});
 
     await log('updateRecalledBill', me?.id, { billId: updated.billId, totalAmount: total });
     return sendResponseHono(c, 200, 'บันทึกการแก้ไขแล้ว', updated);
@@ -249,6 +251,8 @@ exports.adjustLateFee = handleRequestError(async (c) => {
     // เงื่อนไขสถานะเดิมใน query → ถ้าสถานะเปลี่ยนระหว่างนั้น (เช่น ยืนยันเงินไปแล้ว) จะไม่ทับ
     const updated = await Bill.findOneAndUpdate({ _id: bill._id, status: bill.status }, { $set: set }, { new: true }).lean();
     if (!updated) return sendResponseHono(c, 409, 'สถานะบิลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่');
+    // แก้ค่าปรับผ่านระบบ → เซ็นใหม่ (ค่าปรับที่แก้อยู่ในข้อมูลที่เซ็น)
+    await require('../services/billIntegrity').signBill(updated._id).catch(() => {});
 
     // สลิปที่รอตรวจอยู่: ปรับยอดในรายการชำระให้ตรง (ใช้ตอนยืนยันและพิมพ์ใบเสร็จ)
     if (frozen) {

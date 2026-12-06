@@ -11,7 +11,7 @@ const {
     apartmant, apartmantData, addServices, getServices, updateServiceItem, deleteServiceItem, assignServicesTenant, deleteServicesTenant, ImageLogo
 } = require('../../../adapters/controllers/roomController')
 const {
-    getDataBilling, addBilling, Billing, ListPayments, confirmPayments, canclePayments
+    getDataBilling, addBilling, Billing, ListPayments, confirmPayments, canclePayments, reversePayments, billIntegrityScan
 } = require('../../../adapters/controllers/billingController')
 const {
     informationApartmentForTenant, BillingTenant, PayMentsTenant
@@ -106,6 +106,8 @@ appApartment.get('/payments/:accountId', auth, adminCheck, scope, ListPayments)
 appApartment.post('/payments/confirm', auth, adminCheck, scope, ownsDoc('Bill', 'billId', {source: 'body', apartmentField: 'apartment', ownerField: 'owner'}), confirmPayments);
 appApartment.post('/checkslip', auth, adminCheck, scope, ownsDoc('Bill', 'billId', {source: 'body', apartmentField: 'apartment', ownerField: 'owner'}), checkSlip);
 
+appApartment.post('/payments/:paymentId/reverse', auth, adminCheck, scope, ownsDoc('Payment', 'paymentId', {by: 'paymentId', apartmentField: 'apartment'}), reversePayments);
+appApartment.get('/bill-integrity', auth, adminCheck, scope, billIntegrityScan);
 appApartment.patch('/payments/cancel/:paymentId', auth, adminCheck, scope, ownsDoc('Payment', 'paymentId', {by: 'paymentId', apartmentField: 'apartment'}), canclePayments);
 
 

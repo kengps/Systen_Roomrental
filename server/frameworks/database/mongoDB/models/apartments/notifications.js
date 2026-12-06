@@ -25,7 +25,9 @@ const NotificationSchema = new Schema({
             'partial_payment',      // แจ้งชำระบางส่วน
             'repair_new',           // แจ้งซ่อมใหม่ / เปิดเรื่องใหม่ (ถึงเจ้าของหอ)
             'repair_updated',       // สถานะ/นัด/ค่าซ่อมเปลี่ยน (ถึงผู้เช่า)
-            'repair_message'        // ข้อความในเรื่องแจ้งซ่อม
+            'repair_message',       // ข้อความในเรื่องแจ้งซ่อม
+            'payment_reversed',     // เจ้าของหอยกเลิกการยืนยันการชำระ (ถึงผู้เช่า)
+            'security_alert'        // บิลถูกแก้นอกระบบ ฯลฯ (ถึงเจ้าของหอ)
         ],
         required: true
     },

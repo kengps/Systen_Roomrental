@@ -87,7 +87,7 @@ const ICON = {
     bill_generated: '🧾', bill_revised: '🧾', payment_confirmed: '✅', payment_outstanding: '💸', partial_payment: '💸',
     payment_rejected: '❌', bill_recalled: '↩️', bill_cancelled: '🚫', late_fee_adjusted: '💡',
     bill_due_reminder: '⏰', bill_overdue: '🚨', payment_waiting: '📥', announcement: '📢',
-    repair_new: '🛠️', repair_updated: '🛠️', repair_message: '💬',
+    repair_new: '🛠️', repair_updated: '🛠️', repair_message: '💬', payment_reversed: '↩️', security_alert: '⚠️',
 }
 
 // ---------------- ส่งข้อความ (คิว) ----------------
@@ -279,10 +279,12 @@ const TENANT_SETTING = {
     bill_recalled: 'billChanges', bill_cancelled: 'billChanges', late_fee_adjusted: 'billChanges',
     bill_due_reminder: null, bill_overdue: null, // ตัวตั้งเวลาเช็คการตั้งค่าเองแล้ว
     repair_updated: 'repairUpdates', repair_message: 'repairUpdates',
+    payment_reversed: 'paymentResult',
 }
 const STAFF_SETTING = {
     payment_waiting: 'ownerNewSlip', payment_confirmed: 'ownerAutoConfirmed',
     repair_new: 'ownerRepair', repair_message: 'ownerRepair',
+    security_alert: null, // แจ้งเสมอ (ปิดไม่ได้)
 }
 
 async function loadBill(rel) {
@@ -312,10 +314,10 @@ async function fromNotification(n) {
         }
 
         if (userType === 'Owner' || userType === 'Admin') {
+            if (!(type in STAFF_SETTING) || !apartmentId) return
             const key = STAFF_SETTING[type]
-            if (!key || !apartmentId) return
             const { settings } = await settingsFor(apartmentId)
-            if (!settings[key]) return
+            if (key && !settings[key]) return
             const text = `${ICON[type] || '🔔'} <b>${esc(n.message?.title)}</b>\n${esc(n.message?.body)}`
             const url = publicUrl(n.message?.actionUrl)
             await sendToStaff(apartmentId, { kind: `staff_${type}`, text, billId: bill?._id, button: url ? { url, text: type.startsWith('repair_') ? 'เปิดเรื่องแจ้งซ่อม' : 'เปิดดูรายการ' } : null })

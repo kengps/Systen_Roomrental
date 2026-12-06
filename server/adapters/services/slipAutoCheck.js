@@ -76,6 +76,15 @@ async function autoVerifyPayment(payment) {
 
     if (!payment.attachments) return review(['ไม่มีรูปสลิปแนบมา']);
 
+    // บิลถูกแก้นอกระบบ (ลายเซ็นไม่ตรง) → ห้ามยืนยันอัตโนมัติ ให้เจ้าของหอตรวจ + แจ้งเตือน
+    const integrity = require('./billIntegrity');
+    if (integrity.verify(bill) === 'mismatch') {
+        await integrity.alertTamper(bill, 'ผู้เช่าส่งสลิป');
+        const sc = await record(payment, 'review', [integrity.TAMPER_MESSAGE]);
+        await Payment.updateOne({ _id: payment._id }, { $set: { 'slipCheck.tampered': true } });
+        return { ...sc, tampered: true, status: 'review' };
+    }
+
     const bankList = await banks.find({ apartmentId: apt._id }).lean();
     const keyed = bankList.find((b) => b.API_KEY && b.BRANCH_ID);
     if (!keyed) return review(['ยังไม่ได้ใส่ API Key ของ SlipOK ในบัญชีธนาคาร ระบบจึงตรวจอัตโนมัติไม่ได้']);
