@@ -37,3 +37,9 @@ export const createCheckout = async (billId, method) =>
     unwrap(await axios.post(`${API}/bills/${billId}/checkout`, { method, returnUrl: window.location.href }, opts()).catch(pass));
 
 export const METHOD_LABEL = { promptpay: 'QR พร้อมเพย์', card: 'บัตรเครดิต/เดบิต', mobile_banking: 'แอปธนาคาร' };
+
+/** เจ้าของหอ: วิธีรับชำระเงิน (ตรวจสลิปเอง / อัตโนมัติ / ชำระออนไลน์) */
+export const getPaymentMethods = async (apartmentId) =>
+    unwrap(await axios.get(`${API}/payment-methods`, opts({ apartmentId })).catch(pass));
+export const updatePaymentMethods = async (apartmentId, values) =>
+    unwrap(await axios.put(`${API}/payment-methods`, { apartmentId, ...values }, opts()).catch(pass));

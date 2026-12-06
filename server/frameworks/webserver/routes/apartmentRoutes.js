@@ -24,6 +24,7 @@ const {
 } = require('../../../adapters/controllers/telegramLinkController')
 const {
     getGatewaySettings, updateGatewaySettings, myGatewayStatus, createCheckout, gatewayWebhook,
+    getPaymentMethods, updatePaymentMethods,
 } = require('../../../adapters/controllers/paymentGatewayController')
 const {
     getLineChannel, saveLineChannel, deleteLineChannel, lineQuota, lineWebhook,
@@ -143,6 +144,8 @@ appApartment.post('/announcements/:id/send-telegram', auth, adminCheck, scope, o
 appApartment.get('/my-announcements', auth, myAnnouncements);
 
 // ชำระออนไลน์ (Payment Gateway) — โครงเตรียมไว้ ยังไม่เปิดใช้บริการ
+appApartment.get('/payment-methods', auth, adminCheck, scope, getPaymentMethods);
+appApartment.put('/payment-methods', auth, adminCheck, scope, updatePaymentMethods);
 appApartment.get('/payment-gateway', auth, adminCheck, scope, getGatewaySettings);
 appApartment.put('/payment-gateway', auth, adminCheck, scope, updateGatewaySettings);
 appApartment.get('/my-payment-gateway', auth, myGatewayStatus);

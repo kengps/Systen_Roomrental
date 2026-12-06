@@ -10,6 +10,7 @@ import { useMobile } from '../../../contexts/MobileContext';
 import { CategoryTag, Images, MessageThread, StatusTag, Timeline, thDateTime } from '../../../components/repairs/RepairParts.jsx';
 import { STATUS, listRepairs, sendStaffRepairMessage, updateRepair } from '../../../service/api/repairs.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import PageHeader from '../../../components/common/PageHeader';
 
 const { Title, Text } = Typography;
 
@@ -175,8 +176,12 @@ export default function RepairsPage() {
     ];
 
     return (
-        <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-            <Title level={3} style={{ marginTop: 0 }}><ToolOutlined /> แจ้งซ่อม</Title>
+        <div style={{ padding: 'clamp(12px, 3vw, 32px)', maxWidth: 1200, margin: '0 auto' }}>
+            <PageHeader
+                icon={<ToolOutlined />}
+                title="แจ้งซ่อม"
+                subtitle="รับเรื่อง นัดวันซ่อม และติดตามงานซ่อมที่ผู้เช่าแจ้งเข้ามา"
+            />
             {!apartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                     <div style={{ overflowX: 'auto' }}>

@@ -61,28 +61,6 @@ const theme = {
     },
 };
 
-// วิธีตรวจสลิป ให้เจ้าของหอเลือกเอง
-const SLIP_MODES = [
-    {
-        key: 'auto',
-        value: true,
-        title: 'ตรวจอัตโนมัติ',
-        badge: 'แนะนำ',
-        desc: 'ระบบเช็คสลิปกับธนาคารทันทีที่ผู้เช่าส่ง: บัญชีผู้รับ ยอดเงิน วันที่โอน และสลิปซ้ำ ถ้าถูกต้องทั้งหมดบิลจะเป็น "ชำระแล้ว" ทันที ถ้ามีจุดไหนไม่ตรงหรือเช็คไม่ได้ จะส่งให้คุณตรวจพร้อมบอกเหตุผล',
-        pros: ['ผู้เช่ารู้ผลทันที ไม่ต้องรอ', 'จับสลิปปลอม/แต่งรูป และสลิปที่ใช้ซ้ำได้', 'คุณตรวจเองเฉพาะรายการที่มีปัญหา'],
-        cons: ['ต้องสมัคร SlipOK และมีค่าบริการตามจำนวนสลิป'],
-    },
-    {
-        key: 'manual',
-        value: false,
-        title: 'เจ้าของหอตรวจเอง',
-        badge: null,
-        desc: 'ทุกสลิปเข้าคิว "ตรวจการชำระเงิน" ให้คุณดูและกดยืนยันเองทีละรายการ',
-        pros: ['ควบคุมเองทุกรายการ', 'ไม่มีค่าบริการตรวจสลิป'],
-        cons: ['ผู้เช่าต้องรอจนกว่าคุณจะตรวจ', 'สลิปที่ถูกแต่งรูปดูด้วยตาได้ยาก', 'ช่วงต้นเดือนสลิปเข้าพร้อมกันจำนวนมาก'],
-    },
-];
-
 const TH_MONTHS = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
@@ -405,7 +383,6 @@ function SettingApartment() {
     const selectedProvince = watch('province');
     const selectedAmphure = watch('amphure');
     const watchedSlug = watch('slug');
-    const watchedSlipMode = watch('isSlipCheckEnabled');
     const watchedBilling = watch('billingSettings');
 
     const [amphures, setAmphures] = useState([]);
@@ -422,10 +399,12 @@ function SettingApartment() {
 
     const onSubmit = async (data) => {
         const apartmentId = currentApartmentId || apartmentData?.result?._id;
+        // วิธีตรวจสลิปตั้งค่าในหน้า "วิธีรับชำระเงิน" แล้ว — ไม่ส่งค่าจากหน้านี้ไปทับ
+        const { isSlipCheckEnabled: _slip, ...rest } = data;
         const payload = {
             profileId: userId,
             ...(apartmentId && { apartmentId }),
-            ...data,
+            ...rest,
         };
 
         setSaving(true);
@@ -599,7 +578,7 @@ function SettingApartment() {
                         title="ตั้งค่าข้อมูลอพาร์ทเมนท์"
                         subtitle={
                             isEdit
-                                ? 'แก้ไขข้อมูลที่อยู่ การติดต่อ เงื่อนไขการวางบิล และการตรวจสลิป'
+                                ? 'แก้ไขข้อมูลที่อยู่ การติดต่อ และเงื่อนไขการวางบิล'
                                 : 'กรอกข้อมูลพื้นฐานและเงื่อนไขการจัดการอพาร์ทเมนท์'
                         }
                         badge={apartmentData?.result?.apartmentName}
@@ -937,59 +916,16 @@ function SettingApartment() {
                                 <BillingPolicyNote current={watchedBilling} saved={savedBilling} />
                             </Section>
 
-                            {/* วิธีตรวจสลิป */}
+                            {/* วิธีรับชำระเงิน (ตรวจสลิป / ชำระออนไลน์) ย้ายไปหน้า "วิธีรับชำระเงิน" */}
                             <Section
                                 icon={<SafetyCertificateOutlined />}
-                                title="วิธีการตรวจสอบสลิปโอนเงิน"
-                                subtitle="เลือกรูปแบบการตรวจสอบสลิปที่ผู้เช่าแนบเข้ามาในระบบ"
+                                title="วิธีรับชำระเงิน"
+                                subtitle="การตรวจสอบสลิปโอนเงิน และชำระออนไลน์ ตั้งค่าไว้ที่เดียวกันแล้ว"
                             >
-                                <div className="sa-modes" role="radiogroup" aria-label="วิธีตรวจสลิป">
-                                    {SLIP_MODES.map((mode) => {
-                                        const active = Boolean(watchedSlipMode) === mode.value;
-                                        return (
-                                            <button
-                                                key={mode.key}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={active}
-                                                className={`sa-mode${active ? ' is-active' : ''}`}
-                                                onClick={() =>
-                                                    setValue('isSlipCheckEnabled', mode.value, {
-                                                        shouldDirty: true,
-                                                    })
-                                                }
-                                            >
-                                                <div className="sa-mode-head">
-                                                    <span className="sa-radio" aria-hidden="true" />
-                                                    <span className="sa-mode-title">{mode.title}</span>
-                                                    {mode.badge && (
-                                                        <span className="sa-mode-badge">{mode.badge}</span>
-                                                    )}
-                                                </div>
-                                                <div className="sa-mode-desc">{mode.desc}</div>
-                                                <div className="sa-mode-list">
-                                                    {mode.pros.map((pro) => (
-                                                        <span key={pro} className="sa-pro">
-                                                            ✓ {pro}
-                                                        </span>
-                                                    ))}
-                                                    {mode.cons.map((con) => (
-                                                        <span key={con} className="sa-con">
-                                                            • {con}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            </button>
-                                        );
-                                    })}
+                                <div className="sa-note">
+                                    ตั้งค่าวิธีตรวจสลิป (เจ้าของหอตรวจเอง / ตรวจอัตโนมัติ) และชำระออนไลน์ ได้ที่หน้า{' '}
+                                    <Link to="/apartment/paymentMethods">วิธีรับชำระเงิน</Link>
                                 </div>
-
-                                {watchedSlipMode && (
-                                    <div className="sa-note">
-                                        อย่าลืมกรอก <strong>API Key</strong> และ <strong>Branch ID</strong> ในหน้า{' '}
-                                        <Link to="/settings/banks">บัญชีธนาคาร</Link> เพื่อให้ระบบตรวจสลิปอัตโนมัติทำงานได้สมบูรณ์
-                                    </div>
-                                )}
                             </Section>
 
                             {/* Sticky Action Bar */}

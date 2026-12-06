@@ -15,6 +15,7 @@ import buddhistEra from 'dayjs/plugin/buddhistEra';
 import { useEffect, useMemo, useState } from 'react';
 import { listMeterReadings, saveMeterReadings } from '../../../service/api/meterReadings';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import PageHeader from '../../../components/common/PageHeader';
 
 dayjs.extend(buddhistEra);
 
@@ -302,8 +303,13 @@ export default function MeterImportPage() {
             <style>{css}</style>
             <div className="mi-page">
                 <div className="mi-wrap">
+                    <PageHeader
+                        icon={<ThunderboltOutlined />}
+                        title="นำเข้าเลขมิเตอร์น้ำ-ไฟ"
+                        subtitle="อัปโหลดไฟล์ Excel เลขมิเตอร์ของทั้งหอ แล้วหน้าออกบิลจะเติมให้เอง"
+                        style={{ marginBottom: 0 }}
+                    />
                     <section className="mi-card">
-                        <h1 className="mi-h"><ThunderboltOutlined /> นำเข้าเลขมิเตอร์น้ำ-ไฟ</h1>
                         <p className="mi-sub">
                             1) ดาวน์โหลดไฟล์ Excel ของรอบ (มีเลขห้องและเลขเดิมให้แล้ว) → 2) กรอกช่อง "เลขใหม่" → 3) อัปโหลดกลับมา
                             ตรวจในตารางแล้วกดบันทึก — หน้าออกบิลของรอบเดียวกันจะเติมเลขให้เอง

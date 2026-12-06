@@ -28,7 +28,6 @@ export const menuItems = [
         children: [
             { key: 'billing', icon: <ProfileOutlined />, label: 'ออกบิล', path: '/apartment/billing' },
             { key: 'payments', icon: <CheckSquareOutlined />, label: 'ตรวจการชำระเงิน', path: '/apartment/payment', badge: 'payments' },
-            { key: 'paymentGateway', icon: <CreditCardOutlined />, label: 'ชำระออนไลน์ (เร็วๆ นี้)', path: '/apartment/paymentGateway' },
             { key: 'meterImport', icon: <ThunderboltOutlined />, label: 'นำเข้าเลขมิเตอร์', path: '/apartment/meterImport' },
             { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'จดมิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter' },
         ],
@@ -38,6 +37,7 @@ export const menuItems = [
         children: [
             { key: 'apartment_setting', icon: <SettingOutlined />, label: 'ข้อมูลหอพัก', path: '/apartment/setting' },
             { key: 'bank', icon: <BankOutlined />, label: 'บัญชีธนาคาร', path: '/apartment/bank' },
+            { key: 'paymentMethods', icon: <CreditCardOutlined />, label: 'วิธีรับชำระเงิน', path: '/apartment/paymentMethods' },
             { key: 'meters', icon: <ExperimentOutlined />, label: 'อัตราค่าน้ำ-ไฟ', path: '/apartment/meters' },
             { key: 'services', icon: <TagsOutlined />, label: 'ค่าบริการเพิ่มเติม', path: '/apartment/sevices' },
             { key: 'bot', icon: <SendOutlined />, label: 'บอท Telegram', path: '/apartment/botTelegram' },

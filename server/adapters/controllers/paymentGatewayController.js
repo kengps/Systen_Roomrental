@@ -58,3 +58,38 @@ exports.gatewayWebhook = async (c) => {
         return c.json({ ok: false, message: e.message }, e.status || 500)
     }
 }
+
+// ---------- วิธีรับชำระเงินของหอ (ตรวจสลิป + ชำระออนไลน์ ที่เดียว) ----------
+const methodsView = async (apartmentId) => {
+    const apt = await mongoose.model('Apartment').findById(apartmentId).select('isSlipCheckEnabled paymentGateway').lean()
+    if (!apt) return null
+    const banks = await mongoose.model('bank').find({ apartmentId }).select('API_KEY BRANCH_ID').lean()
+    return {
+        slipCheckMode: apt.isSlipCheckEnabled ? 'auto' : 'manual',
+        banks: {
+            count: banks.length,
+            readyForAuto: banks.filter((b) => b.API_KEY && b.BRANCH_ID).length,
+        },
+        gateway: { ...gateway.apartmentStatus(apt), providers: gateway.PROVIDERS },
+    }
+}
+
+// GET /payment-methods?apartmentId=
+exports.getPaymentMethods = async (c) => {
+    const apartmentId = c.req.query('apartmentId')
+    if (!apartmentId || !mongoose.isValidObjectId(apartmentId)) return sendResponseHono(c, 400, 'apartmentId is required')
+    const data = await methodsView(apartmentId)
+    if (!data) return sendResponseHono(c, 404, 'ไม่พบหอพัก')
+    return ok(c, data)
+}
+
+// PUT /payment-methods  { apartmentId, slipCheckMode: 'auto' | 'manual' }
+exports.updatePaymentMethods = async (c) => {
+    const body = await c.req.json().catch(() => ({}))
+    const apartmentId = body.apartmentId
+    if (!apartmentId || !mongoose.isValidObjectId(apartmentId)) return sendResponseHono(c, 400, 'apartmentId is required')
+    if (body.slipCheckMode === 'gateway') return sendResponseHono(c, 503, gateway.NOT_OPEN_MESSAGE)
+    if (!['auto', 'manual'].includes(body.slipCheckMode)) return sendResponseHono(c, 400, 'วิธีตรวจสลิปไม่ถูกต้อง')
+    await mongoose.model('Apartment').updateOne({ _id: apartmentId }, { $set: { isSlipCheckEnabled: body.slipCheckMode === 'auto' } })
+    return ok(c, await methodsView(apartmentId))
+}

@@ -9,6 +9,8 @@ import {
     createAnnouncement, deleteAnnouncement, listAnnouncements, sendAnnouncementTelegram, updateAnnouncement,
 } from '../../../service/api/notify.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import PageHeader from '../../../components/common/PageHeader';
+import { NotificationOutlined } from '@ant-design/icons';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -187,11 +189,13 @@ export default function AnnouncementsPage() {
     ];
 
     return (
-        <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-                <Title level={3} style={{ margin: 0 }}>ประกาศ</Title>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({})} disabled={!apartmentId}>สร้างประกาศ</Button>
-            </div>
+        <div style={{ padding: 'clamp(12px, 3vw, 32px)', maxWidth: 1200, margin: '0 auto' }}>
+            <PageHeader
+                icon={<NotificationOutlined />}
+                title="ประกาศ"
+                subtitle="แจ้งข่าวถึงผู้เช่า แสดงเป็นข้อความวิ่ง และส่งแจ้งเตือนทาง Telegram / LINE"
+                action={<Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({})} disabled={!apartmentId} style={{ fontWeight: 600 }}>สร้างประกาศ</Button>}
+            />
             {!apartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : error ? <Alert type="error" showIcon message={error.message} /> : (
                 <Table
                     rowKey="_id"

@@ -11,6 +11,7 @@ import {
 } from '../../../service/api/notify.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import LineChannelTab from './components/LineChannelTab.jsx';
+import PageHeader from '../../../components/common/PageHeader';
 
 const { Title, Text } = Typography;
 
@@ -274,8 +275,12 @@ export default function NotificationsPage() {
     const [tab, setTab] = useState('settings');
 
     return (
-        <div style={{ padding: 16, maxWidth: 1200, margin: '0 auto' }}>
-            <Title level={3} style={{ marginTop: 0 }}>แจ้งเตือน (Telegram / LINE)</Title>
+        <div style={{ padding: 'clamp(12px, 3vw, 32px)', maxWidth: 1200, margin: '0 auto' }}>
+            <PageHeader
+                icon={<BellOutlined />}
+                title="แจ้งเตือน (Telegram / LINE)"
+                subtitle="ตั้งค่าการแจ้งเตือนผู้เช่าและเจ้าของหอ เชื่อม LINE OA และดูประวัติการส่ง"
+            />
             {!currentApartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
                 <Tabs
                     activeKey={tab}

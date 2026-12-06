@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ConfigProvider, InputNumber, Popconfirm, Space, Table, Tag, message } from 'antd';
 import { useState } from 'react';
 import { listTrials, updateTrial } from '../../../service/api/trial';
+import PageHeader from '../../../components/common/PageHeader';
+import { ExperimentOutlined } from '@ant-design/icons';
 
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '-');
@@ -67,9 +69,12 @@ export default function TrialsPage() {
     return (
         <ConfigProvider theme={{ token: { colorPrimary: '#4F46E5', borderRadius: 12, fontFamily: FONT } }}>
             <div style={{ padding: 'clamp(12px, 3vw, 32px)', fontFamily: FONT }}>
+                <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+                    <PageHeader icon={<ExperimentOutlined />} title="หอทดลองใช้" subtitle="รายชื่อหอที่สมัครทดลองใช้ฟรี ต่ออายุ หรือเปลี่ยนเป็นลูกค้าจริง" />
+                </div>
                 <div style={{ maxWidth: 1200, margin: '0 auto', background: '#fff', border: '1px solid #E6E8F0', borderRadius: 20, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h1 style={{ margin: 0, fontSize: 22 }}>หอทดลองใช้</h1>
+                        <span style={{ fontWeight: 600 }}>รายชื่อหอทดลองใช้</span>
                         <span>ต่ออายุครั้งละ <InputNumber min={1} max={365} value={days} onChange={(v) => setDays(v || 30)} style={{ width: 80 }} /> วัน</span>
                     </div>
                     <Table rowKey="_id" loading={isLoading} columns={columns} dataSource={data} size="small" scroll={{ x: 760 }} pagination={{ pageSize: 50 }} />
