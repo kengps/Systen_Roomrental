@@ -41,7 +41,7 @@ import {
 import persistMiddleware from "../../../service/zustand/middleware/persistMiddleware";
 import AddTenantForm from "./components/AddTenantForm.jsx";
 import EditTenantForm from "./components/EditTanantForm.jsx";
-import RoomHistoryModal from "./components/RoomHistoryModal.jsx";
+import { useNavigate } from "react-router-dom";
 
 dayjs.locale("th");
 dayjs.extend(relativeTime);
@@ -238,8 +238,7 @@ const TenantManagementPage = () => {
     const [editDrawerVisible, setEditDrawerVisible] = useState(false);
     const [selectedTenant, setSelectedTenant] = useState(null);
     const [floorFilter, setFloorFilter] = useState(() => sessionStorage.getItem("tm-floor") || "all");
-    const [historyRoomId, setHistoryRoomId] = useState(null);
-    const [historyOpen, setHistoryOpen] = useState(false);
+    const navigate = useNavigate();
 
     const { user, currentApartmentId } = persistMiddleware();
     const authtoken = user?.token;
@@ -384,8 +383,10 @@ const TenantManagementPage = () => {
     const movedCount = floorTenants.filter((t) => t.tenancyStatus === "moved").length;
     const vacantRoomsCount = rooms.filter((r) => onFloor(r.floor) && !r.isOccupied && r.status !== "occupied" && r.status !== "unavailable").length;
     const openRoomHistory = (roomId) => {
-        setHistoryRoomId(roomId || null);
-        setHistoryOpen(true);
+        const p = new URLSearchParams();
+        if (roomId) p.set("room", roomId);
+        if (floorFilter !== "all") p.set("floor", floorFilter);
+        navigate(`/apartment/roomHistory${p.toString() ? `?${p}` : ""}`);
     };
     const isLoading = isLoadingTenants || isLoadingRooms;
 
@@ -534,9 +535,6 @@ const TenantManagementPage = () => {
                                     ...floors.map((f) => ({ value: String(f), label: `ชั้น ${f}` })),
                                 ]}
                             />
-                            <Button icon={<HistoryOutlined />} onClick={() => openRoomHistory(null)}>
-                                ประวัติห้อง
-                            </Button>
                         </div>
 
                         {isLoading ? (
@@ -671,13 +669,6 @@ const TenantManagementPage = () => {
                         <Empty description="ไม่สามารถเพิ่มผู้เช่าได้ เนื่องจากไม่มีห้องว่าง" />
                     )}
                 </Modal>
-
-                <RoomHistoryModal
-                    open={historyOpen}
-                    onClose={() => setHistoryOpen(false)}
-                    rooms={floorFilter === "all" ? rooms : rooms.filter((r) => onFloor(r.floor))}
-                    initialRoomId={historyRoomId}
-                />
 
                 <EditTenantForm
                     tenant={selectedTenant}

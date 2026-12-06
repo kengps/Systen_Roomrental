@@ -1,4 +1,4 @@
-import { HistoryOutlined, PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Alert,
@@ -16,7 +16,7 @@ import {
     Timeline,
 } from "antd";
 import dayjs from "dayjs";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { addRoomHistory, getRoomHistory } from "../../../../service/api/rooms";
 
@@ -71,21 +71,16 @@ const Meter = ({ v, corrections }) => (
     </div>
 );
 
-export default function RoomHistoryModal({ open, onClose, rooms = [], initialRoomId }) {
-    const [roomId, setRoomId] = useState(initialRoomId);
+export default function RoomHistoryView({ rooms = [], roomId, onRoomChange }) {
     const [manualOpen, setManualOpen] = useState(false);
     const [saving, setSaving] = useState(false);
     const [form] = Form.useForm();
     const qc = useQueryClient();
 
-    useEffect(() => {
-        if (open) setRoomId(initialRoomId || rooms[0]?._id);
-    }, [open, initialRoomId]); // eslint-disable-line react-hooks/exhaustive-deps
-
     const { data, isLoading, isError, error } = useQuery({
         queryKey: ["roomHistory", roomId],
         queryFn: () => getRoomHistory(roomId),
-        enabled: !!open && !!roomId,
+        enabled: !!roomId,
     });
 
     const roomOptions = useMemo(() => {
@@ -166,21 +161,13 @@ export default function RoomHistoryModal({ open, onClose, rooms = [], initialRoo
     const nowBE = dayjs().year() + 543;
 
     return (
-        <Modal
-            open={open}
-            onCancel={onClose}
-            footer={null}
-            width={1000}
-            style={{ top: 24 }}
-            destroyOnClose
-            title={<span><HistoryOutlined /> ประวัติห้อง</span>}
-        >
+        <div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
                 <Select
                     showSearch
                     style={{ minWidth: 220 }}
-                    value={roomId}
-                    onChange={setRoomId}
+                    value={roomId || undefined}
+                    onChange={onRoomChange}
                     options={roomOptions}
                     optionFilterProp="label"
                     placeholder="เลือกห้อง"
@@ -196,7 +183,9 @@ export default function RoomHistoryModal({ open, onClose, rooms = [], initialRoo
                 </Button>
             </div>
 
-            {isLoading ? (
+            {!roomId ? (
+                <Empty description="เลือกห้องเพื่อดูประวัติ" />
+            ) : isLoading ? (
                 <Skeleton active paragraph={{ rows: 6 }} />
             ) : isError ? (
                 <Alert type="error" showIcon message={error?.message || "โหลดประวัติห้องไม่สำเร็จ"} />
@@ -291,6 +280,6 @@ export default function RoomHistoryModal({ open, onClose, rooms = [], initialRoo
                     </Form.Item>
                 </Form>
             </Modal>
-        </Modal>
+        </div>
     );
 }

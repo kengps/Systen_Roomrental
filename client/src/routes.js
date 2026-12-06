@@ -32,6 +32,7 @@ const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/Annou
 const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
 const BillIntegrityPage = React.lazy(() => import("./pages/admin/system/BillIntegrityPage"));
 const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
+const RoomHistoryPage = React.lazy(() => import("./pages/admin/apartment/RoomHistoryPage"));
 const PaymentMethodsPage = React.lazy(() => import("./pages/admin/apartment/PaymentMethodsPage"));
 const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
@@ -87,6 +88,7 @@ const adminRouteConfig = [
     { path: 'notifications', title: 'notifications', element: NotificationsPage },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'repairs', title: 'repairs', element: RepairsPage },
+    { path: 'roomHistory', title: 'roomHistory', element: RoomHistoryPage },
     { path: 'paymentMethods', title: 'paymentMethods', element: PaymentMethodsPage },
     { path: 'paymentGateway', title: 'paymentMethods', element: PaymentMethodsPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
