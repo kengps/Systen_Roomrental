@@ -13,6 +13,7 @@ const { findBankNumber } = require("../repositories/apartment");
 const Tenant = require("../../frameworks/database/mongoDB/models/tenant");
 const { findOwner } = require("../repositories/register");
 const { SubmitLogs } = require("../repositories/logactions/logactionsRepository");
+const { checkManualSlip } = require("../services/slipVerify");
 
 
 
@@ -98,7 +99,7 @@ exports.checkSlip = async (c) => {
         if (bankId && mongoose.isValidObjectId(bankId)) bank = await mongoose.model('bank').findById(bankId).lean();
         if (!bank) bank = await findBankNumber(accountNumber);
         if (!bank) return c.json({ status: 404, message: 'ไม่พบบัญชีธนาคารที่เลือก กรุณาเลือกบัญชีใหม่' }, 404);
-        const billDoc = await Bill.findById(billId).select('apartment').lean();
+        const billDoc = await Bill.findById(billId).select('apartment totalAmount penaltyAmount paidAmount billDate').lean();
         if (billDoc?.apartment && bank.apartmentId && String(billDoc.apartment) !== String(bank.apartmentId)) {
             return c.json({ status: 400, message: 'บัญชีที่เลือกไม่ใช่บัญชีของหอนี้' }, 400);
         }
@@ -112,30 +113,36 @@ exports.checkSlip = async (c) => {
 
 
 
-        // ขั้นตอนที่ 3 ใส่ข้อมูล apartmentId และ tenant
-        result.apartment = bank.apartmentId;
-        result.tenant = tenant;
-        const slip = await exports.saveSlip(result);
+        // ขั้นตอนที่ 3 ตรวจผลเทียบกับบัญชีที่เลือก/บัญชีของหอ ยอด วันที่ และสลิปซ้ำ
+        const data = result?.data || {};
+        const aptBanks = billDoc?.apartment ? await mongoose.model('bank').find({ apartmentId: billDoc.apartment }).lean() : [];
+        const existing = data.transRef ? await slip.findOne({ transRef: data.transRef }).select('_id').lean() : null;
+        const usedByOtherBill = existing ? !!(await Bill.exists({ slip: existing._id, _id: { $ne: billId } })) : false;
+        const outstanding = (Number(billDoc?.totalAmount) || 0) + (Number(billDoc?.penaltyAmount) || 0) - (Number(billDoc?.paidAmount) || 0);
+        const validation = checkManualSlip({
+            slip: data, selectedBank: bank, banks: aptBanks, expectedAmount: outstanding,
+            billDate: billDoc?.billDate, usedByOtherBill,
+        });
 
-        await Bill.findByIdAndUpdate(
-            { _id: billId },
-            { $set: { slip: slip._id } }
-        );
+        // ขั้นตอนที่ 4 เก็บสลิปผูกกับบิล — เฉพาะที่ผ่าน (สลิปที่ไม่ใช่ของหอไม่ต้องจองเลขอ้างอิงไว้)
+        let saved = null;
+        if (validation.ok) {
+            result.apartment = bank.apartmentId;
+            result.tenant = tenant;
+            saved = await exports.saveSlip(result);
+            await Bill.findByIdAndUpdate({ _id: billId }, { $set: { slip: saved._id } });
+        }
 
         // บันทึกประวัติไม่สำเร็จไม่ควรทำให้ผลตรวจสลิปหาย
-        await SubmitLogs(
-            {
-                ipAddress: 0 || '',
-                action: "checkSlip",
-                actor: accountId,
-                details: slip
-            }
-        ).catch(() => {})
+        await SubmitLogs({
+            ipAddress: '',
+            action: "checkSlip",
+            actor: accountId,
+            details: { billId, transRef: data.transRef, ok: validation.ok, blocking: validation.blocking, warnings: validation.warnings },
+        }).catch(() => {});
 
-
-
-
-        return c.json({ status: 201, message: 'check slip completed', slip });
+        const slipView = saved ? (saved.toObject ? saved.toObject() : saved) : { ...data };
+        return c.json({ status: 201, message: 'check slip completed', slip: { ...slipView, validation } });
     } catch (error) {
         console.error("🚨 Controller error:", error);
 

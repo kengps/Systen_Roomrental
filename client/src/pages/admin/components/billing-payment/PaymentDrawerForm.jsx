@@ -5,7 +5,7 @@
     PictureOutlined,
     ScanOutlined,
 } from '@ant-design/icons';
-import { Button, ConfigProvider, Descriptions, Drawer, Image, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, ConfigProvider, Descriptions, Drawer, Image, Select, Space, Table, Typography } from "antd";
 import FlexiblePaymentModal from './FlexiblePaymentModal';
 import { useState } from 'react';
 import FlexiblePaymentCancelModal from './DescriptionCancelModel';
@@ -271,10 +271,29 @@ const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onRej
         ) : slipResult ? (
             <Space direction="vertical" style={{ width: "100%" }} size={16}>
                 <Field label="สถานะ">
-                    <Pill tone={slipResult.success ? 'ok' : 'bad'}>
-                        {slipResult.message} {slipResult.success ? 'สำเร็จ' : 'ไม่สำเร็จ'}
+                    <Pill tone={slipResult.success && slipResult.validation?.ok !== false ? 'ok' : 'bad'}>
+                        {slipResult.success
+                            ? (slipResult.validation?.ok === false ? 'สลิปจริง แต่ใช้ชำระบิลนี้ไม่ได้' : 'สลิปจริง ธนาคารยืนยันแล้ว')
+                            : `${slipResult.message || ''} ไม่สำเร็จ`}
                     </Pill>
                 </Field>
+
+                {slipResult.validation?.blocking?.length > 0 && (
+                    <Alert
+                        type="error"
+                        showIcon
+                        message="อนุมัติไม่ได้ กรุณาปฏิเสธการชำระ"
+                        description={<ul style={{ margin: 0, paddingLeft: 18 }}>{slipResult.validation.blocking.map((r) => <li key={r}>{r}</li>)}</ul>}
+                    />
+                )}
+                {slipResult.validation?.warnings?.length > 0 && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message="ตรวจให้แน่ใจก่อนอนุมัติ"
+                        description={<ul style={{ margin: 0, paddingLeft: 18 }}>{slipResult.validation.warnings.map((r) => <li key={r}>{r}</li>)}</ul>}
+                    />
+                )}
 
                 <div className="pda-rule" />
 
@@ -314,18 +333,26 @@ const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onRej
                 <div className="pda-rule" />
 
                 <div className="pda-actions">
-                    {isSameAmount ? (
-                        <Button type="primary" onClick={onApprove}>
-                            อนุมัติการชำระ
+                    {slipResult.validation?.ok === false ? (
+                        <Button danger type="primary" onClick={onRejectWithReason || onReject}>
+                            ปฏิเสธการชำระ
                         </Button>
                     ) : (
-                        <Button type="primary" onClick={onPartial}>
-                            แบ่งจ่ายบางส่วน
-                        </Button>
+                        <>
+                            {isSameAmount ? (
+                                <Button type="primary" onClick={onApprove}>
+                                    อนุมัติการชำระ
+                                </Button>
+                            ) : (
+                                <Button type="primary" onClick={onPartial}>
+                                    แบ่งจ่ายบางส่วน
+                                </Button>
+                            )}
+                            <Button danger onClick={onReject}>
+                                ปฏิเสธ
+                            </Button>
+                        </>
                     )}
-                    <Button danger onClick={onReject}>
-                        ปฏิเสธ
-                    </Button>
                 </div>
             </Space>
         ) : (
@@ -713,7 +740,7 @@ const PaymentDrawerAdmin = ({
                             { id: 2, amount: 1000, method: 'cash', date: '2024-01-20', reference: '' }
                         ]
                     }}
-                    slipResult={slipResult?.error ? null : slipResult}
+                    slipResult={slipResult?.error || slipResult?.validation?.ok === false ? null : slipResult}
                     paymentData={paymentData}
                 />
 

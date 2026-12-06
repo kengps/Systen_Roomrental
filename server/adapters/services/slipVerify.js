@@ -111,4 +111,84 @@ function evaluateSlip({ slip, expectedAmount, banks = [], billDate, duplicate = 
     return { ok: reasons.length === 0, reasons, bank: matched };
 }
 
-module.exports = { evaluateSlip, accountMatches, slipTime };
+// ---------------- ใช้ตอนเจ้าของหอกด "ตรวจสอบสลิป" เอง ----------------
+const TITLE_RE = /^(นาย|นางสาว|นาง|น\.ส\.?|ด\.ช\.?|ด\.ญ\.?|mr\.?|mrs\.?|ms\.?|miss)\s*/i;
+const normName = (s) => String(s ?? '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(TITLE_RE, '').replace(/[^0-9a-z\u0E00-\u0E7F\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const scriptOf = (s) => (/[\u0E00-\u0E7F]/.test(s) ? 'th' : /[a-z]/.test(s) ? 'en' : null);
+
+/** เทียบชื่อผู้รับบนสลิป (อาจถูกตัด เช่น "ประเสริฐ ร") กับชื่อบัญชีของหอ: true / false / null(เทียบไม่ได้) */
+function nameMatches(slipName, accountName) {
+    const a = normName(slipName), b = normName(accountName);
+    if (!a || !b) return null;
+    if (scriptOf(a) !== scriptOf(b)) return null; // ไทยกับอังกฤษ เทียบตรง ๆ ไม่ได้
+    const first = a.split(' ')[0];
+    if (first.length < 2) return null;
+    return b.includes(first) || a.includes(b.split(' ')[0]);
+}
+
+/**
+ * ตรวจผลจาก SlipOK เทียบกับบัญชีที่เจ้าของหอเลือก + บัญชีทั้งหมดของหอ
+ * @returns {{ ok:boolean, blocking:string[], warnings:string[], receiverStatus:'match'|'other'|'mismatch'|'unknown' }}
+ *  blocking = ห้ามอนุมัติ (ให้ปฏิเสธ) / warnings = อนุมัติได้แต่ควรดูให้แน่ใจ
+ */
+function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billDate, usedByOtherBill = false, now = new Date() }) {
+    const blocking = [];
+    const warnings = [];
+    if (!slip || slip.success === false) {
+        return { ok: false, blocking: ['ธนาคารยืนยันรายการโอนของสลิปนี้ไม่ได้'], warnings, receiverStatus: 'unknown' };
+    }
+    if (usedByOtherBill) blocking.push(`สลิปนี้ถูกใช้ชำระบิลอื่นไปแล้ว (เลขอ้างอิง ${slip.transRef || '-'})`);
+
+    // บัญชีผู้รับ
+    const receiverAcc = slip.receiver?.account?.value ?? slip.receiver?.proxy?.value ?? '';
+    const receiverName = slip.receiver?.displayName || slip.receiver?.name || '';
+    let receiverStatus = 'unknown';
+    const accSel = selectedBank ? accountMatches(receiverAcc, selectedBank.accountNumber) : null;
+    const otherMatch = banks.find((b) => String(b._id) !== String(selectedBank?._id) && accountMatches(receiverAcc, b.accountNumber) === true);
+    if (accSel === true) receiverStatus = 'match';
+    else if (otherMatch) {
+        receiverStatus = 'other';
+        warnings.push(`เงินเข้าบัญชีอื่นของหอ (${otherMatch.accountName || otherMatch.accountNumber}) ไม่ใช่บัญชีที่เลือก`);
+    } else if (accSel === false) {
+        receiverStatus = 'mismatch';
+        blocking.push(`บัญชีผู้รับบนสลิป (${receiverName || '-'} ${receiverAcc}) ไม่ใช่บัญชีของหอ`);
+    } else {
+        // ไม่มีเลขบัญชีให้เทียบ (เช่น จ่ายบิล/พร้อมเพย์) → เทียบชื่อผู้รับแทน
+        const nm = [selectedBank, ...banks].filter(Boolean).map((b) => nameMatches(receiverName, b.accountName));
+        const merchant = !!(slip.toMerchantId || slip.ref1 || slip.ref2);
+        if (nm.includes(true)) {
+            receiverStatus = 'match';
+        } else if (nm.length && nm.every((x) => x === false)) {
+            receiverStatus = 'mismatch';
+            blocking.push(`ชื่อผู้รับบนสลิป (${receiverName}) ไม่ตรงกับชื่อบัญชีของหอ${merchant ? ' — เป็นการจ่ายบิลให้บริษัท/ร้านค้า ไม่ใช่การโอนเข้าบัญชีหอ' : ''}`);
+        } else if (merchant) {
+            receiverStatus = 'mismatch';
+            blocking.push(`สลิปนี้เป็นการจ่ายบิลให้บริษัท/ร้านค้า (${receiverName || '-'}) ไม่ใช่การโอนเข้าบัญชีหอ`);
+        } else {
+            warnings.push(`ตรวจบัญชีผู้รับจากสลิปไม่ได้ (${receiverName || 'ไม่มีชื่อ'}) กรุณาดูสลิปให้แน่ใจ`);
+        }
+    }
+
+    // ยอด
+    const amount = Number(slip.amount);
+    const expected = round2(expectedAmount);
+    if (Number.isFinite(amount) && Number.isFinite(expected) && expected > 0) {
+        const diff = round2(amount - expected);
+        if (diff < 0) warnings.push(`ยอดโอนขาด ${money(-diff)} บาท (โอน ${money(amount)} / ต้องชำระ ${money(expected)})`);
+        else if (diff > 0) warnings.push(`ยอดโอนเกิน ${money(diff)} บาท (โอน ${money(amount)} / ต้องชำระ ${money(expected)})`);
+    }
+
+    // วันที่
+    const t = slipTime(slip);
+    if (t) {
+        const issued = billDate ? new Date(billDate) : null;
+        if (issued && !Number.isNaN(issued.getTime()) && t.getTime() < issued.getTime() - DAY_MS) {
+            warnings.push(`โอนวันที่ ${fmtDate(t)} ก่อนวันออกบิล (${fmtDate(issued)})`);
+        }
+        if (t.getTime() > now.getTime() + 10 * 60 * 1000) blocking.push('วันที่โอนบนสลิปอยู่ในอนาคต');
+    }
+
+    return { ok: blocking.length === 0, blocking, warnings, receiverStatus };
+}
+
+module.exports = { evaluateSlip, accountMatches, slipTime, checkManualSlip, nameMatches };
