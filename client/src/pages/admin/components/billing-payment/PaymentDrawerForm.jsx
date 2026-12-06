@@ -185,7 +185,9 @@ const SlipCheckBanner = ({ slipCheck }) => {
             }}
         >
             <strong style={{ fontSize: 15 }}>
-                {passed ? 'ตรวจสลิปอัตโนมัติผ่าน ระบบยืนยันการชำระให้แล้ว' : 'ตรวจสลิปอัตโนมัติไม่ผ่าน กรุณาตรวจสอบเอง'}
+                {passed ? 'ตรวจสลิปอัตโนมัติผ่าน ระบบยืนยันการชำระให้แล้ว'
+                    : slipCheck.status === 'rejected' ? 'ระบบตรวจสลิปอัตโนมัติปฏิเสธให้แล้ว และแจ้งผู้เช่าให้ส่งใหม่'
+                        : 'ตรวจสลิปอัตโนมัติแล้ว มีจุดที่ต้องให้คุณตัดสิน'}
             </strong>
             {!passed && (slipCheck.reasons || []).length > 0 && (
                 <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -278,6 +280,9 @@ const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onRej
                     </Pill>
                 </Field>
 
+                {slipResult.fromAuto && (
+                    <Text type="secondary" style={{ fontSize: 12 }}>ผลจากการตรวจอัตโนมัติตอนผู้เช่าส่งสลิป ไม่ต้องกดตรวจซ้ำ</Text>
+                )}
                 {slipResult.validation?.blocking?.length > 0 && (
                     <Alert
                         type="error"
@@ -389,6 +394,29 @@ const PaymentDrawerAdmin = ({
     const billOf = paymentData?.billId;
     const feeNow = Number(billOf?.penaltyAmount) || 0;
     const canAdjustFee = paymentData?.paymentStatus === 'waiting' && (feeNow > 0 || billOf?.lateFeeOverride?.amount != null);
+
+    // ผลตรวจอัตโนมัติตอนผู้เช่าส่ง (ถ้ามี) → แสดงในช่องผลการตรวจสอบเลย ไม่ต้องกดตรวจซ้ำ
+    const sc = paymentData?.slipCheck;
+    const autoResult = !slipResult && sc?.status && sc.slipAmount != null ? {
+        success: true,
+        fromAuto: true,
+        amount: sc.slipAmount,
+        transDate: sc.transDate,
+        transTime: sc.transTime,
+        transRef: sc.transRef,
+        sendingBank: sc.sendingBank,
+        receivingBank: sc.receivingBank,
+        sender: { displayName: sc.senderName, account: { value: sc.senderAccount } },
+        receiver: { displayName: sc.receiverName, account: { value: sc.receiverAccount } },
+        validation: {
+            ok: sc.status !== 'rejected',
+            blocking: sc.status === 'rejected' ? (sc.reasons || []) : [],
+            warnings: sc.status === 'review' ? (sc.reasons || []) : [],
+        },
+    } : null;
+    const shownResult = slipResult || autoResult;
+    const outstandingNow = (Number(billOf?.totalAmount) || 0) + (Number(billOf?.penaltyAmount) || 0) - (Number(billOf?.paidAmount) || 0);
+    const shownSameAmount = slipResult ? isSameAmount : (autoResult ? Math.abs(Number(autoResult.amount) - outstandingNow) < 0.01 : false);
 
     const columns = [
         {
@@ -653,9 +681,9 @@ const PaymentDrawerAdmin = ({
 
                                                     {/* ส่วนขวา - ผลการตรวจสอบ */}
                                                     <SlipResultPanel
-                                                        slipResult={slipResult}
-                                                        isSameAmount={isSameAmount}
-                                                        onApprove={() => handleConfirmSlip(paymentData, slipResult)}
+                                                        slipResult={shownResult}
+                                                        isSameAmount={shownSameAmount}
+                                                        onApprove={() => handleConfirmSlip(paymentData, shownResult)}
                                                         onPartial={() => setModalVisible(true)}
                                                         onReject={() => handleCanceledSlip(paymentData, slipResult)}
                                                         onRejectWithReason={() => setModalVisibleCancel(true)}
@@ -677,9 +705,9 @@ const PaymentDrawerAdmin = ({
 
                                             {/* ส่วนขวา - ผลการตรวจสอบ */}
                                             <SlipResultPanel
-                                                slipResult={slipResult}
-                                                isSameAmount={isSameAmount}
-                                                onApprove={() => handleConfirmSlip(paymentData, slipResult)}
+                                                slipResult={shownResult}
+                                                isSameAmount={shownSameAmount}
+                                                onApprove={() => handleConfirmSlip(paymentData, shownResult)}
                                                 onPartial={() => setModalVisible(true)}
                                                 onReject={() => setModalVisibleCancel(true)}
                                                 onManualConfirm={() => setModalVisible(true)}
@@ -740,7 +768,7 @@ const PaymentDrawerAdmin = ({
                             { id: 2, amount: 1000, method: 'cash', date: '2024-01-20', reference: '' }
                         ]
                     }}
-                    slipResult={slipResult?.error || slipResult?.validation?.ok === false ? null : slipResult}
+                    slipResult={shownResult?.error || shownResult?.validation?.ok === false ? null : shownResult}
                     paymentData={paymentData}
                 />
 

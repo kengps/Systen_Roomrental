@@ -390,15 +390,22 @@ const PaymentSchema = new Schema({
         default: false
     },
 
-    // ผลการตรวจสลิปอัตโนมัติ (ถ้าหอเปิดใช้) — passed = ระบบยืนยันให้แล้ว, review = ส่งให้เจ้าของหอตรวจ
+    // ผลการตรวจสลิปอัตโนมัติ (ถ้าหอเปิดใช้) — passed = ระบบยืนยันให้แล้ว, review = ส่งให้เจ้าของหอตรวจ,
+    // rejected = ระบบปฏิเสธให้แล้ว (ไม่ใช่บัญชีของหอ / สลิปซ้ำ ฯลฯ)
     slipCheck: {
-        status: { type: String, enum: ['passed', 'review'] },
+        status: { type: String, enum: ['passed', 'review', 'rejected'] },
         reasons: [String],
         checkedAt: Date,
         transRef: String,
         slipAmount: Number,
         receiverName: String,
         senderName: String,
+        receiverAccount: String,
+        senderAccount: String,
+        transDate: String,
+        transTime: String,
+        sendingBank: String,
+        receivingBank: String,
     },
 
     // Audit fields

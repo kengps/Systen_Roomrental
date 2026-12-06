@@ -109,6 +109,23 @@ exports.PayMentsTenant = handleRequestError(async (c) => {
     if (slipCheck.status === 'passed') {
         await NotificationService.paymentConfirmed(slipCheck.result, slipCheck.amount)
         await NotificationService.paymentAutoConfirmed(billings.payment, billings.check, slipCheck.amount)
+    } else if (slipCheck.status === 'rejected') {
+        // ระบบปฏิเสธให้แล้ว → แจ้งผู้เช่าให้ส่งใหม่ และแจ้งเจ้าของหอให้รู้ (ไม่ต้องตรวจเอง)
+        const why = (slipCheck.reasons || []).join(' / ')
+        await NotificationService.paymentRejected(slipCheck.result, `(ระบบตรวจสลิปอัตโนมัติ: ${why})`).catch((e) => console.error('notify reject:', e.message))
+        const chk = billings.check?.[0]
+        await NotificationService.create({
+            type: 'payment_rejected',
+            recipient: { userId: chk?.apartmentInfo?.owner, tenantId: billings.payment.tenant, userType: 'Owner' },
+            relatedData: { paymentId: billings.payment._id, apartmentId: billings.payment.apartment, amount: billings.payment.amount },
+            message: {
+                title: 'ระบบปฏิเสธสลิปให้แล้ว (ไม่ต้องตรวจ)',
+                body: `คุณ ${chk?.tenant?.firstName || ''} ห้อง ${chk?.tenant?.roomInfo?.roomNumber || '-'} — ${why} แจ้งผู้เช่าให้ส่งใหม่แล้ว`,
+                actionUrl: `/apartment/payment/${billings.payment.paymentId}`,
+            },
+            channels: ['inapp'],
+            priority: 'low',
+        }).catch(() => {})
     } else {
         await NotificationService.paymentWaiting(billings.payment, billings.check, slipCheck.reasons || [])
     }

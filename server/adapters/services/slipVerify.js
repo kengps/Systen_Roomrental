@@ -143,8 +143,12 @@ function checkManualSlip({ slip, selectedBank, banks = [], expectedAmount, billD
     const receiverAcc = slip.receiver?.account?.value ?? slip.receiver?.proxy?.value ?? '';
     const receiverName = slip.receiver?.displayName || slip.receiver?.name || '';
     let receiverStatus = 'unknown';
-    const accSel = selectedBank ? accountMatches(receiverAcc, selectedBank.accountNumber) : null;
-    const otherMatch = banks.find((b) => String(b._id) !== String(selectedBank?._id) && accountMatches(receiverAcc, b.accountNumber) === true);
+    // ไม่ได้เลือกบัญชี (ตรวจอัตโนมัติตอนผู้เช่าส่ง) → ตรงบัญชีไหนของหอก็ได้
+    const anyMatch = banks.find((b) => accountMatches(receiverAcc, b.accountNumber) === true);
+    const accSel = selectedBank
+        ? accountMatches(receiverAcc, selectedBank.accountNumber)
+        : (anyMatch ? true : (banks.length && banks.every((b) => accountMatches(receiverAcc, b.accountNumber) === false) ? false : null));
+    const otherMatch = selectedBank ? banks.find((b) => String(b._id) !== String(selectedBank?._id) && accountMatches(receiverAcc, b.accountNumber) === true) : null;
     if (accSel === true) receiverStatus = 'match';
     else if (otherMatch) {
         receiverStatus = 'other';
