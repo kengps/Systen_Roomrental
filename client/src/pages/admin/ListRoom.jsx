@@ -37,18 +37,52 @@ const theme = {
     },
 };
 
-// CSS ที่ inline style ทำไม่ได้ (hover / focus / responsive)
+// 1. อัปเดตในตัวแปร css (เพิ่มลูกเล่นกดก้านมือจับตอน hover)
 const css = `
-.lr-room { transition: border-color .15s ease, background .15s ease; }
-.lr-room:hover { border-color: ${C.primary} !important; }
-.lr-room:focus-visible, .lr-floor-head:focus-visible { outline: 2px solid ${C.primary}; outline-offset: 2px; }
-.lr-chevron { transition: transform .2s ease; }
+.lr-door-frame {
+    perspective: 900px;
+    transform-style: preserve-3d;
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.lr-door-frame:hover {
+    border-color: #94A3B8 !important;
+    box-shadow: 0 12px 26px -8px rgba(15, 23, 42, 0.14);
+}
+.lr-door-frame.is-selected {
+    border-color: ${C.primary} !important;
+    box-shadow: 0 12px 26px -8px rgba(79, 70, 229, 0.2);
+}
+.lr-door-frame:focus-visible, .lr-floor-head:focus-visible {
+    outline: 2px solid ${C.primary};
+    outline-offset: 2px;
+}
+.lr-door-leaf {
+    transform-origin: left center;
+    backface-visibility: hidden;
+    transition: transform .35s cubic-bezier(0.22, 1, 0.36, 1), border-color .2s ease, background .2s ease, box-shadow .35s ease;
+}
+.lr-door-frame.is-free:hover .lr-door-leaf {
+    transform: rotateY(-18deg) translateX(2px);
+    box-shadow:
+        14px 10px 24px -6px rgba(15, 41, 30, 0.22),
+        6px 4px 10px -4px rgba(15, 23, 42, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.lr-door-lever {
+    transform-origin: right center;
+    transition: transform .22s ease, background .2s ease;
+}
+.lr-door-frame.is-free:hover .lr-door-lever {
+    transform: rotate(-16deg);
+}
+.lr-chevron {
+    transition: transform .2s ease;
+}
 `;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
-// NOTE: ปรับ field ให้ตรงกับ API จริงของคุณได้ที่นี่ที่เดียว
 const isRoomAvailable = (room) =>
     room.isAvailable ??
     room.available ??
@@ -62,98 +96,212 @@ const formatPrice = (price) =>
         : `฿${Number(price).toLocaleString('th-TH')}`;
 
 /* ------------------------------------------------------------------ */
-/* RoomCard (แทนที่ ./components/rooms/RoomCard เดิมได้เลย)            */
+/* RoomCard (Modern Architectural Door Card)                           */
 /* ------------------------------------------------------------------ */
+// 2. อัปเดตคอมโพเนนต์ RoomCard (เพิ่มความสูง + มือจับก้านโยก + รูกุญแจ)
 const RoomCard = ({room, isSelected, onSelect}) => {
     const free = isRoomAvailable(room);
+    const handleMetal = isSelected ? C.primary : free ? '#64748B' : '#94A3B8';
 
     return (
         <button
             type="button"
-            className="lr-room"
+            className={`lr-door-frame ${free ? 'is-free' : 'is-busy'} ${isSelected ? 'is-selected' : ''}`}
             aria-pressed={isSelected}
             aria-label={`ห้อง ${room.roomNumber} ${free ? 'ว่าง' : 'ไม่ว่าง'}`}
             onClick={onSelect}
             style={{
+                position: 'relative',
                 boxSizing: 'border-box',
-                padding: 16,
-                borderRadius: 16,
-                textAlign: 'left',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 14,
+                padding: '7px 7px 0 7px',
+                borderRadius: '18px 18px 8px 8px',
+                border: `1.5px solid ${isSelected ? C.primary : '#CBD5E1'}`,
+                borderBottom: `3px solid ${isSelected ? C.primary : '#94A3B8'}`,
+                background: free
+                    ? 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)'
+                    : '#F1F5F9',
                 cursor: 'pointer',
                 fontFamily: FONT,
                 color: C.text,
-                border: `1.5px solid ${isSelected ? C.primary : C.line}`,
-                background: isSelected ? C.primaryTint : C.card,
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 236, // ปรับประตูให้สูงยาวขึ้น
             }}
         >
-            <Flex justify="space-between" align="center">
-                <span
-                    style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        background: isSelected ? '#E0E4FF' : '#F1F3F9',
-                        color: isSelected ? C.primaryDeep : '#475569',
-                    }}
-                >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/>
-                        <path d="M3 21h18"/>
-                        <path d="M14.5 12h.01"/>
-                    </svg>
-                </span>
-                <span
-                    style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 7,
-                        boxSizing: 'border-box',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        border: `1.5px solid ${isSelected ? C.primary : '#C3C9D8'}`,
-                        background: isSelected ? C.primary : '#fff',
-                        color: '#fff',
-                        fontSize: 12,
-                    }}
-                >
-                    {isSelected && <CheckOutlined/>}
-                </span>
-            </Flex>
-
-            <div>
-                {/*<div style={{fontSize: 22, fontWeight: 700, lineHeight: 1.1}}>{room.roomNumber}</div>*/}
-                <div style={{fontSize: 17, fontWeight: 700, lineHeight: 1.2}}>ห้อง {room.roomNumber}</div>
-                <div style={{fontSize: 15, fontWeight: 500, color: '#475569', marginTop: 2}}>
-                    {formatPrice(room.price)}
-                    <span style={{fontSize: 12, color: '#64748B'}}> / เดือน</span>
-                </div>
-            </div>
-
-            <span
+            {/* บานประตู (Door Leaf) */}
+            <div
+                className="lr-door-leaf"
                 style={{
-                    alignSelf: 'flex-start',
-                    display: 'inline-flex',
+                    position: 'relative',
+                    width: '100%',
+                    height: '100%',
+                    minHeight: 227,
+                    boxSizing: 'border-box',
+                    padding: '12px 12px 16px 12px',
+                    borderRadius: '12px 12px 2px 2px',
+                    border: `1px solid ${isSelected ? '#C7D2FE' : '#E2E8F0'}`,
+                    borderBottom: 'none',
+                    background: isSelected ? C.primaryTint : C.card,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    gap: 6,
-                    padding: '3px 10px',
-                    borderRadius: 999,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    background: free ? C.freeBg : C.busyBg,
-                    color: free ? C.freeFg : C.busyFg,
+                    textAlign: 'center',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9)',
                 }}
             >
-                <span style={{width: 6, height: 6, borderRadius: 3, background: 'currentColor'}}/>
-                {free ? 'ว่าง' : 'ไม่ว่าง'}
-            </span>
+                {/* Checkbox มุมขวาบน */}
+                <div style={{width: '100%', display: 'flex', justifyContent: 'flex-end'}}>
+                    <span
+                        style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 7,
+                            boxSizing: 'border-box',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: `1.5px solid ${isSelected ? C.primary : '#CBD5E1'}`,
+                            background: isSelected ? C.primary : '#FFFFFF',
+                            color: '#FFFFFF',
+                            fontSize: 12,
+                            transition: 'all .15s ease',
+                        }}
+                    >
+                        {isSelected && <CheckOutlined/>}
+                    </span>
+                </div>
+
+                {/* ป้ายเลขห้องตรงกลางบานประตู */}
+                <div style={{marginTop: -6}}>
+                    <div
+                        style={{
+                            fontSize: 10,
+                            fontWeight: 600,
+                            letterSpacing: '0.14em',
+                            color: '#94A3B8',
+                            lineHeight: 1,
+                            marginBottom: 5,
+                        }}
+                    >
+                        ROOM
+                    </div>
+                    <div
+                        style={{
+                            fontSize: 28,
+                            fontWeight: 700,
+                            lineHeight: 1.05,
+                            letterSpacing: '-0.02em',
+                            color: C.ink,
+                            fontVariantNumeric: 'tabular-nums',
+                        }}
+                    >
+                        {room.roomNumber}
+                    </div>
+                </div>
+
+                {/* มือจับประตูทรงก้านโยก + รูกุญแจ (Modern Lever Handle) */}
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        right: 9,
+                        top: '53%',
+                        transform: 'translateY(-50%)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 6,
+                    }}
+                >
+                    {/* แป้นฐาน + ก้านโยกแนวนอน */}
+                    <div style={{position: 'relative', width: 9, height: 9}}>
+                        <span
+                            style={{
+                                display: 'block',
+                                width: 9,
+                                height: 9,
+                                borderRadius: '50%',
+                                background: isSelected ? '#C7D2FE' : '#E2E8F0',
+                                border: `1px solid ${handleMetal}`,
+                                boxSizing: 'border-box',
+                            }}
+                        />
+                        <span
+                            className="lr-door-lever"
+                            style={{
+                                position: 'absolute',
+                                right: 3,
+                                top: 2.5,
+                                width: 17,
+                                height: 4,
+                                borderRadius: 99,
+                                background: handleMetal,
+                                boxShadow: '0 1.5px 2.5px rgba(15,23,42,0.18)',
+                            }}
+                        />
+                    </div>
+
+                    {/* แป้นรูกุญแจด้านล่าง */}
+                    <span
+                        style={{
+                            width: 7,
+                            height: 11,
+                            borderRadius: 99,
+                            background: '#F8FAFC',
+                            border: `1px solid ${isSelected ? '#A5B4FC' : '#CBD5E1'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxSizing: 'border-box',
+                        }}
+                    >
+                        <span
+                            style={{
+                                width: 2,
+                                height: 5,
+                                borderRadius: 99,
+                                background: handleMetal,
+                            }}
+                        />
+                    </span>
+                </div>
+
+                {/* ราคา + ป้ายสถานะ */}
+                <div
+                    style={{
+                        width: '100%',
+                        paddingTop: 12,
+                        borderTop: '1px dashed #E2E8F0',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 8,
+                    }}
+                >
+                    <div style={{fontSize: 14, fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums'}}>
+                        {formatPrice(room.price)}
+                        <span style={{fontSize: 11, fontWeight: 400, color: '#64748B'}}> / เดือน</span>
+                    </div>
+
+                    <span
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '3px 11px',
+                            borderRadius: 999,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            background: free ? C.freeBg : C.busyBg,
+                            color: free ? C.freeFg : C.busyFg,
+                        }}
+                    >
+                        <span style={{width: 6, height: 6, borderRadius: 3, background: 'currentColor'}}/>
+                        {free ? 'ว่าง' : 'ไม่ว่าง'}
+                    </span>
+                </div>
+            </div>
         </button>
     );
 };
@@ -212,7 +360,7 @@ const ListRoom = () => {
     const [globalPriceInput, setGlobalPriceInput] = useState('');
     const [statusFilter, setStatusFilter] = useState('all'); // all | free | busy
     const [query, setQuery] = useState('');
-    const [closedFloors, setClosedFloors] = useState({}); // ค่าเริ่มต้น: เปิดทุกชั้น
+    const [closedFloors, setClosedFloors] = useState({});
 
     const {data, isLoading, isError} = useListRoom();
 
@@ -459,8 +607,8 @@ const ListRoom = () => {
                                         <div
                                             style={{
                                                 display: 'grid',
-                                                gridTemplateColumns: 'repeat(auto-fill, minmax(min(148px, 100%), 1fr))',
-                                                gap: 12,
+                                                gridTemplateColumns: 'repeat(auto-fill, minmax(min(156px, 100%), 1fr))',
+                                                gap: 14,
                                             }}
                                         >
                                             {rooms.map((room) => (

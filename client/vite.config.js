@@ -14,6 +14,7 @@ export default defineConfig({
     host: true,
     strictPort: true,
     port: 8001,
+    proxy: { '/api': 'http://localhost:7000' }
   },
   resolve: {
     alias: [

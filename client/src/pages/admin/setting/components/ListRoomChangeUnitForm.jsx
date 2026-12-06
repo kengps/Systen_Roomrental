@@ -46,8 +46,20 @@ const WaterDropSvg = () => (
 const WaterDropIcon = (props) => <Icon component={WaterDropSvg} {...props} />
 
 const KIND = {
-    water: { fg: C.water, soft: C.waterSoft, label: 'ค่าน้ำ', Icon: WaterDropIcon },
-    electric: { fg: C.electric, soft: C.electricSoft, label: 'ค่าไฟ', Icon: ThunderboltOutlined },
+    water: {
+        fg: C.water,
+        soft: C.waterSoft,
+        frameBg: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',
+        label: 'ค่าน้ำ',
+        Icon: WaterDropIcon,
+    },
+    electric: {
+        fg: C.electric,
+        soft: C.electricSoft,
+        frameBg: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+        label: 'ค่าไฟ',
+        Icon: ThunderboltOutlined,
+    },
 }
 
 const css = `
@@ -106,7 +118,7 @@ const css = `
 .lu-btn2:focus-visible, .lu-room-head:focus-visible { outline: 3px solid ${C.primarySoftLine}; outline-offset: 2px; }
 .lu-primary.ant-btn { font-weight: 600; color: #fff; }
 
-/* Floor accordion (เหมือน ListRoom) */
+/* Floor accordion */
 .lu-floors { margin-top: 24px; display: flex; flex-direction: column; gap: 16px; }
 .lu-expandbar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .lu-expandbar + .lu-floors { margin-top: 12px; }
@@ -135,36 +147,102 @@ const css = `
 .lu-floor-body { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px; }
 .lu-floor-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* Room cards (เหมือน RoomCard ใน ListRoom) */
-.lu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); gap: 12px; }
-.lu-room {
-  box-sizing: border-box; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px;
-  cursor: pointer; display: flex; flex-direction: column; gap: 14px;
-  transition: border-color .15s ease, background-color .15s ease;
+/* Door Room Cards */
+.lu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr)); gap: 14px; }
+.lu-door-frame {
+  position: relative; box-sizing: border-box;
+  padding: 7px 7px 0 7px;
+  border-radius: 18px 18px 8px 8px;
+  border: 1.5px solid #CBD5E1;
+  border-bottom: 3px solid #94A3B8;
+  background: #F1F5F9;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  display: flex; flex-direction: column;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
-.lu-room:hover { border-color: ${C.primary}; }
-.lu-room--sel { border-color: ${C.primary}; background: ${C.primaryTint}; }
+.lu-door-frame:hover {
+  border-color: #94A3B8;
+  box-shadow: 0 12px 26px -8px rgba(15, 23, 42, 0.14);
+}
+.lu-door-frame--sel {
+  border-color: ${C.primary};
+  border-bottom-color: ${C.primary};
+  box-shadow: 0 12px 26px -8px rgba(79, 70, 229, 0.2);
+}
+.lu-door-leaf {
+  position: relative; width: 100%; flex: 1; box-sizing: border-box;
+  padding: 12px 12px 14px 12px;
+  border-radius: 12px 12px 2px 2px;
+  border: 1px solid #E2E8F0; border-bottom: none;
+  background: ${C.card};
+  display: flex; flex-direction: column; justify-content: space-between;
+  align-items: center; text-align: center;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform .35s cubic-bezier(0.22, 1, 0.36, 1), border-color .2s ease, background .2s ease, box-shadow .35s ease;
+}
+.lu-door-frame--sel .lu-door-leaf {
+  background: ${C.primaryTint};
+  border-color: #C7D2FE;
+}
+.lu-door-frame:hover .lu-door-leaf {
+  transform: rotateY(-12deg) translateX(1px);
+  box-shadow:
+    12px 8px 20px -6px rgba(15, 23, 42, 0.18),
+    4px 3px 8px -4px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.lu-door-lever {
+  transform-origin: right center;
+  transition: transform .22s ease, background .2s ease;
+}
+.lu-door-frame:hover .lu-door-lever {
+  transform: rotate(-14deg);
+}
 .lu-room-head {
-  display: flex; flex-direction: column; gap: 14px; width: 100%;
-  background: transparent; border: none; padding: 0; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%;
+  background: transparent; border: none; padding: 0; cursor: pointer; text-align: center;
   font-family: ${FONT}; color: ${C.ink};
 }
-.lu-room-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lu-room-top {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
 .lu-icon {
-  width: 36px; height: 36px; border-radius: 10px; flex: none; font-size: 18px;
+  width: 34px; height: 34px; border-radius: 10px; flex: none; font-size: 17px;
   display: flex; align-items: center; justify-content: center;
 }
 .lu-check {
   width: 22px; height: 22px; border-radius: 7px; flex: none; box-sizing: border-box; font-size: 12px;
   border: 1.5px solid #C3C9D8; background: ${C.card}; color: #fff;
   display: flex; align-items: center; justify-content: center;
+  transition: all .15s ease;
 }
-.lu-room--sel .lu-check { background: ${C.primary}; border-color: ${C.primary}; }
-.lu-room-floor { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 500; color: #64748B; }
-.lu-room-no { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; }
-.lu-reading { display: block; border-radius: 12px; padding: 10px 12px; }
-.lu-reading small { display: block; font-size: 12px; font-weight: 500; color: #475569; }
-.lu-reading strong { display: block; margin-top: 2px; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.lu-door-frame--sel .lu-check { background: ${C.primary}; border-color: ${C.primary}; }
+.lu-room-floor { display: block; margin-bottom: 2px; font-size: 11.5px; font-weight: 500; color: #64748B; }
+.lu-room-plaque { margin: 2px 0; }
+.lu-room-label {
+  display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.14em;
+  color: #94A3B8; line-height: 1; margin-bottom: 4px;
+}
+.lu-room-no {
+  display: block; font-size: 26px; font-weight: 700; line-height: 1.05;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: ${C.ink};
+}
+.lu-reading {
+  width: 100%; box-sizing: border-box; border-radius: 10px; padding: 7px 10px;
+  text-align: center;
+}
+.lu-reading small { display: block; font-size: 11px; font-weight: 500; color: #475569; line-height: 1.2; }
+.lu-reading strong {
+  display: block; margin-top: 2px; font-size: 20px; font-weight: 700;
+  line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.lu-door-input {
+  width: 100%; margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed #E2E8F0;
+}
 
 .lu-empty {
   text-align: center; padding: 56px 16px; margin-top: 24px; border-radius: 20px;
@@ -205,57 +283,131 @@ const PageHeader = ({ title, subtitle }) => (
 const RoomCard = ({ room, showFloor, kind, selected, value, onToggle, onChange }) => {
     const k = KIND[kind]
     const KindIcon = k.Icon
+    const handleMetal = selected ? C.primary : '#64748B'
+
     return (
         <div
-            className={`lu-room${selected ? ' lu-room--sel' : ''}`}
+            className={`lu-door-frame${selected ? ' lu-door-frame--sel' : ''}`}
+            style={{ background: k.frameBg }}
             onClick={onToggle}
         >
-            {/* ปุ่มนี้ไม่มี onClick ของตัวเอง: คลิก/Enter/Space จะลอยขึ้นไปที่การ์ดแล้ว toggle ครั้งเดียว */}
-            <button
-                type="button"
-                className="lu-room-head"
-                aria-pressed={selected}
-                aria-label={`${showFloor ? `ชั้น ${room.floor} ` : ''}ห้อง ${room.roomNumber} หน่วยปัจจุบัน ${room.unitMeter?.[kind] || 0}`}
-            >
-                <span className="lu-room-top">
-                    <span
-                        className="lu-icon"
-                        style={{
-                            background: selected ? '#E0E4FF' : k.soft,
-                            color: selected ? C.primaryDeep : k.fg,
-                        }}
-                        aria-hidden="true"
-                    >
-                        <KindIcon />
+            <div className="lu-door-leaf">
+                {/* ปุ่มนี้ไม่มี onClick ของตัวเอง: คลิก/Enter/Space จะลอยขึ้นไปที่การ์ดแล้ว toggle ครั้งเดียว */}
+                <button
+                    type="button"
+                    className="lu-room-head"
+                    aria-pressed={selected}
+                    aria-label={`${showFloor ? `ชั้น ${room.floor} ` : ''}ห้อง ${room.roomNumber} หน่วยปัจจุบัน ${room.unitMeter?.[kind] || 0}`}
+                >
+                    <span className="lu-room-top">
+                        <span
+                            className="lu-icon"
+                            style={{
+                                background: selected ? '#E0E4FF' : k.soft,
+                                color: selected ? C.primaryDeep : k.fg,
+                            }}
+                            aria-hidden="true"
+                        >
+                            <KindIcon />
+                        </span>
+                        <span className="lu-check" aria-hidden="true">{selected && <CheckOutlined />}</span>
                     </span>
-                    <span className="lu-check" aria-hidden="true">{selected && <CheckOutlined />}</span>
-                </span>
 
-                <span>
-                    {showFloor && <span className="lu-room-floor">ชั้น {room.floor}</span>}
-                    <span className="lu-room-no">ห้อง {room.roomNumber}</span>
-                </span>
+                    <span className="lu-room-plaque">
+                        {showFloor && <span className="lu-room-floor">ชั้น {room.floor}</span>}
+                        <span className="lu-room-label">ROOM</span>
+                        <span className="lu-room-no">{room.roomNumber}</span>
+                    </span>
 
-                {/* หน่วยมิเตอร์: แยกเป็นกล่องสีตามประเภท ไม่ให้สับสนกับเลขห้อง */}
-                <span className="lu-reading" style={{ background: k.soft }}>
-                    <small>หน่วยปัจจุบัน</small>
-                    <strong style={{ color: k.fg }}>{room.unitMeter?.[kind] || 0}</strong>
-                </span>
-            </button>
+                    {/* หน่วยมิเตอร์: แยกเป็นกล่องสีตามประเภท ไม่ให้สับสนกับเลขห้อง */}
+                    <span className="lu-reading" style={{ background: k.soft }}>
+                        <small>หน่วยปัจจุบัน</small>
+                        <strong style={{ color: k.fg }}>{room.unitMeter?.[kind] || 0}</strong>
+                    </span>
+                </button>
 
-            <div
-                onClick={(e) => e.stopPropagation()}
-                onMouseDown={(e) => e.stopPropagation()}
-                onMouseUp={(e) => e.stopPropagation()}
-            >
-                <InputNumber
-                    placeholder="หน่วยใหม่"
-                    {...getNumericInputProps({ min: 0 })}
-                    style={{ width: '100%' }}
-                    value={value}
-                    onChange={onChange}
-                    aria-label={`หน่วยใหม่ ห้อง ${room.roomNumber}`}
-                />
+                {/* มือจับประตูทรงก้านโยก + รูกุญแจ */}
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        right: 8,
+                        top: '54%',
+                        transform: 'translateY(-50%)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 5,
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <div style={{ position: 'relative', width: 8, height: 8 }}>
+                        <span
+                            style={{
+                                display: 'block',
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: selected ? '#C7D2FE' : '#E2E8F0',
+                                border: `1px solid ${handleMetal}`,
+                                boxSizing: 'border-box',
+                            }}
+                        />
+                        <span
+                            className="lu-door-lever"
+                            style={{
+                                position: 'absolute',
+                                right: 2.5,
+                                top: 2,
+                                width: 15,
+                                height: 3.5,
+                                borderRadius: 99,
+                                background: handleMetal,
+                                boxShadow: '0 1.5px 2px rgba(15,23,42,0.18)',
+                            }}
+                        />
+                    </div>
+
+                    <span
+                        style={{
+                            width: 6.5,
+                            height: 10,
+                            borderRadius: 99,
+                            background: '#F8FAFC',
+                            border: `1px solid ${selected ? '#A5B4FC' : '#CBD5E1'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxSizing: 'border-box',
+                        }}
+                    >
+                        <span
+                            style={{
+                                width: 2,
+                                height: 4.5,
+                                borderRadius: 99,
+                                background: handleMetal,
+                            }}
+                        />
+                    </span>
+                </div>
+
+                {/* ช่องกรอกหน่วยใหม่ */}
+                <div
+                    className="lu-door-input"
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseUp={(e) => e.stopPropagation()}
+                >
+                    <InputNumber
+                        placeholder="หน่วยใหม่"
+                        {...getNumericInputProps({ min: 0 })}
+                        style={{ width: '100%' }}
+                        value={value}
+                        onChange={onChange}
+                        aria-label={`หน่วยใหม่ ห้อง ${room.roomNumber}`}
+                    />
+                </div>
             </div>
         </div>
     )

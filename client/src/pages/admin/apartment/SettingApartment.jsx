@@ -1,25 +1,39 @@
-import {MinusCircleOutlined, PlusOutlined, HomeOutlined, PhoneOutlined, EnvironmentOutlined, FileTextOutlined, SafetyCertificateOutlined, ProfileOutlined} from '@ant-design/icons';
-import {zodResolver} from '@hookform/resolvers/zod';
-import {Button, ConfigProvider, Form, Input, Select, Typography, Segmented} from 'antd';
-import React, {useEffect, useRef, useState} from 'react';
-import {toast} from 'react-toastify';
-import {Link} from 'react-router-dom';
-import {Controller, useFieldArray, useForm} from 'react-hook-form';
-import {z} from 'zod';
+import {
+    CheckCircleOutlined,
+    CopyOutlined,
+    EnvironmentOutlined,
+    FileTextOutlined,
+    HomeOutlined,
+    MinusCircleOutlined,
+    PhoneOutlined,
+    PlusOutlined,
+    ProfileOutlined,
+    SafetyCertificateOutlined,
+    SaveOutlined,
+    UndoOutlined,
+} from '@ant-design/icons';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button, ConfigProvider, Form, Input, message, Select, Typography } from 'antd';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { z } from 'zod';
 
 import addressData from '../../../../address.json';
-import {addressApartmant} from '../../../service/api/apartment';
+import { addressApartmant } from '../../../service/api/apartment';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import NumericInputControllerPage from '../components/ui/NumericInputControllerPage';
 
-const {Option} = Select;
-const {Text} = Typography;
+const { Option } = Select;
+const { Text } = Typography;
 
 /* ------------------------------------------------------------------ */
-/* Design tokens (ชุดเดียวกับ ListRoom / BillingForm / AppSidebar)      */
+/* Design tokens                                                      */
 /* ------------------------------------------------------------------ */
 const C = {
     ink: '#0F172A',
+    raised: '#1E2A4A',
     muted: '#5B6478',
     line: '#E6E8F0',
     page: '#F4F5F9',
@@ -27,7 +41,24 @@ const C = {
     primary: '#4F46E5',
     primaryDeep: '#4338CA',
     primarySoft: '#EEF0FF',
+    primarySoftLine: '#C7CCF5',
+    primarySoftText: '#3730A3',
     sunken: '#F7F8FC',
+    okBg: '#DCFCE7',
+    okFg: '#166534',
+    onDarkMuted: '#A5B0C6',
+    onDarkIcon: '#A5B4FC',
+};
+
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
+
+const theme = {
+    token: {
+        colorPrimary: C.primary,
+        borderRadius: 12,
+        fontFamily: FONT,
+        controlHeight: 42,
+    },
 };
 
 // วิธีตรวจสลิป ให้เจ้าของหอเลือกเอง
@@ -52,27 +83,37 @@ const SLIP_MODES = [
     },
 ];
 
-const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-const fmtBaht = (n) => (Number(n) || 0).toLocaleString('th-TH', {maximumFractionDigits: 2});
+const TH_MONTHS = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
+];
+const fmtBaht = (n) => (Number(n) || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 
 // อธิบายเงื่อนไขค่าปรับ + ตัวอย่างจากค่าที่กรอก และบอกว่าแก้แล้วมีผลเมื่อไร
-const BillingPolicyNote = ({current = {}, saved = {}}) => {
+const BillingPolicyNote = ({ current = {}, saved = {} }) => {
     const due = Math.min(31, Math.max(1, Math.round(Number(current.paymentDueDate) || 5)));
     const perDay = Math.max(0, Number(current.lateFeePerDay) || 0);
     const cap = Math.max(0, Number(current.maxLateFee) || 0);
     const now = new Date();
-    const billMonth = now.getMonth();                 // บิลของเดือนนี้
-    const dueMonth = (billMonth + 1) % 12;            // ครบกำหนดเดือนถัดไป
-    const daysInDueMonth = new Date(now.getFullYear() + (billMonth === 11 ? 1 : 0), dueMonth + 1, 0).getDate();
+    const billMonth = now.getMonth();
+    const dueMonth = (billMonth + 1) % 12;
+    const daysInDueMonth = new Date(
+        now.getFullYear() + (billMonth === 11 ? 1 : 0),
+        dueMonth + 1,
+        0
+    ).getDate();
     const dueDay = Math.min(due, daysInDueMonth);
     const late3 = cap > 0 ? Math.min(cap, perDay * 3) : perDay * 3;
     const changed = ['paymentDueDate', 'lateFeePerDay', 'maxLateFee'].some(
         (k) => saved && Number(saved[k] ?? (k === 'maxLateFee' ? 0 : NaN)) !== Number(current[k])
     );
+
     return (
         <div className="sa-policy">
-            <strong>ค่าปรับคิดอย่างไร</strong>
+            <div className="sa-policy-head">
+                <SafetyCertificateOutlined />
+                <strong>ตัวอย่างการคำนวณค่าปรับ</strong>
+            </div>
             <span>
                 ตัวอย่าง: บิลเดือน{TH_MONTHS[billMonth]} ครบกำหนดวันที่ {dueDay} {TH_MONTHS[dueMonth]}
                 {perDay > 0
@@ -80,126 +121,195 @@ const BillingPolicyNote = ({current = {}, saved = {}}) => {
                     : ' ไม่มีค่าปรับ'}
                 {cap > 0 ? ` · ค่าปรับรวมไม่เกิน ${fmtBaht(cap)} บาทต่อบิล` : ' · ไม่จำกัดเพดานค่าปรับ (ใส่ 0)'}
             </span>
-            <span>วันครบกำหนด = วันที่ {due} ของเดือนถัดจากเดือนของบิล (ออกบิลย้อนหลัง → วันที่ {due} รอบถัดไป) นับวันช้าตั้งแต่วันถัดจากวันครบกำหนด และหยุดนับเมื่อผู้เช่าส่งสลิป</span>
+            <span>
+                วันครบกำหนด = วันที่ {due} ของเดือนถัดจากเดือนของบิล (ออกบิลย้อนหลัง → วันที่ {due} รอบถัดไป) นับวันช้าตั้งแต่วันถัดจากวันครบกำหนด และหยุดนับเมื่อผู้เช่าส่งสลิป
+            </span>
             <span className={changed ? 'sa-policy-warn' : undefined}>
                 {changed ? 'คุณกำลังแก้เงื่อนไขนี้ — ' : ''}
-                การแก้ส่วนนี้มีผลกับบิลที่ออกหลังกดบันทึกเท่านั้น บิลที่ส่งให้ผู้เช่าไปแล้วยังใช้วันครบกำหนดและค่าปรับเดิม
-                จึงไม่มีใครโดนปรับทันทีเพราะการเปลี่ยนวันที่
+                การแก้ส่วนนี้มีผลกับบิลที่ออกหลังกดบันทึกเท่านั้น บิลที่ส่งให้ผู้เช่าไปแล้วยังใช้วันครบกำหนดและค่าปรับเดิม จึงไม่มีใครโดนปรับทันทีเพราะการเปลี่ยนวันที่
             </span>
         </div>
     );
 };
 
-const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
-
-const theme = {
-    token: {
-        colorPrimary: C.primary,
-        borderRadius: 12,
-        fontFamily: FONT,
-        controlHeight: 44,
-    },
-};
-
 const css = `
-.sa-page { background: ${C.page}; min-height: 100vh; padding: clamp(12px, 3vw, 32px); font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box; }
-.sa-policy { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: ${C.primarySoft}; color: #312E81; font-size: 13px; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; }
+.sa-page {
+    background: ${C.page}; min-height: 100vh;
+    padding: 24px 16px 64px; font-family: ${FONT}; color: ${C.ink}; box-sizing: border-box;
+}
+.sa-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+/* Header Banner */
+.sa-banner {
+    background: linear-gradient(135deg, ${C.ink} 0%, #192440 100%);
+    border-radius: 20px; padding: 24px 28px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.25);
+}
+.sa-banner-left { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 280px; }
+.sa-banner-icon {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 14px;
+    background: rgba(165, 180, 252, 0.14); border: 1px solid rgba(165, 180, 252, 0.24);
+    color: ${C.onDarkIcon}; font-size: 24px; display: flex; align-items: center; justify-content: center;
+}
+.sa-banner h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; color: #FFFFFF; }
+.sa-banner p { margin: 4px 0 0; font-size: 14px; color: ${C.onDarkMuted}; }
+.sa-banner-badge {
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(99, 102, 241, 0.22); border: 1px solid rgba(165, 180, 252, 0.3);
+    color: #E0E7FF; font-size: 13px; font-weight: 600;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Section Card */
+.sa-section {
+    background: ${C.card}; border: 1px solid ${C.line}; border-radius: 20px; padding: 24px;
+    display: flex; flex-direction: column; gap: 18px;
+}
+.sa-section-head { display: flex; align-items: center; gap: 12px; }
+.sa-section-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: ${C.primarySoft}; color: ${C.primary};
+    font-size: 18px; display: flex; align-items: center; justify-content: center; flex: none;
+}
+.sa-section-title { font-size: 17px; font-weight: 700; color: ${C.ink}; }
+.sa-section-sub { font-size: 12px; color: ${C.muted}; display: block; }
+
+/* Slug Preview Box */
+.sa-slug-preview {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-top: 8px; padding: 8px 12px; border-radius: 10px;
+    background: ${C.sunken}; border: 1px dashed ${C.primarySoftLine}; font-size: 12px; color: ${C.muted};
+}
+.sa-slug-url { color: ${C.primaryDeep}; font-weight: 600; word-break: break-all; }
+
+/* Phone Row */
+.sa-phone-row {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    border: 1px solid ${C.line}; border-radius: 14px; background: ${C.sunken};
+}
+@media (max-width: 600px) {
+    .sa-phone-row { flex-wrap: wrap; }
+}
+
+/* Policy Note */
+.sa-policy {
+    margin-top: 16px; padding: 14px 16px; border-radius: 14px;
+    background: ${C.primarySoft}; border: 1px solid ${C.primarySoftLine};
+    color: #312E81; font-size: 13px; line-height: 1.6;
+    display: flex; flex-direction: column; gap: 5px;
+}
+.sa-policy-head { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .sa-policy-warn { color: #92400E; font-weight: 600; }
-.sa-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-.sa-mode { text-align: left; font: inherit; color: inherit; cursor: pointer; background: ${C.card}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, background .15s; }
-.sa-mode:hover { border-color: ${C.primary}; }
+
+/* Slip Mode Cards */
+.sa-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.sa-mode {
+    text-align: left; font: inherit; color: inherit; cursor: pointer;
+    background: ${C.sunken}; border: 1.5px solid ${C.line}; border-radius: 16px; padding: 18px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.sa-mode:hover { border-color: ${C.primary}; background: ${C.card}; }
 .sa-mode:focus-visible { outline: 3px solid ${C.primarySoft}; outline-offset: 2px; }
-.sa-mode.is-active { border-color: ${C.primary}; background: ${C.primarySoft}; }
-.sa-mode-head { display: flex; align-items: center; gap: 10px; }
-.sa-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${C.line}; flex: none; box-sizing: border-box; background: ${C.card}; }
+.sa-mode.is-active {
+    border-color: ${C.primary}; background: ${C.primarySoft};
+    box-shadow: 0 6px 18px -8px rgba(79, 70, 229, 0.35);
+}
+.sa-mode-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sa-radio {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid #CBD5E1;
+    flex: none; box-sizing: border-box; background: ${C.card}; transition: border .15s;
+}
 .sa-mode.is-active .sa-radio { border: 5px solid ${C.primary}; }
-.sa-mode-title { font-size: 16px; font-weight: 700; }
-.sa-mode-badge { font-size: 12px; font-weight: 600; color: ${C.primaryDeep}; background: ${C.card}; border: 1px solid ${C.primary}; border-radius: 999px; padding: 1px 8px; }
-.sa-mode-desc { font-size: 14px; color: ${C.muted}; line-height: 1.55; }
+.sa-mode-title { font-size: 16px; font-weight: 700; color: ${C.ink}; }
+.sa-mode-badge {
+    font-size: 12px; font-weight: 600; color: ${C.primaryDeep};
+    background: ${C.card}; border: 1px solid ${C.primarySoftLine};
+    border-radius: 999px; padding: 1px 10px;
+}
+.sa-mode-desc { font-size: 13.5px; color: ${C.muted}; line-height: 1.55; }
 .sa-mode-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; }
-.sa-pro { color: #166534; }
+.sa-pro { color: ${C.okFg}; font-weight: 500; }
 .sa-con { color: #B45309; }
-.sa-note { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #FEF1DC; color: #92400E; font-size: 13px; line-height: 1.6; }
+.sa-note {
+    margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+    background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; font-size: 13px; line-height: 1.6;
+}
 .sa-note a { color: ${C.primaryDeep}; font-weight: 600; }
-.sa-wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-.sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-gap: 16px; }
-.sa-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); column-gap: 16px; }
-.sa-form .ant-form-item { margin-bottom: 20px; }
+
+/* Sticky Action Bar */
+.sa-footer-bar {
+    position: sticky; bottom: 16px; z-index: 10;
+    background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px);
+    border: 1px solid ${C.line}; border-radius: 16px; padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.18);
+}
+.sa-primary-btn.ant-btn-primary {
+    background: ${C.primary}; color: #fff; font-weight: 600; height: 42px; padding: 0 24px;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
+}
+.sa-primary-btn.ant-btn-primary:hover { background: ${C.primaryDeep} !important; }
+
+.sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 16px; }
+.sa-grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); column-gap: 16px; }
+.sa-form .ant-form-item { margin-bottom: 18px; }
 .sa-form .ant-form-item-label > label { font-weight: 600; font-size: 14px; }
 button:focus-visible { outline: 2px solid ${C.primary}; outline-offset: 2px; }
+
+@media (max-width: 600px) {
+    .sa-banner { padding: 20px; border-radius: 16px; }
+    .sa-banner h1 { font-size: 20px; }
+    .sa-section { padding: 16px; border-radius: 16px; }
+}
 `;
 
 /* ------------------------------------------------------------------ */
 /* Presentational pieces                                               */
 /* ------------------------------------------------------------------ */
-const PageHeader = ({icon, title, subtitle, badge}) => (
-    <header
-        style={{
-            background: C.ink, borderRadius: 20, padding: '24px 28px', display: 'flex', flexWrap: 'wrap',
-            alignItems: 'center', justifyContent: 'space-between', gap: 16,
-        }}
-    >
-        <div style={{display: 'flex', alignItems: 'center', gap: 16, minWidth: 0}}>
-            <span
-                aria-hidden="true"
-                style={{
-                    flex: '0 0 auto', width: 52, height: 52, borderRadius: 16, background: '#1E2A4A',
-                    color: '#A5B4FC', fontSize: 24, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-            >
+const PageHeader = ({ icon, title, subtitle, badge }) => (
+    <header className="sa-banner">
+        <div className="sa-banner-left">
+            <span className="sa-banner-icon" aria-hidden="true">
                 {icon}
             </span>
-            <div style={{minWidth: 0}}>
-                <h1 style={{margin: 0, fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: '#FFFFFF'}}>{title}</h1>
-                <p style={{margin: '4px 0 0', fontSize: 14, color: '#A5B0C6'}}>{subtitle}</p>
+            <div style={{ minWidth: 0 }}>
+                <h1>{title}</h1>
+                <p>{subtitle}</p>
             </div>
         </div>
         {badge && (
-            <span
-                style={{
-                    padding: '6px 14px', borderRadius: 999, background: 'rgba(99,102,241,0.2)',
-                    color: '#C7D2FE', fontSize: 14, fontWeight: 600, maxWidth: '100%',
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}
-            >
+            <span className="sa-banner-badge" title={badge}>
                 {badge}
             </span>
         )}
     </header>
 );
 
-const Section = ({icon, title, children}) => (
-    <section
-        style={{
-            background: C.card, border: `1px solid ${C.line}`, borderRadius: 20, padding: 24,
-            display: 'flex', flexDirection: 'column', gap: 20,
-        }}
-    >
-        <div style={{display: 'flex', alignItems: 'center', gap: 12, fontSize: 16, fontWeight: 700}}>
-            <span
-                aria-hidden="true"
-                style={{
-                    width: 36, height: 36, borderRadius: 10, background: C.primarySoft, color: C.primaryDeep,
-                    fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-            >
+const Section = ({ icon, title, subtitle, children }) => (
+    <section className="sa-section">
+        <div className="sa-section-head">
+            <span className="sa-section-icon" aria-hidden="true">
                 {icon}
             </span>
-            {title}
+            <div>
+                <div className="sa-section-title">{title}</div>
+                {subtitle && <span className="sa-section-sub">{subtitle}</span>}
+            </div>
         </div>
         <div>{children}</div>
     </section>
 );
 
-// Form.Item + แสดง error จาก react-hook-form แบบเดียวกันทุกช่อง
-const Item = ({label, error, children, ...rest}) => (
+const Item = ({ label, error, children, ...rest }) => (
     <Form.Item label={label} validateStatus={error ? 'error' : ''} help={error?.message} {...rest}>
         {children}
     </Form.Item>
 );
 
 /* ------------------------------------------------------------------ */
-/* Validation schema (เหมือนเดิม)                                       */
+/* Validation schema                                                   */
 /* ------------------------------------------------------------------ */
 const phoneSchema = z.object({
     type: z.enum(['office', 'mobile']),
@@ -210,17 +320,17 @@ const billingSettingsSchema = z.object({
     cutoffDate: z.coerce
         .number()
         .int('ต้องเป็นจำนวนเต็ม')
-        .min(1, 'cutoffDate ต้องอยู่ระหว่าง 1-31')
-        .max(31, 'cutoffDate ต้องอยู่ระหว่าง 1-31'),
+        .min(1, 'ต้องอยู่ระหว่าง 1-31')
+        .max(31, 'ต้องอยู่ระหว่าง 1-31'),
     lateFeePerDay: z.coerce
         .number()
         .int('ต้องเป็นจำนวนเต็ม')
-        .min(0, 'lateFeePerDay ต้องมากกว่าหรือเท่ากับ 0'),
+        .min(0, 'ต้องมากกว่าหรือเท่ากับ 0'),
     paymentDueDate: z.coerce
         .number()
         .int('ต้องเป็นจำนวนเต็ม')
-        .min(1, 'paymentDueDate ต้องอยู่ระหว่าง 1-31')
-        .max(31, 'paymentDueDate ต้องอยู่ระหว่าง 1-31'),
+        .min(1, 'ต้องอยู่ระหว่าง 1-31')
+        .max(31, 'ต้องอยู่ระหว่าง 1-31'),
     maxLateFee: z.coerce
         .number()
         .min(0, 'ต้องมากกว่าหรือเท่ากับ 0 (0 = ไม่จำกัด)')
@@ -228,10 +338,15 @@ const billingSettingsSchema = z.object({
 });
 
 const schema = z.object({
-    apartmentName: z.string().min(1, 'กรุณากรอกชื่อ'),
-    // ชื่อลิงก์หอ สำหรับหน้าเข้าสู่ระบบ (แทนการจด domain)
-    slug: z.string().trim().toLowerCase()
-        .refine((v) => v === '' || /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(v), 'ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)')
+    apartmentName: z.string().min(1, 'กรุณากรอกชื่ออพาร์ทเมนท์'),
+    slug: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .refine(
+            (v) => v === '' || /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(v),
+            'ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)'
+        )
         .optional(),
     addressLine: z.string().min(1, 'กรุณากรอกที่อยู่'),
     phones: z.array(phoneSchema).min(1, 'กรุณาเพิ่มเบอร์โทรอย่างน้อย 1 เบอร์'),
@@ -243,20 +358,23 @@ const schema = z.object({
     billingSettings: billingSettingsSchema,
 });
 
-const filterThai = (input, option) => (option?.children)?.toLowerCase().includes(input.toLowerCase());
+const filterThai = (input, option) =>
+    (option?.children || '').toLowerCase().includes(input.toLowerCase());
 
 function SettingApartment() {
-    const {user, apartmentData, currentApartmentId, GetDataApartment} = persistMiddleware();
+    const { user, apartmentData, currentApartmentId, GetDataApartment } = persistMiddleware();
     const [saving, setSaving] = useState(false);
-    console.log("🚀 ~ SettingApartment ~ apartmentData: ", apartmentData);
+    const [copiedSlug, setCopiedSlug] = useState(false);
+
     const userId = user?.userPayLoad?.user?.id;
+    const isEdit = !!apartmentData?.result;
 
     const {
         control,
         handleSubmit,
         watch,
         setValue,
-        formState: {errors},
+        formState: { errors, isDirty },
         reset,
     } = useForm({
         resolver: zodResolver(schema),
@@ -268,7 +386,7 @@ function SettingApartment() {
             amphure: '',
             tambon: '',
             zipCode: '',
-            phones: [{type: 'office', number: ''}],
+            phones: [{ type: 'office', number: '' }],
             isSlipCheckEnabled: false,
             billingSettings: {
                 cutoffDate: 26,
@@ -279,29 +397,34 @@ function SettingApartment() {
         },
     });
 
-    const {fields, append, remove} = useFieldArray({
+    const { fields, append, remove } = useFieldArray({
         control,
         name: 'phones',
     });
 
     const selectedProvince = watch('province');
     const selectedAmphure = watch('amphure');
+    const watchedSlug = watch('slug');
+    const watchedSlipMode = watch('isSlipCheckEnabled');
+    const watchedBilling = watch('billingSettings');
 
     const [amphures, setAmphures] = useState([]);
     const [tambons, setTambons] = useState([]);
-    const [isDataLoaded, setIsDataLoaded] = useState(false);
     const [isLoadingInitialData, setIsLoadingInitialData] = useState(false);
 
-    // ✅ ใช้ ref เพื่อรู้ว่า user "เปลี่ยนจริง" หรือเป็นค่าที่ถูก reset มา
     const prevProvinceRef = useRef('');
     const prevAmphureRef = useRef('');
 
+    const savedBilling = useMemo(
+        () => apartmentData?.result?.billingSettings ?? {},
+        [apartmentData]
+    );
+
     const onSubmit = async (data) => {
-        // ส่ง apartmentId ไปด้วย (เดิมไม่ส่ง → server แก้อพาร์ทเมนท์แรกของเจ้าของแทน ถ้ามีหลายที่)
         const apartmentId = currentApartmentId || apartmentData?.result?._id;
         const payload = {
             profileId: userId,
-            ...(apartmentId && {apartmentId}),
+            ...(apartmentId && { apartmentId }),
             ...data,
         };
 
@@ -309,26 +432,40 @@ function SettingApartment() {
         try {
             const res = await addressApartmant(payload);
             const saved = res?.result;
-            // อัปเดตข้อมูลใน store → หน้าอื่น (ชื่อหอใน header, ตรวจสลิป) เห็นค่าใหม่ทันที
             await GetDataApartment(userId, saved?._id || apartmentId);
             if (saved?._id) {
-                const {apartments = []} = persistMiddleware.getState();
+                const { apartments = [] } = persistMiddleware.getState();
                 persistMiddleware.setState({
-                    apartments: apartments.map((a) => (a._id === saved._id ? {...a, apartmentName: saved.apartmentName} : a)),
+                    apartments: apartments.map((a) =>
+                        a._id === saved._id ? { ...a, apartmentName: saved.apartmentName } : a
+                    ),
                 });
             }
-            toast.success(isEdit ? 'อัปเดตข้อมูลอพาร์ทเมนท์เรียบร้อย' : 'บันทึกข้อมูลอพาร์ทเมนท์เรียบร้อย');
+            toast.success(
+                isEdit ? 'อัปเดตข้อมูลอพาร์ทเมนท์เรียบร้อย' : 'บันทึกข้อมูลอพาร์ทเมนท์เรียบร้อย'
+            );
         } catch (err) {
-            toast.error(err?.response?.data?.message || err?.message || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+            toast.error(
+                err?.response?.data?.message || err?.message || 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'
+            );
         } finally {
             setSaving(false);
         }
     };
 
-    // ข้อมูลไม่ครบ → เดิมกดแล้วเงียบ ตอนนี้แจ้งเตือน
-    const onInvalid = () => toast.warn('กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง ตรวจช่องที่มีขอบสีแดง');
+    const onInvalid = () =>
+        toast.warn('กรอกข้อมูลไม่ครบหรือไม่ถูกต้อง ตรวจช่องที่มีขอบสีแดง');
 
-    // ✅ Province effect (ไม่ล้างตอน initial load)
+    const handleCopySlug = () => {
+        const url = `${window.location.origin}/auth/login?h=${watchedSlug}`;
+        navigator.clipboard?.writeText(url).then(() => {
+            setCopiedSlug(true);
+            toast.success('คัดลอกลิงก์แล้ว');
+            setTimeout(() => setCopiedSlug(false), 2000);
+        });
+    };
+
+    // Province effect
     useEffect(() => {
         if (isLoadingInitialData) return;
         if (!selectedProvince) return;
@@ -336,7 +473,6 @@ function SettingApartment() {
         const found = addressData.find((p) => p.name_th === selectedProvince);
         setAmphures(found?.amphure || []);
 
-        // ✅ ล้างเฉพาะตอน "user เปลี่ยนจังหวัดจริงๆ"
         const provinceChanged =
             prevProvinceRef.current && prevProvinceRef.current !== selectedProvince;
 
@@ -350,17 +486,18 @@ function SettingApartment() {
         prevProvinceRef.current = selectedProvince;
     }, [selectedProvince, isLoadingInitialData, setValue]);
 
-    // ✅ Amphure effect (ไม่ล้างตอน initial load)
+    // Amphure effect
     useEffect(() => {
         if (isLoadingInitialData) return;
         if (!selectedAmphure || !selectedProvince) return;
 
         const foundProvince = addressData.find((p) => p.name_th === selectedProvince);
-        const foundAmphure = foundProvince?.amphure?.find((a) => a.name_th === selectedAmphure);
+        const foundAmphure = foundProvince?.amphure?.find(
+            (a) => a.name_th === selectedAmphure
+        );
 
         setTambons(foundAmphure?.tambon || []);
 
-        // ✅ ล้างเฉพาะตอน "user เปลี่ยนอำเภอจริงๆ"
         const amphureChanged =
             prevAmphureRef.current && prevAmphureRef.current !== selectedAmphure;
 
@@ -372,31 +509,19 @@ function SettingApartment() {
         prevAmphureRef.current = selectedAmphure;
     }, [selectedAmphure, selectedProvince, isLoadingInitialData, setValue]);
 
-    // ✅ Load existing apartment data
+    // Load existing apartment data
     useEffect(() => {
         const data = apartmentData?.result;
 
-        console.log('📊 Apartment data useEffect triggered:', {
-            hasApartmentData: !!apartmentData,
-            hasResult: !!data,
-            resultKeys: data ? Object.keys(data).length : 0,
-        });
-
-        // ✅ ไม่มีข้อมูล → โหมดสร้างใหม่
         if (!data || Object.keys(data).length === 0) {
-            setIsDataLoaded(true);
             setIsLoadingInitialData(false);
-
-            // reset refs ให้ตรงกับค่าฟอร์ม (ว่าง)
             prevProvinceRef.current = '';
             prevAmphureRef.current = '';
             return;
         }
 
         setIsLoadingInitialData(true);
-        setIsDataLoaded(false);
 
-        // ✅ เตรียม options ให้ dropdown ก่อน
         let amphureOptions = [];
         let tambonOptions = [];
 
@@ -404,9 +529,10 @@ function SettingApartment() {
             const foundProvince = addressData.find((p) => p.name_th === data.province);
             if (foundProvince) {
                 amphureOptions = foundProvince.amphure || [];
-
                 if (data.amphure) {
-                    const foundAmphure = foundProvince.amphure?.find((a) => a.name_th === data.amphure);
+                    const foundAmphure = foundProvince.amphure?.find(
+                        (a) => a.name_th === data.amphure
+                    );
                     if (foundAmphure) {
                         tambonOptions = foundAmphure.tambon || [];
                     }
@@ -417,7 +543,6 @@ function SettingApartment() {
         setAmphures(amphureOptions);
         setTambons(tambonOptions);
 
-        // ✅ billingSettings fallback + กัน NaN
         const bs = data.billingSettings ?? {};
         const safeNum = (v, fallback) => {
             const n = Number(v);
@@ -429,12 +554,9 @@ function SettingApartment() {
         const paymentDueDate = safeNum(bs.paymentDueDate, 5);
         const maxLateFee = safeNum(bs.maxLateFee, 0);
 
-        // ✅ สำคัญ: ตั้ง prevRef ให้เท่ากับข้อมูลจริง
-        // เพื่อกัน useEffect province/amphure ไป "ล้างค่า" หลังโหลดเสร็จ
         prevProvinceRef.current = data.province ?? '';
         prevAmphureRef.current = data.amphure ?? '';
 
-        // ✅ สำคัญ: อย่าลืม apartmentName
         reset({
             apartmentName: data.apartmentName ?? '',
             slug: data.slug ?? '',
@@ -444,15 +566,13 @@ function SettingApartment() {
             tambon: data.tambon ?? '',
             zipCode: data.zipCode != null ? String(data.zipCode) : '',
             isSlipCheckEnabled: !!data.isSlipCheckEnabled,
-
             phones:
                 Array.isArray(data.phones) && data.phones.length > 0
                     ? data.phones.map((phone) => ({
                         type: phone?.type ?? 'office',
                         number: phone?.number ?? '',
                     }))
-                    : [{type: 'office', number: ''}],
-
+                    : [{ type: 'office', number: '' }],
             billingSettings: {
                 cutoffDate,
                 lateFeePerDay,
@@ -463,13 +583,10 @@ function SettingApartment() {
 
         const t = setTimeout(() => {
             setIsLoadingInitialData(false);
-            setIsDataLoaded(true);
         }, 200);
 
         return () => clearTimeout(t);
     }, [apartmentData, reset]);
-
-    const isEdit = !!apartmentData?.result;
 
     return (
         <ConfigProvider theme={theme}>
@@ -478,89 +595,142 @@ function SettingApartment() {
             <div className="sa-page">
                 <div className="sa-wrap">
                     <PageHeader
-                        icon={<HomeOutlined/>}
+                        icon={<HomeOutlined />}
                         title="ตั้งค่าข้อมูลอพาร์ทเมนท์"
                         subtitle={
                             isEdit
-                                ? 'แก้ไขข้อมูลที่อยู่และข้อมูลติดต่อของอพาร์ทเมนท์'
-                                : 'กรอกข้อมูลที่อยู่และข้อมูลติดต่อของอพาร์ทเมนท์'
+                                ? 'แก้ไขข้อมูลที่อยู่ การติดต่อ เงื่อนไขการวางบิล และการตรวจสลิป'
+                                : 'กรอกข้อมูลพื้นฐานและเงื่อนไขการจัดการอพาร์ทเมนท์'
                         }
                         badge={apartmentData?.result?.apartmentName}
                     />
 
-                    <Form layout="vertical" className="sa-form" onFinish={handleSubmit(onSubmit, onInvalid)} style={{width: '100%'}}>
-                        <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
-
+                    <Form
+                        layout="vertical"
+                        className="sa-form"
+                        onFinish={handleSubmit(onSubmit, onInvalid)}
+                        style={{ width: '100%' }}
+                    >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                             {/* ข้อมูลทั่วไป */}
-                            <Section icon={<ProfileOutlined/>} title="ข้อมูลทั่วไป">
-                                <Item label="ชื่ออพาร์ทเมนท์" error={errors.apartmentName}>
-                                    <Controller
-                                        name="apartmentName"
-                                        control={control}
-                                        render={({field}) => <Input {...field} placeholder="กรอกชื่อ"/>}
-                                    />
-                                </Item>
+                            <Section
+                                icon={<ProfileOutlined />}
+                                title="ข้อมูลทั่วไป"
+                                subtitle="ชื่ออพาร์ทเมนท์ ลิงก์หน้าเข้าสู่ระบบสำหรับผู้เช่า และที่อยู่"
+                            >
+                                <div className="sa-grid2">
+                                    <Item label="ชื่ออพาร์ทเมนท์" required error={errors.apartmentName}>
+                                        <Controller
+                                            name="apartmentName"
+                                            control={control}
+                                            render={({ field }) => (
+                                                <Input
+                                                    {...field}
+                                                    placeholder="เช่น บ้านสุขใจ อพาร์ทเมนท์"
+                                                />
+                                            )}
+                                        />
+                                    </Item>
 
-                                <Item label="ชื่อลิงก์เข้าสู่ระบบของหอ (ไม่ต้องมี domain)" error={errors.slug}>
-                                    <Controller
-                                        name="slug"
-                                        control={control}
-                                        render={({field}) => (
-                                            <Input {...field} placeholder="เช่น baansuk" addonBefore="?h="
-                                                   onChange={(e) => field.onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}/>
-                                        )}
-                                    />
-                                    {watch('slug') && !errors.slug && (
-                                        <div style={{fontSize: 13, marginTop: 6, wordBreak: 'break-all'}}>
-                                            ลิงก์ให้ผู้เช่า: {`${window.location.origin}/auth/login?h=${watch('slug')}`}{' '}
-                                            <Button size="small" type="link" style={{padding: 0}}
-                                                    onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/auth/login?h=${watch('slug')}`).then(() => toast.success('คัดลอกลิงก์แล้ว'))}>
-                                                คัดลอก
-                                            </Button>
-                                        </div>
-                                    )}
-                                </Item>
+                                    <Item
+                                        label="ชื่อลิงก์เข้าสู่ระบบของหอ (ไม่ต้องมี domain)"
+                                        error={errors.slug}
+                                    >
+                                        <Controller
+                                            name="slug"
+                                            control={control}
+                                            render={({ field }) => (
+                                                <Input
+                                                    {...field}
+                                                    placeholder="เช่น baansuk"
+                                                    addonBefore="?h="
+                                                    onChange={(e) =>
+                                                        field.onChange(
+                                                            e.target.value
+                                                                .toLowerCase()
+                                                                .replace(/[^a-z0-9-]/g, '')
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                        />
+                                    </Item>
+                                </div>
 
-                                <Item label="ที่อยู่ (เช่น บ้านเลขที่ ซอย ถนน)" error={errors.addressLine} style={{marginBottom: 0}}>
+                                {watchedSlug && !errors.slug && (
+                                    <div className="sa-slug-preview">
+                                        <span>
+                                            ลิงก์สำหรับผู้เช่า:{' '}
+                                            <span className="sa-slug-url">
+                                                {`${window.location.origin}/auth/login?h=${watchedSlug}`}
+                                            </span>
+                                        </span>
+                                        <Button
+                                            size="small"
+                                            type="text"
+                                            icon={
+                                                copiedSlug ? <CheckCircleOutlined /> : <CopyOutlined />
+                                            }
+                                            style={{ color: copiedSlug ? C.okFg : C.primaryDeep, fontWeight: 600 }}
+                                            onClick={handleCopySlug}
+                                        >
+                                            {copiedSlug ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}
+                                        </Button>
+                                    </div>
+                                )}
+
+                                <Item
+                                    label="ที่อยู่ (เช่น บ้านเลขที่ ซอย ถนน)"
+                                    required
+                                    error={errors.addressLine}
+                                    style={{ marginTop: 12, marginBottom: 0 }}
+                                >
                                     <Controller
                                         name="addressLine"
                                         control={control}
-                                        render={({field}) => (
-                                            <Input.TextArea {...field} rows={3} placeholder="กรอกที่อยู่ เช่น บ้านเลขที่ ซอย ถนน"/>
+                                        render={({ field }) => (
+                                            <Input.TextArea
+                                                {...field}
+                                                rows={3}
+                                                placeholder="กรอกที่อยู่ เช่น บ้านเลขที่ ซอย ถนน"
+                                            />
                                         )}
                                     />
                                 </Item>
                             </Section>
 
                             {/* เบอร์โทร */}
-                            <Section icon={<PhoneOutlined/>} title="เบอร์โทร">
-                                <div style={{display: 'flex', flexDirection: 'column', gap: 12}}>
+                            <Section
+                                icon={<PhoneOutlined />}
+                                title="เบอร์โทรศัพท์ติดต่อ"
+                                subtitle="แสดงในใบแจ้งหนี้และหน้าข้อมูลติดต่อของอพาร์ทเมนท์"
+                            >
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                                     {fields.map((field, index) => (
-                                        <div
-                                            key={field.id}
-                                            style={{
-                                                display: 'flex', alignItems: 'center', gap: 8, padding: 12,
-                                                border: `1px solid ${C.line}`, borderRadius: 14, background: C.sunken,
-                                            }}
-                                        >
-                                            <div style={{flex: '0 0 auto', minWidth: 'clamp(100px, 22vw, 140px)'}}>
+                                        <div key={field.id} className="sa-phone-row">
+                                            <div
+                                                style={{
+                                                    flex: '0 0 auto',
+                                                    minWidth: 'clamp(115px, 22vw, 150px)',
+                                                }}
+                                            >
                                                 <NumericInputControllerPage
                                                     type="select"
                                                     controllerName={`phones.${index}.type`}
                                                     control={control}
                                                     selectOptions={[
-                                                        {value: 'office', name: 'สำนักงาน'},
-                                                        {value: 'mobile', name: 'มือถือ'},
+                                                        { value: 'office', name: 'สำนักงาน' },
+                                                        { value: 'mobile', name: 'มือถือ' },
                                                     ]}
                                                 />
                                             </div>
 
-                                            <div style={{flex: '1 1 auto', minWidth: 0}}>
+                                            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                                                 <NumericInputControllerPage
                                                     type="string"
                                                     controllerName={`phones.${index}.number`}
                                                     control={control}
-                                                    placeholder="กรอกเบอร์โทร"
+                                                    placeholder="กรอกเบอร์โทร เช่น 02-xxx-xxxx หรือ 08x-xxx-xxxx"
                                                 />
                                             </div>
 
@@ -568,66 +738,98 @@ function SettingApartment() {
                                                 type="text"
                                                 danger
                                                 aria-label="ลบเบอร์โทร"
-                                                icon={<MinusCircleOutlined/>}
+                                                icon={<MinusCircleOutlined />}
                                                 onClick={() => remove(index)}
                                                 disabled={fields.length === 1}
-                                                style={{flex: '0 0 auto', width: 44}}
+                                                style={{ flex: '0 0 auto', width: 42 }}
                                             />
                                         </div>
                                     ))}
 
                                     <Button
                                         type="dashed"
-                                        onClick={() => append({type: 'office', number: ''})}
+                                        onClick={() => append({ type: 'office', number: '' })}
                                         block
-                                        icon={<PlusOutlined/>}
-                                        style={{color: C.primaryDeep, borderColor: '#C7CCF5'}}
+                                        icon={<PlusOutlined />}
+                                        style={{
+                                            color: C.primaryDeep,
+                                            borderColor: C.primarySoftLine,
+                                            background: C.primarySoft,
+                                            fontWeight: 600,
+                                        }}
                                     >
-                                        เพิ่มเบอร์โทร
+                                        เพิ่มเบอร์โทรศัพท์
                                     </Button>
 
                                     {errors.phones && (
-                                        <Text type="danger" style={{fontSize: 13}}>{errors.phones.message}</Text>
+                                        <Text type="danger" style={{ fontSize: 13 }}>
+                                            {errors.phones.message}
+                                        </Text>
                                     )}
                                 </div>
                             </Section>
 
                             {/* ข้อมูลที่ตั้ง */}
-                            <Section icon={<EnvironmentOutlined/>} title="ข้อมูลที่ตั้ง">
+                            <Section
+                                icon={<EnvironmentOutlined />}
+                                title="ข้อมูลที่ตั้ง"
+                                subtitle="เลือกจังหวัด อำเภอ และตำบล ระบบจะเติมรหัสไปรษณีย์ให้อัตโนมัติ"
+                            >
                                 <div className="sa-grid2">
-                                    <Item label="จังหวัด" error={errors.province}>
+                                    <Item label="จังหวัด" required error={errors.province}>
                                         <Controller
                                             name="province"
                                             control={control}
-                                            render={({field}) => (
-                                                <Select {...field} placeholder="เลือกจังหวัด" allowClear showSearch filterOption={filterThai}>
+                                            render={({ field }) => (
+                                                <Select
+                                                    {...field}
+                                                    placeholder="เลือกจังหวัด"
+                                                    allowClear
+                                                    showSearch
+                                                    filterOption={filterThai}
+                                                >
                                                     {addressData.map((prov) => (
-                                                        <Option key={prov.id} value={prov.name_th}>{prov.name_th}</Option>
+                                                        <Option key={prov.id} value={prov.name_th}>
+                                                            {prov.name_th}
+                                                        </Option>
                                                     ))}
                                                 </Select>
                                             )}
                                         />
                                     </Item>
 
-                                    <Item label="อำเภอ" error={errors.amphure}>
+                                    <Item label="อำเภอ" required error={errors.amphure}>
                                         <Controller
                                             name="amphure"
                                             control={control}
-                                            render={({field}) => (
-                                                <Select {...field} placeholder="เลือกอำเภอ" disabled={!amphures.length} showSearch filterOption={filterThai}>
+                                            render={({ field }) => (
+                                                <Select
+                                                    {...field}
+                                                    placeholder="เลือกอำเภอ"
+                                                    disabled={!amphures.length}
+                                                    showSearch
+                                                    filterOption={filterThai}
+                                                >
                                                     {amphures.map((a) => (
-                                                        <Option key={a.id} value={a.name_th}>{a.name_th}</Option>
+                                                        <Option key={a.id} value={a.name_th}>
+                                                            {a.name_th}
+                                                        </Option>
                                                     ))}
                                                 </Select>
                                             )}
                                         />
                                     </Item>
 
-                                    <Item label="ตำบล" error={errors.tambon} style={{marginBottom: 0}}>
+                                    <Item
+                                        label="ตำบล"
+                                        required
+                                        error={errors.tambon}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <Controller
                                             name="tambon"
                                             control={control}
-                                            render={({field}) => (
+                                            render={({ field }) => (
                                                 <Select
                                                     {...field}
                                                     placeholder="เลือกตำบล"
@@ -635,127 +837,186 @@ function SettingApartment() {
                                                     showSearch
                                                     filterOption={filterThai}
                                                     onChange={(val) => {
-                                                        const zip = tambons.find((t) => t.name_th === val)?.zip_code || '';
+                                                        const zip =
+                                                            tambons.find((t) => t.name_th === val)
+                                                                ?.zip_code || '';
                                                         field.onChange(val);
                                                         setValue('zipCode', zip ? String(zip) : '');
                                                     }}
                                                 >
                                                     {tambons.map((t) => (
-                                                        <Option key={t.id} value={t.name_th}>{t.name_th}</Option>
+                                                        <Option key={t.id} value={t.name_th}>
+                                                            {t.name_th}
+                                                        </Option>
                                                     ))}
                                                 </Select>
                                             )}
                                         />
                                     </Item>
 
-                                    <Item label="รหัสไปรษณีย์" error={errors.zipCode} style={{marginBottom: 0}}>
+                                    <Item
+                                        label="รหัสไปรษณีย์"
+                                        required
+                                        error={errors.zipCode}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <Controller
                                             name="zipCode"
                                             control={control}
-                                            render={({field}) => <Input {...field} disabled/>}
+                                            render={({ field }) => <Input {...field} disabled />}
                                         />
                                     </Item>
                                 </div>
                             </Section>
 
                             {/* ตั้งค่าการวางบิล */}
-                            <Section icon={<FileTextOutlined/>} title="ตั้งค่าการวางบิล">
-                                <div className="sa-grid3">
-                                    <Item label="ตัดรอบวันที่" error={errors.billingSettings?.cutoffDate} style={{marginBottom: 0}}>
+                            <Section
+                                icon={<FileTextOutlined />}
+                                title="ตั้งค่าการวางบิลและค่าปรับ"
+                                subtitle="กำหนดรอบตัดบิล วันครบกำหนดชำระ และอัตราค่าปรับกรณีชำระล่าช้า"
+                            >
+                                <div className="sa-grid4">
+                                    <Item
+                                        label="ตัดรอบวันที่ (1–31)"
+                                        required
+                                        error={errors.billingSettings?.cutoffDate}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <NumericInputControllerPage
                                             type="number"
                                             controllerName="billingSettings.cutoffDate"
                                             control={control}
-                                            placeholder="เช่น 25"
+                                            placeholder="26"
                                         />
                                     </Item>
 
-                                    <Item label="วันครบกำหนดชำระ" error={errors.billingSettings?.paymentDueDate} style={{marginBottom: 0}}>
+                                    <Item
+                                        label="ครบกำหนดชำระวันที่ (1–31)"
+                                        required
+                                        error={errors.billingSettings?.paymentDueDate}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <NumericInputControllerPage
                                             type="number"
                                             controllerName="billingSettings.paymentDueDate"
                                             control={control}
-                                            placeholder="เช่น 5"
+                                            placeholder="5"
                                         />
                                     </Item>
 
-                                    <Item label="ค่าปรับวันละ" error={errors.billingSettings?.lateFeePerDay} style={{marginBottom: 0}}>
+                                    <Item
+                                        label="ค่าปรับรายวัน (บาท)"
+                                        required
+                                        error={errors.billingSettings?.lateFeePerDay}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <NumericInputControllerPage
                                             type="number"
                                             controllerName="billingSettings.lateFeePerDay"
                                             control={control}
-                                            placeholder="เช่น 100"
+                                            placeholder="100"
+                                            prefix="฿"
                                         />
                                     </Item>
 
-                                    <Item label="เพดานค่าปรับต่อบิล" error={errors.billingSettings?.maxLateFee} style={{marginBottom: 0}}>
+                                    <Item
+                                        label="เพดานค่าปรับสูงสุด (0 = ไม่จำกัด)"
+                                        error={errors.billingSettings?.maxLateFee}
+                                        style={{ marginBottom: 0 }}
+                                    >
                                         <NumericInputControllerPage
                                             type="number"
                                             controllerName="billingSettings.maxLateFee"
                                             control={control}
-                                            placeholder="0 = ไม่จำกัด"
+                                            placeholder="0"
+                                            prefix="฿"
                                         />
                                     </Item>
                                 </div>
-                                <BillingPolicyNote
-                                    current={watch('billingSettings')}
-                                    saved={apartmentData?.result?.billingSettings}
-                                />
+
+                                <BillingPolicyNote current={watchedBilling} saved={savedBilling} />
                             </Section>
 
-                            {/* Slip */}
-                            <Section icon={<SafetyCertificateOutlined/>} title="การตรวจสอบสลิป">
-                                <Controller
-                                    name="isSlipCheckEnabled"
-                                    control={control}
-                                    render={({field: {onChange, value}}) => (
-                                        <div className="sa-modes" role="radiogroup" aria-label="วิธีตรวจสอบสลิป">
-                                            {SLIP_MODES.map((m) => {
-                                                const active = !!value === m.value;
-                                                return (
-                                                    <button
-                                                        key={m.key}
-                                                        type="button"
-                                                        role="radio"
-                                                        aria-checked={active}
-                                                        className={`sa-mode${active ? ' is-active' : ''}`}
-                                                        onClick={() => onChange(m.value)}
-                                                    >
-                                                        <span className="sa-mode-head">
-                                                            <span className="sa-radio" aria-hidden="true"/>
-                                                            <span className="sa-mode-title">{m.title}</span>
-                                                            {m.badge && <span className="sa-mode-badge">{m.badge}</span>}
+                            {/* วิธีตรวจสลิป */}
+                            <Section
+                                icon={<SafetyCertificateOutlined />}
+                                title="วิธีการตรวจสอบสลิปโอนเงิน"
+                                subtitle="เลือกรูปแบบการตรวจสอบสลิปที่ผู้เช่าแนบเข้ามาในระบบ"
+                            >
+                                <div className="sa-modes" role="radiogroup" aria-label="วิธีตรวจสลิป">
+                                    {SLIP_MODES.map((mode) => {
+                                        const active = Boolean(watchedSlipMode) === mode.value;
+                                        return (
+                                            <button
+                                                key={mode.key}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={active}
+                                                className={`sa-mode${active ? ' is-active' : ''}`}
+                                                onClick={() =>
+                                                    setValue('isSlipCheckEnabled', mode.value, {
+                                                        shouldDirty: true,
+                                                    })
+                                                }
+                                            >
+                                                <div className="sa-mode-head">
+                                                    <span className="sa-radio" aria-hidden="true" />
+                                                    <span className="sa-mode-title">{mode.title}</span>
+                                                    {mode.badge && (
+                                                        <span className="sa-mode-badge">{mode.badge}</span>
+                                                    )}
+                                                </div>
+                                                <div className="sa-mode-desc">{mode.desc}</div>
+                                                <div className="sa-mode-list">
+                                                    {mode.pros.map((pro) => (
+                                                        <span key={pro} className="sa-pro">
+                                                            ✓ {pro}
                                                         </span>
-                                                        <span className="sa-mode-desc">{m.desc}</span>
-                                                        <span className="sa-mode-list">
-                                                            {m.pros.map((x) => <span key={x} className="sa-pro">✓ {x}</span>)}
-                                                            {m.cons.map((x) => <span key={x} className="sa-con">! {x}</span>)}
+                                                    ))}
+                                                    {mode.cons.map((con) => (
+                                                        <span key={con} className="sa-con">
+                                                            • {con}
                                                         </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                />
-                                {watch('isSlipCheckEnabled') && (
+                                                    ))}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {watchedSlipMode && (
                                     <div className="sa-note">
-                                        ต้องใส่ API Key และ Branch ID ของ SlipOK ไว้ในบัญชีธนาคารอย่างน้อย 1 บัญชี
-                                        ไม่อย่างนั้นทุกสลิปจะถูกส่งให้คุณตรวจเอง — <Link to="/apartment/bank">ไปที่บัญชีธนาคาร</Link>
+                                        อย่าลืมกรอก <strong>API Key</strong> และ <strong>Branch ID</strong> ในหน้า{' '}
+                                        <Link to="/settings/banks">บัญชีธนาคาร</Link> เพื่อให้ระบบตรวจสลิปอัตโนมัติทำงานได้สมบูรณ์
                                     </div>
                                 )}
                             </Section>
 
-                            {/* Submit */}
-                            <div style={{display: 'flex', justifyContent: 'flex-end'}}>
-                                <Button
-                                    type="primary"
-                                    htmlType="submit"
-                                    size="large"
-                                    loading={saving}
-                                    style={{fontWeight: 600, minWidth: 'clamp(140px, 30vw, 200px)'}}
-                                >
-                                    {isEdit ? 'อัปเดตข้อมูล' : 'บันทึกข้อมูล'}
-                                </Button>
+                            {/* Sticky Action Bar */}
+                            <div className="sa-footer-bar">
+                                <span style={{ fontSize: 13, color: isDirty ? '#92400E' : C.muted, fontWeight: isDirty ? 600 : 400 }}>
+                                    {isDirty
+                                        ? 'มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก'
+                                        : 'ข้อมูลเป็นปัจจุบันแล้ว'}
+                                </span>
+                                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                                    <Button
+                                        icon={<UndoOutlined />}
+                                        disabled={!isDirty || saving}
+                                        onClick={() => reset()}
+                                    >
+                                        คืนค่าเดิม
+                                    </Button>
+                                    <Button
+                                        type="primary"
+                                        htmlType="submit"
+                                        className="sa-primary-btn"
+                                        icon={<SaveOutlined />}
+                                        loading={saving}
+                                    >
+                                        {isEdit ? 'บันทึกการเปลี่ยนแปลง' : 'บันทึกข้อมูลอพาร์ทเมนท์'}
+                                    </Button>
+                                </div>
                             </div>
                         </div>
                     </Form>

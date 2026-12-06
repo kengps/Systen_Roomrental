@@ -1,10 +1,77 @@
-import { CheckCircleFilled, DisconnectOutlined, DownloadOutlined, KeyOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
+import {
+    CheckCircleFilled,
+    DisconnectOutlined,
+    DownloadOutlined,
+    KeyOutlined,
+    LinkOutlined,
+    ReloadOutlined,
+    SendOutlined,
+} from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Popconfirm, QRCode, Skeleton, Space, Tag, Typography, message } from 'antd';
+import { Alert, Button, ConfigProvider, Popconfirm, QRCode, Skeleton, Space, Tag, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useRef } from 'react';
 
 const { Text } = Typography;
+
+const C = {
+    ink: '#0F172A',
+    muted: '#5B6478',
+    line: '#E6E8F0',
+    card: '#FFFFFF',
+    sunken: '#F7F8FC',
+    primary: '#4F46E5',
+    primaryDeep: '#4338CA',
+    primarySoft: '#EEF0FF',
+    primarySoftLine: '#C7CCF5',
+    primarySoftText: '#3730A3',
+    okBg: '#DCFCE7',
+    okFg: '#166534',
+    warnBg: '#FEF3C7',
+    warnFg: '#92400E',
+};
+
+const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
+
+const theme = {
+    token: {
+        colorPrimary: C.primary,
+        borderRadius: 12,
+        fontFamily: FONT,
+    },
+};
+
+const css = `
+.tl-wrap { display: flex; flex-direction: column; gap: 14px; font-family: ${FONT}; color: ${C.ink}; }
+.tl-status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; flex-wrap: wrap;
+    background: ${C.sunken}; border: 1px solid ${C.line};
+    border-radius: 14px; padding: 12px 14px;
+}
+.tl-guide {
+    font-size: 13px; color: ${C.muted}; line-height: 1.55;
+    background: ${C.primarySoft}; border: 1px solid ${C.primarySoftLine};
+    color: ${C.primarySoftText}; border-radius: 12px; padding: 10px 14px;
+}
+.tl-connect-box {
+    display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+    background: ${C.card}; border: 1px solid ${C.line};
+    border-radius: 16px; padding: 16px;
+}
+.tl-qr-frame {
+    flex: none; background: ${C.sunken}; border: 1px solid ${C.line};
+    border-radius: 14px; padding: 10px; display: inline-flex;
+    align-items: center; justify-content: center;
+}
+.tl-link-panel {
+    min-width: 0; flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px;
+}
+.tl-link-box {
+    background: ${C.sunken}; border: 1px solid ${C.line};
+    border-radius: 10px; padding: 8px 12px; font-size: 13px; word-break: break-all;
+}
+`;
 
 const CH = {
     telegram: {
@@ -19,6 +86,7 @@ const CH = {
         },
         blocked: 'บล็อกบอท',
         color: undefined,
+        qrColor: '#0F172A',
     },
     line: {
         name: 'LINE',
@@ -32,6 +100,7 @@ const CH = {
         },
         blocked: 'บล็อก LINE OA',
         color: '#06C755',
+        qrColor: '#06C755',
     },
 };
 
@@ -43,7 +112,15 @@ const CH = {
  * fetcher(refresh) → { hasBot, link, linked, account, line: { hasChannel, link, linked, account } }
  * onUnlink() / onReset() (ไม่บังคับ) → คืนข้อมูลชุดใหม่เหมือน fetcher
  */
-export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owner', channel = 'telegram', fileName = 'telegram-qr', onUnlink, onReset }) {
+export default function TelegramLinkContent({
+                                                queryKey,
+                                                fetcher,
+                                                variant = 'owner',
+                                                channel = 'telegram',
+                                                fileName = 'telegram-qr',
+                                                onUnlink,
+                                                onReset,
+                                            }) {
     const qc = useQueryClient();
     const qrRef = useRef(null);
     const ch = CH[channel] || CH.telegram;
@@ -51,7 +128,6 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
     const { data, isLoading, error } = useQuery({
         queryKey,
         queryFn: () => fetcher(false),
-        // ยังไม่เชื่อม → เช็คซ้ำเป็นระยะ
         refetchInterval: (q) => {
             const d = q.state.data;
             const pending = (x) => x && !x.linked && x.link;
@@ -68,7 +144,11 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
         mutationFn: ({ fn }) => fn(),
         onSuccess: (d, { kind }) => {
             qc.setQueryData(queryKey, d);
-            message.success(kind === 'reset' ? 'สร้างรหัสใหม่แล้ว ลิงก์และ QR เดิมใช้ไม่ได้อีก' : 'ยกเลิกการเชื่อมแล้ว');
+            message.success(
+                kind === 'reset'
+                    ? 'สร้างรหัสใหม่แล้ว ลิงก์และ QR เดิมใช้ไม่ได้อีก'
+                    : 'ยกเลิกการเชื่อมแล้ว'
+            );
         },
         onError: (e) => message.error(e.message || 'ทำรายการไม่สำเร็จ'),
     });
@@ -83,7 +163,10 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
     };
 
     if (isLoading) return <Skeleton active paragraph={{ rows: 3 }} />;
-    if (error) return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'} />;
+    if (error) {
+        return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'} />;
+    }
+
     const info = ch.pick(data);
     const ready = channel === 'line' ? info?.hasChannel : info?.hasBot;
     if (!ready) {
@@ -91,21 +174,47 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
             <Alert
                 type="info"
                 showIcon
-                message={variant === 'tenant' ? `หอพักยังไม่เปิดใช้การแจ้งเตือนทาง ${ch.name}` : ch.notSetupOwner}
+                message={
+                    variant === 'tenant'
+                        ? `หอพักยังไม่เปิดใช้การแจ้งเตือนทาง ${ch.name}`
+                        : ch.notSetupOwner
+                }
             />
         );
     }
-    if (!info.link) return <Alert type="warning" showIcon message={ch.brokenLink} />;
+    if (!info.link) {
+        return <Alert type="warning" showIcon message={ch.brokenLink} />;
+    }
 
-    const status = info.linked ? (
-        <Space direction="vertical" size={2}>
-            <Space wrap>
-                <Tag color={info.account?.active ? 'success' : 'warning'} icon={<CheckCircleFilled />} style={{ marginInlineEnd: 0 }}>
-                    {info.account?.active ? `เชื่อม ${ch.name} แล้ว` : `เชื่อมแล้ว แต่${variant === 'staff' ? '' : 'ผู้เช่า'}${ch.blocked}`}
+    const isActiveAccount = !!info.account?.active;
+
+    const statusNode = info.linked ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <Space wrap align="center">
+                <Tag
+                    icon={<CheckCircleFilled />}
+                    style={{
+                        marginInlineEnd: 0,
+                        borderRadius: 999,
+                        padding: '2px 10px',
+                        fontWeight: 600,
+                        background: isActiveAccount ? C.okBg : C.warnBg,
+                        color: isActiveAccount ? C.okFg : C.warnFg,
+                        border: 'none',
+                    }}
+                >
+                    {isActiveAccount
+                        ? `เชื่อม ${ch.name} แล้ว`
+                        : `เชื่อมแล้ว แต่${variant === 'staff' ? '' : 'ผู้เช่า'}${ch.blocked}`}
                 </Tag>
                 {(info.account?.displayName || info.account?.username) && (
-                    <Text type="secondary">
-                        {info.account.displayName}{info.account.username ? ` (@${info.account.username})` : ''}
+                    <Text strong style={{ fontSize: 13.5 }}>
+                        {info.account.displayName}
+                        {info.account.username ? (
+                            <Text type="secondary" style={{ fontWeight: 400, marginLeft: 4 }}>
+                                (@{info.account.username})
+                            </Text>
+                        ) : null}
                     </Text>
                 )}
             </Space>
@@ -114,83 +223,166 @@ export default function TelegramLinkContent({ queryKey, fetcher, variant = 'owne
                     เชื่อมเมื่อ {dayjs(info.account.linkedAt).format('DD/MM/YYYY HH:mm')}
                 </Text>
             )}
-        </Space>
+        </div>
     ) : (
-        <Tag color="default" style={{ marginInlineEnd: 0 }}>ยังไม่เชื่อม {ch.name}</Tag>
+        <Tag
+            icon={<LinkOutlined />}
+            style={{
+                marginInlineEnd: 0,
+                borderRadius: 999,
+                padding: '2px 10px',
+                fontWeight: 600,
+                background: C.card,
+                color: C.muted,
+                border: `1px solid ${C.line}`,
+            }}
+        >
+            ยังไม่เชื่อม {ch.name}
+        </Tag>
     );
 
     const showQr = !info.linked || variant === 'owner';
-    const btnStyle = ch.color ? { background: ch.color, borderColor: ch.color } : undefined;
+    const btnStyle = ch.color
+        ? { background: ch.color, borderColor: ch.color, fontWeight: 600 }
+        : { fontWeight: 600 };
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-                {status}
-                <Space wrap size={6}>
-                    <Button size="small" icon={<ReloadOutlined />} loading={refresh.isPending} onClick={() => refresh.mutate()}>
-                        ตรวจสอบสถานะ
-                    </Button>
-                    {info.linked && onUnlink && (
-                        <Popconfirm
-                            title={`ยกเลิกการเชื่อม ${ch.name}?`}
-                            description={`จะไม่ได้รับแจ้งเตือนทาง ${ch.name} จนกว่าจะเชื่อมใหม่`}
-                            okText="ยกเลิกการเชื่อม" cancelText="ไม่"
-                            okButtonProps={{ danger: true }}
-                            onConfirm={() => action.mutateAsync({ fn: onUnlink, kind: 'unlink' })}
+        <ConfigProvider theme={theme}>
+            <style>{css}</style>
+            <div className="tl-wrap">
+                <div className="tl-status-bar">
+                    {statusNode}
+                    <Space wrap size={6}>
+                        <Button
+                            size="small"
+                            icon={<ReloadOutlined />}
+                            loading={refresh.isPending}
+                            onClick={() => refresh.mutate()}
                         >
-                            <Button size="small" danger icon={<DisconnectOutlined />} loading={action.isPending && action.variables?.kind === 'unlink'}>
-                                ยกเลิกการเชื่อม
-                            </Button>
-                        </Popconfirm>
-                    )}
-                    {onReset && (
-                        <Popconfirm
-                            title="สร้างรหัสใหม่?"
-                            description="ลิงก์/QR เดิม (ทั้ง Telegram และ LINE) จะใช้ไม่ได้ และยกเลิกการเชื่อมเดิมทั้งหมด (ใช้เมื่อ QR หลุดไปถึงคนอื่น)"
-                            okText="สร้างรหัสใหม่" cancelText="ไม่"
-                            onConfirm={() => action.mutateAsync({ fn: onReset, kind: 'reset' })}
-                        >
-                            <Button size="small" icon={<KeyOutlined />} loading={action.isPending && action.variables?.kind === 'reset'}>
-                                สร้างรหัสใหม่
-                            </Button>
-                        </Popconfirm>
-                    )}
-                </Space>
-            </div>
-
-            {showQr && (
-                <>
-                    <Text type="secondary" style={{ fontSize: 13 }}>
-                        {info.linked ? `ถ้าผู้เช่าเปลี่ยนบัญชี ${ch.name} ใช้ QR เดิมเชื่อมใหม่ได้` : ch.howTo[variant]}
-                    </Text>
-                    <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <div ref={qrRef} style={{ flex: 'none' }}>
-                            <QRCode value={info.link} size={variant === 'owner' ? 160 : 140} bgColor="#fff" type="canvas" color={ch.color ? '#0B3D1F' : undefined} />
-                        </div>
-                        <Space direction="vertical" size={8} style={{ minWidth: 0, flex: 1 }}>
-                            {variant !== 'owner' && (
-                                <Button type="primary" icon={<SendOutlined />} href={info.link} target="_blank" rel="noopener noreferrer" block style={btnStyle}>
-                                    {variant === 'tenant' ? `เปิด ${ch.name} เพื่อเชื่อมต่อ` : `เปิดใน ${ch.name}`}
-                                </Button>
-                            )}
-                            <Text
-                                copyable={{ text: info.link, tooltips: ['คัดลอกลิงก์', 'คัดลอกแล้ว'] }}
-                                style={{ fontSize: 13, wordBreak: 'break-all' }}
+                            ตรวจสอบสถานะ
+                        </Button>
+                        {info.linked && onUnlink && (
+                            <Popconfirm
+                                title={`ยกเลิกการเชื่อม ${ch.name}?`}
+                                description={`จะไม่ได้รับแจ้งเตือนทาง ${ch.name} จนกว่าจะเชื่อมใหม่`}
+                                okText="ยกเลิกการเชื่อม"
+                                cancelText="ไม่"
+                                okButtonProps={{ danger: true }}
+                                onConfirm={() =>
+                                    action.mutateAsync({ fn: onUnlink, kind: 'unlink' })
+                                }
                             >
-                                {info.link}
-                            </Text>
-                            {variant === 'owner' && (
-                                <Space wrap>
-                                    <Button size="small" icon={<DownloadOutlined />} onClick={downloadQr}>ดาวน์โหลด QR</Button>
-                                    <Button size="small" icon={<SendOutlined />} href={info.link} target="_blank" rel="noopener noreferrer">
-                                        เปิดลิงก์
+                                <Button
+                                    size="small"
+                                    danger
+                                    icon={<DisconnectOutlined />}
+                                    loading={
+                                        action.isPending && action.variables?.kind === 'unlink'
+                                    }
+                                >
+                                    ยกเลิกการเชื่อม
+                                </Button>
+                            </Popconfirm>
+                        )}
+                        {onReset && (
+                            <Popconfirm
+                                title="สร้างรหัสใหม่?"
+                                description="ลิงก์/QR เดิม (ทั้ง Telegram และ LINE) จะใช้ไม่ได้ และยกเลิกการเชื่อมเดิมทั้งหมด (ใช้เมื่อ QR หลุดไปถึงคนอื่น)"
+                                okText="สร้างรหัสใหม่"
+                                cancelText="ไม่"
+                                onConfirm={() =>
+                                    action.mutateAsync({ fn: onReset, kind: 'reset' })
+                                }
+                            >
+                                <Button
+                                    size="small"
+                                    icon={<KeyOutlined />}
+                                    loading={
+                                        action.isPending && action.variables?.kind === 'reset'
+                                    }
+                                >
+                                    สร้างรหัสใหม่
+                                </Button>
+                            </Popconfirm>
+                        )}
+                    </Space>
+                </div>
+
+                {showQr && (
+                    <>
+                        <div className="tl-guide">
+                            {info.linked
+                                ? `ถ้าผู้เช่าเปลี่ยนบัญชี ${ch.name} สามารถใช้ QR หรือลิงก์เดิมเชื่อมใหม่ได้ทันที`
+                                : ch.howTo[variant]}
+                        </div>
+
+                        <div className="tl-connect-box">
+                            <div ref={qrRef} className="tl-qr-frame">
+                                <QRCode
+                                    value={info.link}
+                                    size={variant === 'owner' ? 160 : 140}
+                                    bgColor="#FFFFFF"
+                                    type="canvas"
+                                    color={ch.qrColor}
+                                />
+                            </div>
+
+                            <div className="tl-link-panel">
+                                {variant !== 'owner' && (
+                                    <Button
+                                        type="primary"
+                                        icon={<SendOutlined />}
+                                        href={info.link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        block
+                                        style={btnStyle}
+                                    >
+                                        {variant === 'tenant'
+                                            ? `เปิด ${ch.name} เพื่อเชื่อมต่อ`
+                                            : `เปิดใน ${ch.name}`}
                                     </Button>
-                                </Space>
-                            )}
-                        </Space>
-                    </div>
-                </>
-            )}
-        </div>
+                                )}
+
+                                <div className="tl-link-box">
+                                    <Text
+                                        copyable={{
+                                            text: info.link,
+                                            tooltips: ['คัดลอกลิงก์', 'คัดลอกแล้ว'],
+                                        }}
+                                        style={{ fontSize: 13 }}
+                                    >
+                                        {info.link}
+                                    </Text>
+                                </div>
+
+                                {variant === 'owner' && (
+                                    <Space wrap>
+                                        <Button
+                                            size="middle"
+                                            icon={<DownloadOutlined />}
+                                            onClick={downloadQr}
+                                        >
+                                            ดาวน์โหลด QR
+                                        </Button>
+                                        <Button
+                                            type="primary"
+                                            size="middle"
+                                            icon={<SendOutlined />}
+                                            href={info.link}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            style={btnStyle}
+                                        >
+                                            เปิดลิงก์
+                                        </Button>
+                                    </Space>
+                                )}
+                            </div>
+                        </div>
+                    </>
+                )}
+            </div>
+        </ConfigProvider>
     );
 }
