@@ -177,9 +177,11 @@ export default function PaymentsPage() {
 
 
     // --- State for pagination and filtering ---
-    const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
-    const [filterMonth, setFilterMonth] = useState(dayjs());
+    // ตัวกรองจำไว้ระหว่างเปิด/ปิดรายละเอียด (หน้า /payment/:id เป็นคนละ route → state ถูกรีเซ็ต)
+    const saved = (() => { try { return JSON.parse(sessionStorage.getItem('pp-filters') || '{}'); } catch { return {}; } })();
+    const [currentPage, setCurrentPage] = useState(saved.page || 1);
+    const [pageSize, setPageSize] = useState(saved.size || 10);
+    const [filterMonth, setFilterMonth] = useState(saved.month ? dayjs(saved.month) : dayjs());
     const [open, setOpen] = useState(false);
     const [paymentData, setPaymentData] = useState();
 
@@ -192,9 +194,16 @@ export default function PaymentsPage() {
     const [isSameAmount, setIsSameAmount] = useState(true);
     const [isNotifyAllLoading, setIsNotifyAllLoading] = useState(false);
     // แท็บสถานะ (ค่าเริ่มต้น = รอตรวจ เพราะเป็นงานที่ต้องทำก่อน)
-    const [statusTab, setStatusTab] = useState('waiting');
+    const [statusTab, setStatusTab] = useState(saved.tab || 'all');
     // ดูตาม: รอบบิล (เดือนของบิล) หรือ วันที่ชำระ
-    const [filterBy, setFilterBy] = useState('period');
+    const [filterBy, setFilterBy] = useState(saved.by || 'period');
+    useEffect(() => {
+        try {
+            sessionStorage.setItem('pp-filters', JSON.stringify({
+                month: filterMonth.format('YYYY-MM-01'), tab: statusTab, by: filterBy, page: currentPage, size: pageSize,
+            }));
+        } catch { /* ignore */ }
+    }, [filterMonth, statusTab, filterBy, currentPage, pageSize]);
 
 
     const match = matchPath("/apartment/payment/:paymentId", pathname);
@@ -254,7 +263,7 @@ export default function PaymentsPage() {
 
 
         // Parse month and year from description
-        const descriptionParts = item?.firstPayment?.description.split(' ');
+        const descriptionParts = String(item?.firstPayment?.description || "").split(' ');
         const periodString = descriptionParts.length > 2 ? descriptionParts[2] : '';
         const [monthThai, yearBuddhistStr] = periodString.split('/');
         const yearChristian = yearBuddhistStr ? parseInt(yearBuddhistStr, 10) - 543 : new Date().getFullYear();
@@ -360,7 +369,7 @@ export default function PaymentsPage() {
         return (apiData?.data?.listPayment || []).map(item => {
 
             // Parse month and year from description
-            const descriptionParts = item?.firstPayment?.description.split(' ');
+            const descriptionParts = String(item?.firstPayment?.description || "").split(' ');
             const periodString = descriptionParts.length > 2 ? descriptionParts[2] : '';
             const [monthThai, yearBuddhistStr] = periodString.split('/');
             const yearChristian = yearBuddhistStr ? parseInt(yearBuddhistStr, 10) - 543 : new Date().getFullYear();
@@ -1106,10 +1115,10 @@ export default function PaymentsPage() {
                                     value={statusTab}
                                     onChange={setStatusTab}
                                     options={[
+                                        {value: 'all', label: `ทั้งหมด (${tabCount('all')})`},
                                         {value: 'waiting', label: `รอตรวจ (${tabCount('waiting')})`},
                                         {value: 'completed', label: `ยืนยันแล้ว (${tabCount('completed')})`},
                                         {value: 'rejected', label: `ปฏิเสธ (${tabCount('rejected')})`},
-                                        {value: 'all', label: `ทั้งหมด (${tabCount('all')})`},
                                     ]}
                                 />
                             </div>
