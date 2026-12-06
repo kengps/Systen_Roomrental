@@ -3,6 +3,7 @@ import {
     HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
     ThunderboltOutlined, ToolOutlined, UserOutlined, WalletOutlined,
 } from '@ant-design/icons';
+import { hubSegments } from "../../../common/HubTabs.jsx";
 
 /*
  * เมนูแอดมิน (Owner / Admin / Developer)
@@ -15,10 +16,8 @@ export const menuItems = [
     {
         key: 'grp-rooms', type: 'group', label: 'ห้องพักและผู้เช่า',
         children: [
-            { key: 'rooms', icon: <HomeOutlined />, label: 'ห้องพัก', path: '/admin/dashboard/listroom' },
-            { key: 'addroom', icon: <PlusSquareOutlined />, label: 'เพิ่มห้องพัก', path: '/admin/dashboard/addroom' },
+            { key: 'rooms', icon: <HomeOutlined />, label: 'ห้องพัก', path: '/admin/dashboard/listroom', match: hubSegments('rooms') },
             { key: 'tenants', icon: <TeamOutlined />, label: 'ผู้เช่า', path: '/admin/dashboard/tenantManagement' },
-            { key: 'roomHistory', icon: <HistoryOutlined />, label: 'ประวัติห้อง', path: '/apartment/roomHistory' },
             { key: 'contract', icon: <FileTextOutlined />, label: 'สัญญาเช่า', path: '/setting/leaseAgreement' },
             { key: 'repairs', icon: <ToolOutlined />, label: 'แจ้งซ่อม', path: '/apartment/repairs', badge: 'repairs' },
             { key: 'announcements', icon: <NotificationOutlined />, label: 'ประกาศ', path: '/apartment/announcements' },
@@ -29,27 +28,17 @@ export const menuItems = [
         children: [
             { key: 'billing', icon: <ProfileOutlined />, label: 'ออกบิล', path: '/apartment/billing' },
             { key: 'payments', icon: <CheckSquareOutlined />, label: 'ตรวจการชำระเงิน', path: '/apartment/payment', badge: 'payments' },
-            { key: 'meterImport', icon: <ThunderboltOutlined />, label: 'นำเข้าเลขมิเตอร์', path: '/apartment/meterImport' },
-            { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'จดมิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter' },
+            { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'มิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter', match: hubSegments('meterRead') },
         ],
     },
     {
         key: 'grp-apartment', type: 'group', label: 'ตั้งค่าหอพัก',
         children: [
             { key: 'apartment_setting', icon: <SettingOutlined />, label: 'ข้อมูลหอพัก', path: '/apartment/setting' },
-            { key: 'bank', icon: <BankOutlined />, label: 'บัญชีธนาคาร', path: '/apartment/bank' },
-            { key: 'paymentMethods', icon: <CreditCardOutlined />, label: 'วิธีรับชำระเงิน', path: '/apartment/paymentMethods' },
-            { key: 'meters', icon: <ExperimentOutlined />, label: 'อัตราค่าน้ำ-ไฟ', path: '/apartment/meters' },
-            { key: 'services', icon: <TagsOutlined />, label: 'ค่าบริการเพิ่มเติม', path: '/apartment/sevices' },
-            { key: 'bot', icon: <SendOutlined />, label: 'บอท Telegram', path: '/apartment/botTelegram' },
-            { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน (Telegram/LINE)', path: '/apartment/notifications' },
-        ],
-    },
-    {
-        key: 'grp-users', type: 'group', label: 'ผู้ใช้งาน',
-        children: [
+            { key: 'bank', icon: <BankOutlined />, label: 'การรับเงิน', path: '/apartment/bank', match: hubSegments('receive') },
+            { key: 'meters', icon: <ExperimentOutlined />, label: 'ค่าน้ำ-ไฟและบริการ', path: '/apartment/meters', match: hubSegments('rates') },
+            { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน', path: '/apartment/notifications', match: hubSegments('notify') },
             { key: 'users', icon: <UserOutlined />, label: 'จัดการผู้ใช้งาน', path: '/setting/manageUser' },
-            { key: 'log', icon: <HistoryOutlined />, label: 'บันทึก Telegram', path: '/system/log' },
         ],
     },
 ];
@@ -90,7 +79,15 @@ export const flattenMenu = (items) =>
 /** หาเมนูที่ตรงกับ URL ปัจจุบัน (path ที่ยาวที่สุดที่เป็น prefix) */
 export const findActiveItem = (items, pathname) => {
     let best = null;
-    for (const it of flattenMenu(items)) {
+    const flat = flattenMenu(items);
+    const clean = pathname.replace(/\/+$/, '');
+    const exact = flat.find((it) => it.path.replace(/\/+$/, '') === clean);
+    if (exact) return exact;
+    // หน้าย่อยของเมนูที่รวมเป็นแท็บ (เช่น /apartment/roomHistory อยู่ใต้ "ห้องพัก")
+    const seg = clean.split('/').pop();
+    const byTab = flat.find((it) => it.match?.includes(seg));
+    if (byTab) return byTab;
+    for (const it of flat) {
         const p = it.path.replace(/\/+$/, '');
         if (pathname === p || pathname.startsWith(p + '/')) {
             if (!best || p.length > best.path.replace(/\/+$/, '').length) best = it;

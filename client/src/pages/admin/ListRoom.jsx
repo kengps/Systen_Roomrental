@@ -1,3 +1,4 @@
+import {useNavigate} from 'react-router-dom';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {Button, Checkbox, ConfigProvider, Empty, Flex, Input, message, Segmented, Spin} from 'antd';
 import {CheckOutlined, DownOutlined, HomeOutlined, PlusOutlined, SearchOutlined} from '@ant-design/icons';
@@ -352,6 +353,7 @@ const StatCard = ({label, value, color = C.text}) => (
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 const ListRoom = () => {
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const {user} = persistMiddleware();
     const profileId = user?.userPayLoad?.user?.id;
@@ -476,7 +478,8 @@ const ListRoom = () => {
                     title="จัดการห้องพัก"
                     subtitle="จัดการราคาและข้อมูลห้องพักทั้งหมด"
                     action={
-                        <Button type="primary" icon={<PlusOutlined/>} style={{fontWeight: 600}}>
+                        <Button type="primary" icon={<PlusOutlined/>} style={{fontWeight: 600}}
+                                onClick={() => navigate('../addroom', {relative: 'path'})}>
                             เพิ่มห้อง
                         </Button>
                     }

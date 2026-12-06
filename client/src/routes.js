@@ -1,4 +1,5 @@
 import React from "react";
+import { withHub } from "./components/common/HubTabs.jsx";
 
 
 
@@ -72,31 +73,31 @@ const GetUpdateLog = React.lazy(() => import("./pages/admin/setting/GetUpdateLog
 // Route configuration objects
 const adminRouteConfig = [
     { path: 'leaseAgreement', title: 'RentalContract', element: RentalContractPage },
-    { path: 'addroom', title: 'CreateRoom', element: CreateRoom },
-    { path: 'listroom', title: 'ListRoom', element: ListRoom },
+    { path: 'addroom', title: 'CreateRoom', element: withHub('rooms', CreateRoom) },
+    { path: 'listroom', title: 'ListRoom', element: withHub('rooms', ListRoom) },
     { path: 'tenantManagement', title: 'TenantManagement', element: TenantManagementPage },
     { path: 'stepper', title: 'stepper', element: StepperForm },
     { path: 'setting', title: 'Setting', element: SettingApartment },
     { path: 'billing', title: 'Billing', element: BillingSystem },
     { path: 'payment', title: 'Payment', element: PaymentsPage },
     { path: 'payment/:id', title: 'Payment', element: PaymentsPage },
-    { path: 'unitMeter', title: 'meters', element: ListRoomChangeUnitPage },
-    { path: 'meters', title: 'meters', element: MetersPages },
-    { path: 'meterImport', title: 'meterImport', element: MeterImportPage },
+    { path: 'unitMeter', title: 'meters', element: withHub('meterRead', ListRoomChangeUnitPage) },
+    { path: 'meters', title: 'meters', element: withHub('rates', MetersPages) },
+    { path: 'meterImport', title: 'meterImport', element: withHub('meterRead', MeterImportPage) },
     { path: 'trials', title: 'trials', element: TrialsPage },
     { path: 'billIntegrity', title: 'billIntegrity', element: BillIntegrityPage },
-    { path: 'notifications', title: 'notifications', element: NotificationsPage },
+    { path: 'notifications', title: 'notifications', element: withHub('notify', NotificationsPage) },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'repairs', title: 'repairs', element: RepairsPage },
-    { path: 'roomHistory', title: 'roomHistory', element: RoomHistoryPage },
-    { path: 'paymentMethods', title: 'paymentMethods', element: PaymentMethodsPage },
-    { path: 'paymentGateway', title: 'paymentMethods', element: PaymentMethodsPage },
+    { path: 'roomHistory', title: 'roomHistory', element: withHub('rooms', RoomHistoryPage) },
+    { path: 'paymentMethods', title: 'paymentMethods', element: withHub('receive', PaymentMethodsPage) },
+    { path: 'paymentGateway', title: 'paymentMethods', element: withHub('receive', PaymentMethodsPage) },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
-    { path: 'sevices', title: 'sevices', element: ManageServicesPage },
-    { path: 'bank', title: 'bank', element: BankAccountPage },
+    { path: 'sevices', title: 'sevices', element: withHub('rates', ManageServicesPage) },
+    { path: 'bank', title: 'bank', element: withHub('receive', BankAccountPage) },
     { path: 'addUser', title: 'addUser', element: AddUserPage },
-    { path: 'botTelegram', title: 'botTelegram', element: BotTelegram },
-    { path: 'log', title: 'log', element: GetUpdateLog },
+    { path: 'botTelegram', title: 'botTelegram', element: withHub('notify', BotTelegram) },
+    { path: 'log', title: 'log', element: withHub('notify', GetUpdateLog) },
     { path: '*', element: PageNotFound },
 ];
 
