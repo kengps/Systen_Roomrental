@@ -140,6 +140,8 @@ const partialStatus = (status) => {
         case 'rejected': return { tone: 'bad', text: 'ปฏิเสธ' };
         case 'reversed': return { tone: 'bad', text: 'ยกเลิกการยืนยัน' };
         case 'completed': return { tone: 'ok', text: 'ยืนยันแล้ว' };
+        case 'outstanding': return { tone: 'ok', text: 'ยืนยันบางส่วน' };
+        case 'waiting': return { tone: 'warn', text: 'รอตรวจ' };
         case 'pending': return { tone: 'warn', text: 'รอการอนุมัติ' };
         default: return { tone: 'neutral', text: 'ไม่ทราบสถานะ' };
     }
@@ -402,6 +404,25 @@ const PaymentDrawerAdmin = ({
     const canReverse = ['Owner', 'Developer'].includes(myRole);
     const confirmedStatus = ['completed', 'outstanding'].includes(String(paymentData?.paymentStatus || '').trim());
 
+    // วันเวลาที่สถานะนี้เกิดขึ้น (ยืนยัน / ปฏิเสธ / ยกเลิกการยืนยัน)
+    const statusAt = (() => {
+        const st = String(paymentData?.paymentStatus || '').trim();
+        const hist = (paymentData?.billId?.paymentHistory || []).filter((h) => h?.updatedAt);
+        const last = (pred) => hist.filter(pred).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0]?.updatedAt;
+        if (st === 'reversed' && paymentData?.reversal?.at) return { label: 'ยกเลิกการยืนยันเมื่อ', at: paymentData.reversal.at };
+        if (st === 'completed' || st === 'outstanding') {
+            const at = paymentData?.confirmedBy?.at
+                || last((h) => h.paymentId === paymentData?.paymentId && !['rejected', 'reversed'].includes(h.paymentMethod))
+                || last((h) => !['rejected', 'reversed'].includes(h.paymentMethod) && Number(h.amount) > 0);
+            return at ? { label: st === 'completed' ? 'ชำระสำเร็จเมื่อ' : 'ยืนยันบางส่วนเมื่อ', at } : null;
+        }
+        if (st === 'rejected') {
+            const at = last((h) => h.paymentMethod === 'rejected' && (!h.paymentId || h.paymentId === paymentData?.paymentId));
+            return at ? { label: 'ปฏิเสธเมื่อ', at } : null;
+        }
+        return null;
+    })();
+
     const doReverse = async () => {
         const reason = reverseReason.trim();
         if (reason.length < 3) return;
@@ -592,7 +613,7 @@ const PaymentDrawerAdmin = ({
                                 <strong>{billMonthText(paymentData)}</strong>
                             </Descriptions.Item>
                             <Descriptions.Item label="วันที่ชำระ">
-                                {new Date(paymentData?.paymentDate).toLocaleDateString("th-TH")}
+                                {paymentData?.paymentDate ? dayjsLib(paymentData.paymentDate).format('D MMM BBBB · HH:mm น.') : '-'}
                             </Descriptions.Item>
                             <Descriptions.Item label="วิธีการชำระ">
                                 {paymentData?.paymentMethod}
@@ -602,6 +623,11 @@ const PaymentDrawerAdmin = ({
                                     {paymentStatusLabel[paymentData?.paymentStatus] || paymentData?.paymentStatus}
                                 </Pill>
                             </Descriptions.Item>
+                            {statusAt && (
+                                <Descriptions.Item label={statusAt.label}>
+                                    {dayjsLib(statusAt.at).format('D MMM BBBB · HH:mm น.')}
+                                </Descriptions.Item>
+                            )}
                         </Descriptions>
                     </Section>
 
@@ -676,7 +702,17 @@ const PaymentDrawerAdmin = ({
                                             <span>
                                                 {/* ห้อง {item.tenant?.room?.roomNumber} - {item.tenant?.firstName} {item.tenant?.lastName} */}
                                             </span>
-                                            <Pill tone={st.tone}>{st.text}</Pill>
+                                            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                                                <Pill tone={st.tone}>{st.text}</Pill>
+                                                {(() => {
+                                                    const s2 = String(item.paymentStatus || '').trim();
+                                                    const at = s2 === 'reversed' ? item.reversal?.at
+                                                        : ['completed', 'outstanding'].includes(s2) ? (item.confirmedAt || item.updatedAt)
+                                                            : s2 === 'rejected' ? item.updatedAt : null;
+                                                    const lb = s2 === 'reversed' ? 'ยกเลิกเมื่อ' : s2 === 'rejected' ? 'ปฏิเสธเมื่อ' : 'สำเร็จเมื่อ';
+                                                    return at ? <span className="pda-muted" style={{ fontSize: 12 }}>{lb} {dayjsLib(at).format('D MMM BBBB · HH:mm น.')}</span> : null;
+                                                })()}
+                                            </span>
                                         </div>
 
                                         {/* รหัสการชำระและวันที่ */}

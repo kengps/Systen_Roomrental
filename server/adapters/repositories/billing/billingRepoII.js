@@ -464,6 +464,9 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
                         description: '$description',
                         attachments: '$attachments',
                         createdAt: '$createdAt',
+                        updatedAt: '$updatedAt',
+                        confirmedAt: '$confirmedAt',
+                        reversal: '$reversal',
                         tenant: '$tenant'
                     }
                 }
