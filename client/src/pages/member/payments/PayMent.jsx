@@ -9,6 +9,7 @@ import { createPayments, listBillingTenant, listDataInformations } from '../../.
 import { useFileUploadContext } from '../../../service/context/FileUploadContext';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import PaymentHistory from '../components/paments/PaymentHistory';
+import OnlinePayOption from './OnlinePayOption';
 import { generateReceiptHtml } from '../components/Receipt/GenerateReceiptHtml';
 import { downloadReceipt } from '../components/Receipt/DownloadReceipt';
 
@@ -648,6 +649,7 @@ export const PayMent = () => {
                             {/* Bank accounts + slip upload (เฉพาะบิลที่ต้องชำระ) */}
                             {CAN_PAY.includes(st) && (
                                 <>
+                                    <OnlinePayOption billId={selectedBill?._id} />
                                     <section className="pm-card">
                                         <h3 className="pm-h"><BankOutlined /> 1. โอนเข้าบัญชี</h3>
                                         {banks.length === 0 ? (

@@ -680,11 +680,13 @@ export default function PaymentsPage() {
         }
 
 
-        const response = await confirmPayment(values)
-
-
-        if (response.success) {
-            Swal.fire('ยืนยันการชำระเงินสำเร็จ')
+        try {
+            const response = await confirmPayment(values)
+            if (response && Number(response.status) >= 400) throw new Error(response.message)
+            Swal.fire({ icon: 'success', title: 'ยืนยันการชำระเงินสำเร็จ', timer: 2000, showConfirmButton: false })
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'ยืนยันไม่สำเร็จ', text: e?.response?.data?.message || e?.message || 'กรุณาลองใหม่อีกครั้ง' })
+        } finally {
             refetch()
         }
 
@@ -715,9 +717,17 @@ export default function PaymentsPage() {
             newPaidAmount: slipPayment.amount,
             newRemainingAmount: newRemainingAmount,
         }
-        console.log(`⩇⩇:⩇⩇🚨 ~ values :`, values);
-
-        const response = await canclePayment(values)
+        values.reason = 'wrong_slip'
+        values.description = 'สลิปโอนไม่ถูกต้อง'
+        try {
+            const response = await canclePayment(values)
+            if (response && Number(response.status) >= 400) throw new Error(response.message)
+            Swal.fire({ icon: 'success', title: 'ปฏิเสธการชำระแล้ว', timer: 2000, showConfirmButton: false })
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'ทำรายการไม่สำเร็จ', text: e?.response?.data?.message || e?.message || 'กรุณาลองใหม่อีกครั้ง' })
+        } finally {
+            refetch()
+        }
 
     }
 

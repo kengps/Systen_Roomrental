@@ -76,11 +76,26 @@ const FlexiblePaymentModal = ({
         }
     });
 
+    // ยอดตั้งต้น: ยอดจากการตรวจสลิป → ยอดบนสลิปที่ระบบอ่านไว้ตอนผู้เช่าส่ง → ยอดค้างของบิล (แก้ได้)
+    const outstanding = Math.max(0,
+        (Number(paymentData?.billId?.totalAmount) || 0) + (Number(paymentData?.billId?.penaltyAmount) || 0) - (Number(paymentData?.billId?.paidAmount) || 0));
+    const suggestedFrom = slipResult?.amount != null ? 'slip'
+        : paymentData?.slipCheck?.slipAmount != null ? 'auto'
+            : outstanding > 0 ? 'outstanding' : null;
+    const suggested = suggestedFrom === 'slip' ? Number(slipResult.amount)
+        : suggestedFrom === 'auto' ? Number(paymentData.slipCheck.slipAmount)
+            : suggestedFrom === 'outstanding' ? outstanding : null;
+    const SUGGEST_TEXT = {
+        slip: 'ยอดจากการตรวจสลิป',
+        auto: 'ยอดบนสลิปที่ระบบอ่านไว้ตอนผู้เช่าส่ง (แก้ได้)',
+        outstanding: 'ยอดค้างชำระของบิล — ตรวจกับสลิปก่อนยืนยัน (แก้ได้)',
+    };
+
     useEffect(() => {
-        if (slipResult?.amount) {
-            setValue('paymentAmount', slipResult?.amount);
+        if (visible && suggested) {
+            setValue('paymentAmount', suggested, { shouldValidate: true });
         }
-    }, [slipResult?.amount, setValue]);
+    }, [visible, suggested, setValue]);
 
 
 
@@ -298,6 +313,11 @@ const FlexiblePaymentModal = ({
 
                                 )}
                             />
+                            {suggestedFrom && (
+                                <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
+                                    {SUGGEST_TEXT[suggestedFrom]}
+                                </Text>
+                            )}
 
                         </div>
                     </Col>

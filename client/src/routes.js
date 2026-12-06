@@ -31,6 +31,7 @@ const NotificationsPage = React.lazy(() => import("./pages/admin/apartment/Notif
 const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/AnnouncementsPage"));
 const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
 const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
+const PaymentGatewayPage = React.lazy(() => import("./pages/admin/apartment/PaymentGatewayPage"));
 const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
 const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
@@ -84,6 +85,7 @@ const adminRouteConfig = [
     { path: 'notifications', title: 'notifications', element: NotificationsPage },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'repairs', title: 'repairs', element: RepairsPage },
+    { path: 'paymentGateway', title: 'paymentGateway', element: PaymentGatewayPage },
     { path: 'manageUser', title: 'manageUser', element: ManageUserPage },
     { path: 'sevices', title: 'sevices', element: ManageServicesPage },
     { path: 'bank', title: 'bank', element: BankAccountPage },

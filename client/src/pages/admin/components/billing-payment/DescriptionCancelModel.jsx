@@ -94,11 +94,7 @@ const FlexiblePaymentCancelModal = ({
                 timestamp: new Date().toISOString()
             };
 
-            // simulate API
-            await new Promise(res => setTimeout(res, 1000));
-
-            onConfirm?.(cancelData);
-            console.log('2')
+            await onConfirm?.(cancelData);
             handleCancel();
         } finally {
             setLoading(false);

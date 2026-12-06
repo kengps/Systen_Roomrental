@@ -73,6 +73,11 @@ const ApartmentSchema = new Schema(
                 comment: 'เพดานค่าปรับต่อบิล (0 = ไม่จำกัด)'
             },
         },
+        // ชำระออนไลน์ (Payment Gateway) — ใช้เมื่อระบบเปิดบริการ ดู adapters/services/paymentGateway.js
+        paymentGateway: {
+            enabled: { type: Boolean, default: false },
+            feePolicy: { type: String, enum: ['owner', 'tenant'], default: 'owner' }, // ใครจ่ายค่าธรรมเนียม
+        },
         // แจ้งเตือนทาง Telegram (ค่าเริ่มต้นดู adapters/services/telegramNotify.js DEFAULT_SETTINGS)
         notifySettings: {
             billIssued: Boolean,

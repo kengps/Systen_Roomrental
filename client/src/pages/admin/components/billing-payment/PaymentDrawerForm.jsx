@@ -9,7 +9,7 @@ import { Button, ConfigProvider, Descriptions, Drawer, Image, Select, Space, Tab
 import FlexiblePaymentModal from './FlexiblePaymentModal';
 import { useState } from 'react';
 import FlexiblePaymentCancelModal from './DescriptionCancelModel';
-import { confirmPayment } from '../../../../service/api/bill';
+import { canclePayment, confirmPayment } from '../../../../service/api/bill';
 import Swal from 'sweetalert2';
 import PaymentHistory from '../../../member/components/paments/PaymentHistory';
 import { useQueryClient } from '@tanstack/react-query';
@@ -376,39 +376,41 @@ const PaymentDrawerAdmin = ({
         data: item // เก็บข้อมูลทั้ง object
     }));
 
+    // โหลดรายการ/ตัวนับใหม่หลังยืนยันหรือปฏิเสธ → สถานะในหน้านี้และ drawer อัปเดตทันที
+    const refreshAfterChange = () => {
+        queryClient.invalidateQueries({ queryKey: ['listpayment'] });
+        queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
+    };
+    const failed = (res) => res && Number(res.status) >= 400;
+
     const handleConfirm = async (data) => {
-
-        const values2 = {
-            accountId: accountId,
-            billId: paymentData.billId._id,
-            billNumber: paymentData.billId.billNumber,
-            paymentId: paymentData.paymentId,
-            tenant: paymentData.tenantInfo.id,
-            reason: data.reason,
-            description: data.description,
-            customNote: data.customNote || "",
-            timestamp: data.timestamp,
-        }
-        console.log(`⩇⩇:⩇⩇🚨 ~ values2 :`, values2);
-
-        const values = {
-            ...data,
-            accountId
-        }
-
-        if (data.reason) {
-            console.log(`อันนี้ยกเลิก`);
-        } else {
-            const res = await confirmPayment(values)
-
-            if (res.success) {
-                Swal.fire('ทำการยืนยันการชำระสำเร็จ')
+        try {
+            if (data.reason) {
+                // ปฏิเสธการชำระ (จาก modal เหตุผล)
+                const res = await canclePayment({
+                    accountId,
+                    billId: paymentData.billId._id,
+                    billNumber: paymentData.billId.billNumber,
+                    paymentId: paymentData.paymentId,
+                    tenant: paymentData.tenantInfo.id,
+                    reason: data.reason,
+                    description: data.description,
+                    customNote: data.customNote || '',
+                    timestamp: data.timestamp,
+                });
+                if (failed(res)) throw new Error(res.message);
+                Swal.fire({ icon: 'success', title: 'ปฏิเสธการชำระแล้ว', text: 'แจ้งผู้เช่าให้ชำระใหม่แล้ว', timer: 2000, showConfirmButton: false });
+                setModalVisibleCancel(false);
+            } else {
+                const res = await confirmPayment({ ...data, accountId });
+                if (failed(res)) throw new Error(res.message);
+                Swal.fire({ icon: 'success', title: 'ยืนยันการชำระสำเร็จ', timer: 2000, showConfirmButton: false });
+                setModalVisible(false);
             }
-            console.log(`อันนี้ตกลง`);
+            refreshAfterChange();
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'ทำรายการไม่สำเร็จ', text: e?.response?.data?.message || e?.message || 'กรุณาลองใหม่อีกครั้ง' });
         }
-
-        // API call here
-        setModalVisible(false);
     };
 
     const isCompletedOrRejected = ['completed', 'rejected', 'outstanding'].includes(paymentData?.paymentStatus);

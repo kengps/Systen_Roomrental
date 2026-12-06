@@ -1,5 +1,5 @@
 import {
-    BankOutlined, BellOutlined, CheckSquareOutlined, NotificationOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
+    BankOutlined, BellOutlined, CheckSquareOutlined, CreditCardOutlined, NotificationOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
     HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
     ThunderboltOutlined, ToolOutlined, UserOutlined, WalletOutlined,
 } from '@ant-design/icons';
@@ -28,6 +28,7 @@ export const menuItems = [
         children: [
             { key: 'billing', icon: <ProfileOutlined />, label: 'ออกบิล', path: '/apartment/billing' },
             { key: 'payments', icon: <CheckSquareOutlined />, label: 'ตรวจการชำระเงิน', path: '/apartment/payment', badge: 'payments' },
+            { key: 'paymentGateway', icon: <CreditCardOutlined />, label: 'ชำระออนไลน์ (เร็วๆ นี้)', path: '/apartment/paymentGateway' },
             { key: 'meterImport', icon: <ThunderboltOutlined />, label: 'นำเข้าเลขมิเตอร์', path: '/apartment/meterImport' },
             { key: 'unitMeter', icon: <ThunderboltOutlined />, label: 'จดมิเตอร์น้ำ-ไฟ', path: '/setting/unitMeter' },
         ],

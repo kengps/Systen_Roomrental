@@ -23,6 +23,9 @@ const {
     getNotifySettings, updateNotifySettings, listNotifyLogs,
 } = require('../../../adapters/controllers/telegramLinkController')
 const {
+    getGatewaySettings, updateGatewaySettings, myGatewayStatus, createCheckout, gatewayWebhook,
+} = require('../../../adapters/controllers/paymentGatewayController')
+const {
     getLineChannel, saveLineChannel, deleteLineChannel, lineQuota, lineWebhook,
 } = require('../../../adapters/controllers/lineController')
 const {
@@ -138,6 +141,13 @@ appApartment.put('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announc
 appApartment.delete('/announcements/:id', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), deleteAnnouncement);
 appApartment.post('/announcements/:id/send-telegram', auth, adminCheck, scope, ownsDoc('Announcement', 'id'), sendAnnouncementTelegram);
 appApartment.get('/my-announcements', auth, myAnnouncements);
+
+// ชำระออนไลน์ (Payment Gateway) — โครงเตรียมไว้ ยังไม่เปิดใช้บริการ
+appApartment.get('/payment-gateway', auth, adminCheck, scope, getGatewaySettings);
+appApartment.put('/payment-gateway', auth, adminCheck, scope, updateGatewaySettings);
+appApartment.get('/my-payment-gateway', auth, myGatewayStatus);
+appApartment.post('/bills/:billId/checkout', auth, createCheckout);
+appApartment.post('/webhooks/payment/:provider', gatewayWebhook);
 
 // LINE OA ของหอ
 appApartment.get('/line-channel', auth, adminCheck, scope, getLineChannel);
