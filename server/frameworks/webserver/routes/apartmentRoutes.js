@@ -166,6 +166,15 @@ appApartment.post('/webhooks/line/:apartmentId', lineWebhook);
 appApartment.get('/my-repairs', auth, myRepairs);
 appApartment.post('/my-repairs', auth, createRepair);
 appApartment.post('/my-repairs/:id/messages', auth, myRepairMessage);
+
+//*---------------------------สัญญาเช่า------------------------------*//
+require('../../database/mongoDB/models/apartments/contract');
+const {listContracts, getContract, renewContract, endContract, createContract} = require('../../../adapters/controllers/contractController');
+appApartment.get('/contracts', auth, adminCheck, scope, listContracts);
+appApartment.get('/contracts/:contractId', auth, adminCheck, scope, ownsDoc('Contract', 'contractId'), getContract);
+appApartment.post('/contracts/:contractId/renew', auth, adminCheck, scope, ownsDoc('Contract', 'contractId'), renewContract);
+appApartment.post('/contracts/:contractId/end', auth, adminCheck, scope, ownsDoc('Contract', 'contractId'), endContract);
+appApartment.post('/tenants/:tenantId/contracts', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), createContract);
 appApartment.post('/my-repairs/:id/cancel', auth, myRepairCancel);
 appApartment.post('/my-repairs/:id/confirm', auth, myRepairConfirm);
 // แจ้งซ่อม — เจ้าของหอ/staff

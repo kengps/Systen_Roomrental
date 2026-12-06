@@ -103,6 +103,8 @@ function startRentReminders() {
         try {
             const r = await runOnce()
             if (r.created) console.log(`⏰ rent reminders: ${r.created}`)
+            const cr = await require('./contracts').runContractReminders().catch((e) => { console.error('contract reminders:', e.message); return {} })
+            if (cr.created) console.log(`⏰ contract reminders: ${cr.created}`)
         } catch (e) {
             console.error('rent reminders:', e.message)
         } finally {

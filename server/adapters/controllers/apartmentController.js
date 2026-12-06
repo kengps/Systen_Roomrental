@@ -40,7 +40,10 @@ const addTenants = handleRequestError(async (c) => {
         username,
         password,
         roomId,
-        apartmentId
+        apartmentId,
+        nationalId,
+        address,
+        monthlyRent
     } = await c.req.json()
 
 
@@ -110,6 +113,16 @@ const addTenants = handleRequestError(async (c) => {
 
         await session.commitTransaction();
         session.endSession();
+
+        // เปิดสัญญาฉบับแรกพร้อมกับเพิ่มผู้เช่า
+        try {
+            await require('../services/contracts').createForTenant(tenant, {
+                startDate: moveInDate, months: contractDuration, deposit, nationalId, address,
+                monthlyRent: monthlyRent ?? undefined, by: c.get('user')?.id,
+            });
+        } catch (e) {
+            console.warn('create contract on add tenant:', e.message);
+        }
 
         await logRoomEvent({
             room: tenant?.room || roomId, apartmentId: tenant?.apartmentId || resolvedApartmentId, type: 'move_in',
@@ -225,6 +238,9 @@ const updateTenancy = handleRequestError(async (c) => {
 
     const before = await TenantModel.findById(tenantId).select('tenancyStatus').lean().catch(() => null)
     const data = await updateTenancys(tenantId, tenancyStatus, moveOutDate)
+    if (data && tenancyStatus === 'moved' && before?.tenancyStatus !== 'moved') {
+        await require('../services/contracts').endForTenant(data._id, {at: moveOutDate, by: c.get('user')?.id});
+    }
     if (data?.room && before?.tenancyStatus !== tenancyStatus) {
         await logRoomEvent({
             room: data.room, apartmentId: data.apartmentId,
