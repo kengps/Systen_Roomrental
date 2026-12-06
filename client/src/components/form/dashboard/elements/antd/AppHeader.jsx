@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons';
 import NotificationPopover, {useNotificationCount} from '../../utilities/NotificationPopover';
 import {useNavigate} from 'react-router-dom';
+import ThemePicker from '../../../../common/ThemePicker';
 
 const {Header} = Layout;
 
@@ -179,6 +180,7 @@ function AppHeader({
 
                 {/* Right */}
                 <div className="ah-right">
+                    <ThemePicker />
                     <NotificationPopover onNotificationClick={handleNotificationClick} placement="bottomRight">
                         <Tooltip title="การแจ้งเตือน">
                             <button

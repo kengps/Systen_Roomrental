@@ -1,3 +1,4 @@
+import ThemePicker from '../../../../common/ThemePicker';
 import {DownloadOutlined, LogoutOutlined, MenuOutlined, PlusOutlined} from '@ant-design/icons';
 import {Button, ConfigProvider, Drawer, Layout, Menu, Select, Tooltip} from 'antd';
 import React, {startTransition, useEffect, useMemo} from 'react';
@@ -361,6 +362,7 @@ const AppSidebar = ({
                         </div>
                     </div>
                     <div style={{display: 'flex', gap: 8}}>
+                        <ThemePicker className="as-icon-btn" style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`, background: 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}/>
                         <TenantInstallIcon/>
                         <Button
                             type="text"
@@ -429,6 +431,8 @@ const AppSidebar = ({
                             </span>
                         </div>
                     </div>
+                    <div style={{display: 'flex', gap: 8}}>
+                    <ThemePicker className="as-icon-btn" style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`, background: 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}/>
                     <Button
                         type="text"
                         aria-label="เปิดเมนู"
@@ -438,6 +442,7 @@ const AppSidebar = ({
                         className="as-icon-btn"
                         style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`}}
                     />
+                    </div>
                 </div>
 
                 <Drawer

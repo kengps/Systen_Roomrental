@@ -21,7 +21,11 @@ import { QueryParamProvider } from 'use-query-params';
 import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6';
 import { ToastContainer } from 'react-toastify';
 import { StoreContextProvider } from './pages/admin/StepperForm/StoreContextProvider .jsx'
+import { initTheme } from './theme/themeEngine'
 
+
+// ธีมสีที่เลือกไว้ในเครื่องนี้ (ค่าเริ่มต้น = แบบเดิม ไม่ทำอะไร)
+initTheme();
 
 // ✅ ไม่ต้องใช้ useState
 const queryClient = new QueryClient();
