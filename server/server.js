@@ -1,4 +1,16 @@
 require('dotenv').config();
+
+// DNS สำหรับ mongodb+srv:// — Node 22+ บน Windows บางเครื่อง querySrv ล้ม (ECONNREFUSED)
+// ตั้ง DNS_SERVERS=8.8.8.8,1.1.1.1 ใน .env เพื่อใช้ DNS ที่กำหนดแทนของเครื่อง
+if (process.env.DNS_SERVERS) {
+    const dns = require('dns');
+    const servers = process.env.DNS_SERVERS.split(',').map((s) => s.trim()).filter(Boolean);
+    if (servers.length) {
+        dns.setServers(servers);
+        console.log(`🌐 DNS servers: ${servers.join(', ')}`);
+    }
+}
+
 const express = require('express');
 //const cors = require('cors');
 const morgan = require('morgan');
