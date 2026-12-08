@@ -78,10 +78,10 @@ const ApartmentSchema = new Schema(
             enabled: { type: Boolean, default: false },
             feePolicy: { type: String, enum: ['owner', 'tenant'], default: 'owner' }, // ใครจ่ายค่าธรรมเนียม
         },
-        // สัญญาเช่า: ครบกำหนดแล้วต่ออัตโนมัติ (ค่าเริ่มต้น) หรือเจ้าของต้องกดต่อเอง
+        // สัญญาเช่า: ครบระยะแล้ว continue = สัญญาเดิมมีผลต่อเนื่อง ย้ายออกได้ทุกเมื่อ (ค่าเริ่มต้น)
+        //                         renew    = ต้องต่อสัญญาฉบับใหม่
         contractSettings: {
-            autoRenew: { type: Boolean, default: true },
-            renewMonths: { type: Number, min: 1, max: 120 }, // ว่าง = เท่าระยะสัญญาเดิม
+            afterEnd: { type: String, enum: ['continue', 'renew'], default: 'continue' },
         },
         // แจ้งเตือนทาง Telegram (ค่าเริ่มต้นดู adapters/services/telegramNotify.js DEFAULT_SETTINGS)
         notifySettings: {

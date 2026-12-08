@@ -54,7 +54,7 @@ exports.createContract = handleRequestError(async (c) => {
     } catch (e) { return fail(c, e); }
 });
 
-/** GET/PUT /contract-settings?apartmentId= — ครบกำหนดแล้วต่ออัตโนมัติ หรือต้องต่อเอง */
+/** GET/PUT /contract-settings?apartmentId= — ครบระยะแล้วสัญญาต่อเนื่อง หรือต้องต่อฉบับใหม่ */
 exports.getContractSettings = handleRequestError(async (c) => {
     const { apartmentId } = c.req.query();
     if (!apartmentId) return sendResponseHono(c, 400, 'ต้องระบุ apartmentId');
@@ -68,8 +68,6 @@ exports.updateContractSettings = handleRequestError(async (c) => {
         if (!b.apartmentId) return sendResponseHono(c, 400, 'ต้องระบุ apartmentId');
         const saved = await svc.saveSettings(b.apartmentId, b);
         await log('contractSettings', me, { apartmentId: b.apartmentId, ...saved });
-        // เปลี่ยนเป็นต่ออัตโนมัติ → ต่อสัญญาที่เลยกำหนดให้ทันที
-        const r = saved.autoRenew ? await svc.autoRenewDue(b.apartmentId) : { renewed: 0 };
-        return sendResponseHono(c, 200, r.renewed ? `บันทึกแล้ว · ต่อสัญญาที่ครบกำหนดให้ ${r.renewed} ฉบับ` : 'บันทึกแล้ว', saved);
+        return sendResponseHono(c, 200, 'บันทึกแล้ว', saved);
     } catch (e) { return fail(c, e); }
 });

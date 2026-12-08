@@ -32,7 +32,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "
 
 const STATE = {
     active: { color: "green", label: "ใช้งานอยู่" },
-    expiring: { color: "orange", label: "ใกล้หมด" },
+    expiring: { color: "orange", label: "ใกล้ครบกำหนด" },
+    continuing: { color: "geekblue", label: "ต่อเนื่อง (ครบระยะแล้ว)" },
     expired: { color: "red", label: "หมดอายุ (ยังไม่ต่อ)" },
     renewed: { color: "blue", label: "ต่อสัญญาแล้ว" },
     ended: { color: "default", label: "สิ้นสุดแล้ว" },
@@ -80,6 +81,9 @@ ${c.renewedFrom ? ` (ต่อจากสัญญาเลขที่ ${esc(c
   <tr><td>ค่าเช่ารายเดือน</td><td>${esc(baht(c.monthlyRent))} บาท</td></tr>
   <tr><td>เงินประกัน / มัดจำ</td><td>${esc(baht(c.deposit))} บาท</td></tr>
 </table>
+<p>${c.afterEnd === "renew"
+        ? "เมื่อครบกำหนดตามสัญญานี้ หากประสงค์จะเช่าต่อ คู่สัญญาจะทำสัญญาฉบับใหม่"
+        : "เมื่อครบกำหนดตามสัญญานี้ สัญญานี้มีผลต่อเนื่องไปเป็นรายเดือนตามเงื่อนไขเดิม จนกว่าฝ่ายใดฝ่ายหนึ่งจะบอกเลิก โดยผู้เช่าย้ายออกได้โดยไม่ถือว่าผิดสัญญา"}</p>
 ${c.terms ? `<p><b>ข้อตกลงและเงื่อนไข</b></p><div class="terms">${esc(c.terms)}</div>` : ""}
 ${c.remarks ? `<p><b>หมายเหตุ</b> ${esc(c.remarks)}</p>` : ""}
 <p>คู่สัญญาทั้งสองฝ่ายได้อ่านและเข้าใจข้อความในสัญญานี้โดยตลอดแล้ว จึงลงลายมือชื่อไว้เป็นสำคัญ</p>
@@ -119,10 +123,9 @@ export default function RentalContractPage() {
     });
     const [draft, setDraft] = useState(null);
     const settings = draft || settingsQ.data;
-    const settingsDirty = !!draft && settingsQ.data
-        && (draft.autoRenew !== settingsQ.data.autoRenew || (draft.renewMonths || null) !== (settingsQ.data.renewMonths || null));
+    const settingsDirty = !!draft && settingsQ.data && draft.afterEnd !== settingsQ.data.afterEnd;
     const saveSettings = useMutation({
-        mutationFn: () => saveContractSettings({ apartmentId: currentApartmentId, autoRenew: draft.autoRenew, renewMonths: draft.renewMonths || null }),
+        mutationFn: () => saveContractSettings({ apartmentId: currentApartmentId, afterEnd: draft.afterEnd }),
         onSuccess: (r) => {
             toast.success(r?.message || "บันทึกแล้ว");
             setDraft(null);
@@ -137,7 +140,7 @@ export default function RentalContractPage() {
         const s = q.trim().toLowerCase();
         return all
             .filter((c) => (state === "all" ? true
-                : state === "current" ? ["active", "expiring", "expired"].includes(c.state)
+                : state === "current" ? ["active", "expiring", "expired", "continuing"].includes(c.state)
                     : state === "closed" ? ["renewed", "ended", "cancelled"].includes(c.state)
                         : c.state === state))
             .filter((c) => !s || `${c.contractNumber} ${tenantName(c)} ${c.snapshot?.roomNumber || c.room?.roomNumber || ""}`.toLowerCase().includes(s));
@@ -193,14 +196,15 @@ export default function RentalContractPage() {
     };
 
     const columns = [
-        { title: "เลขที่สัญญา", dataIndex: "contractNumber", width: 150, render: (v, c) => <span>{v}{c.backfilled && <Tooltip title={c.remarks || "สร้างจากข้อมูลผู้เช่าเดิม"}><Tag style={{ marginLeft: 6 }}>ย้อนหลัง</Tag></Tooltip>}{c.autoRenewed && <Tooltip title={c.remarks || "ระบบต่อให้อัตโนมัติ"}><Tag color="cyan" style={{ marginLeft: 6 }}>ต่ออัตโนมัติ</Tag></Tooltip>}</span> },
+        { title: "เลขที่สัญญา", dataIndex: "contractNumber", width: 150, render: (v, c) => <span>{v}{c.backfilled && <Tooltip title={c.remarks || "สร้างจากข้อมูลผู้เช่าเดิม"}><Tag style={{ marginLeft: 6 }}>ย้อนหลัง</Tag></Tooltip>}</span> },
         { title: "ห้อง", key: "room", width: 80, render: (_, c) => c.snapshot?.roomNumber || c.room?.roomNumber || "-" },
         { title: "ผู้เช่า", key: "tenant", render: (_, c) => tenantName(c) },
         { title: "เริ่ม", dataIndex: "startDate", width: 110, render: thDate },
         { title: "สิ้นสุด", dataIndex: "endDate", width: 110, render: thDate },
         {
             title: "เหลือ", key: "left", width: 90, align: "right",
-            render: (_, c) => (["active", "expiring", "expired"].includes(c.state)
+            render: (_, c) => (c.state === "continuing" ? <span style={{ color: "#4F46E5" }}>ครบแล้ว</span>
+                : ["active", "expiring", "expired"].includes(c.state)
                 ? <span style={{ color: c.daysLeft < 0 ? "#DC2626" : c.daysLeft <= 30 ? "#D97706" : undefined }}>
                     {c.daysLeft < 0 ? `เกิน ${-c.daysLeft} วัน` : `${c.daysLeft} วัน`}
                 </span>
@@ -228,9 +232,11 @@ export default function RentalContractPage() {
     ];
 
     const tabs = [
-        { value: "current", label: `ใช้งานอยู่ (${(counts.active || 0) + (counts.expiring || 0) + (counts.expired || 0)})` },
-        { value: "expiring", label: `ใกล้หมด ≤30 วัน (${counts.expiring || 0})` },
-        { value: "expired", label: `หมดอายุ (${counts.expired || 0})` },
+        { value: "current", label: `ใช้งานอยู่ (${(counts.active || 0) + (counts.expiring || 0) + (counts.expired || 0) + (counts.continuing || 0)})` },
+        { value: "expiring", label: `ใกล้ครบกำหนด ≤30 วัน (${counts.expiring || 0})` },
+        ...(settings?.afterEnd === "renew" || counts.expired
+            ? [{ value: "expired", label: `หมดอายุ (${counts.expired || 0})` }]
+            : [{ value: "continuing", label: `ต่อเนื่อง (${counts.continuing || 0})` }]),
         { value: "closed", label: `ปิดแล้ว (${(counts.renewed || 0) + (counts.ended || 0) + (counts.cancelled || 0)})` },
         { value: "all", label: `ทั้งหมด (${counts.all || 0})` },
     ];
@@ -240,31 +246,22 @@ export default function RentalContractPage() {
             <PageHeader
                 icon={<FileDoneOutlined />}
                 title="สัญญาเช่า"
-                subtitle="สัญญาเปิดอัตโนมัติเมื่อเพิ่มผู้เช่า ตั้งได้ว่าครบกำหนดแล้วต่ออัตโนมัติหรือต้องต่อเอง พิมพ์ และติดตามสัญญาที่ใกล้หมด"
+                subtitle="สัญญาเปิดอัตโนมัติเมื่อเพิ่มผู้เช่า ตั้งได้ว่าครบระยะแล้วสัญญาต่อเนื่องหรือต้องทำฉบับใหม่ พิมพ์ และติดตามสัญญา"
             />
             {!currentApartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
                 <>
-                <Card size="small" style={{ marginBottom: 16 }} title="เมื่อสัญญาครบกำหนด">
+                <Card size="small" style={{ marginBottom: 16 }} title="เมื่อครบระยะสัญญา">
                     {settings ? (
                         <Space wrap size={16} align="center" style={{ width: "100%" }}>
-                            <Radio.Group value={settings.autoRenew} onChange={(e) => setDraft({ ...settings, autoRenew: e.target.value })}>
-                                <Radio value={true}>ต่อสัญญาอัตโนมัติ</Radio>
-                                <Radio value={false}>เจ้าของต้องกดต่อเอง</Radio>
+                            <Radio.Group value={settings.afterEnd} onChange={(e) => setDraft({ afterEnd: e.target.value })}>
+                                <Radio value="continue">สัญญาเดิมมีผลต่อเนื่อง ย้ายออกได้ทุกเมื่อ</Radio>
+                                <Radio value="renew">ต้องต่อสัญญาฉบับใหม่</Radio>
                             </Radio.Group>
-                            {settings.autoRenew && (
-                                <Space size={8} align="center">
-                                    <span>ต่อครั้งละ</span>
-                                    <InputNumber min={1} max={120} placeholder="เท่าเดิม" style={{ width: 110 }}
-                                        value={settings.renewMonths || null}
-                                        onChange={(v) => setDraft({ ...settings, renewMonths: v || null })} />
-                                    <span>เดือน</span>
-                                </Space>
-                            )}
                             <Button type="primary" disabled={!settingsDirty} loading={saveSettings.isPending} onClick={() => saveSettings.mutate()}>บันทึก</Button>
                             <span style={{ color: "#5B6478", fontSize: 13 }}>
-                                {settings.autoRenew
-                                    ? "ครบกำหนดแล้วระบบต่อให้วันถัดไป ใช้ค่าเช่าปัจจุบันของห้อง และแจ้งเจ้าของกับผู้เช่า (ไม่ต่อถ้าผู้เช่าย้ายออกแล้ว)"
-                                    : "สัญญาที่ครบกำหนดจะอยู่ในแท็บ หมดอายุ จนกว่าจะกดต่อสัญญาหรือสิ้นสุดสัญญา"}
+                                {settings.afterEnd === "continue"
+                                    ? "ครบระยะแล้วไม่ต้องทำสัญญาใหม่ สถานะเป็น ต่อเนื่อง ผู้เช่าอยู่ต่อหรือย้ายออกเมื่อไหร่ก็ได้ (ระยะสัญญาใช้เป็นระยะเช่าขั้นต่ำ)"
+                                    : "สัญญาที่ครบกำหนดจะอยู่ในแท็บ หมดอายุ จนกว่าจะกดต่อสัญญาหรือสิ้นสุดสัญญา และเตือนผู้เช่าล่วงหน้า 30 / 7 วัน"}
                             </span>
                         </Space>
                     ) : <span style={{ color: "#5B6478" }}>กำลังโหลด…</span>}
