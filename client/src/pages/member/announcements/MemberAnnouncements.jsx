@@ -19,7 +19,7 @@ const thDate = (d) => {
 };
 
 const css = `
-.an-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; font-family: ${FONT}; color: ${C.ink}; }
+.an-wrap { width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: ${FONT}; color: ${C.ink}; }
 .an-title { margin: 0; font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .an-card { background: #fff; border: 1px solid ${C.line}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
 .an-card h2 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; word-break: break-word; }

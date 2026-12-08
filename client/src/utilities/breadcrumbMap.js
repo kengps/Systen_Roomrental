@@ -61,6 +61,20 @@ export const titleBreadcrumbMap = {
   'option4': 'ตัวเลือก 4',
   'options': 'ตัวเลือก',
 
+  // หน้าที่เพิ่มภายหลัง
+  'announcements': 'ประกาศ',
+  'repairs': 'แจ้งซ่อม',
+  'roomHistory': 'ประวัติห้อง',
+  'subscription': 'แพ็กเกจ',
+  'subscriptions': 'แพ็กเกจลูกค้า',
+  'notifications': 'แจ้งเตือน',
+  'paymentMethods': 'วิธีรับชำระเงิน',
+  'paymentGateway': 'วิธีรับชำระเงิน',
+  'meterImport': 'นำเข้าเลขมิเตอร์',
+  'billIntegrity': 'ตรวจความถูกต้องของบิล',
+  'trials': 'หอทดลองใช้',
+  'leaseAgreement': 'สัญญาเช่า',
+
   // Member Routes
   'member': 'สมาชิก',
   'members': 'สมาชิก',

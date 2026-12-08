@@ -16,7 +16,7 @@ import {
 const { Text, Title } = Typography;
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const css = `
-.mr-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; font-family: ${FONT}; }
+.mr-wrap { width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: ${FONT}; }
 .mr-card { background: #fff; border: 1px solid #E6E8F0; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
   cursor: pointer; text-align: left; width: 100%; font: inherit; color: inherit; }
 .mr-card:hover { border-color: #C7CCF5; }

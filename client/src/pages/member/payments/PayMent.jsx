@@ -119,7 +119,7 @@ const PM = {
 const PM_FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const PM_THEME = { token: { colorPrimary: PM.primary, borderRadius: 12, fontFamily: PM_FONT, controlHeight: 44 } };
 const PM_CSS = `
-.pm-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; font-family: ${PM_FONT}; color: ${PM.ink}; }
+.pm-wrap { width: 100%; display: flex; flex-direction: column; gap: 16px; font-family: ${PM_FONT}; color: ${PM.ink}; }
 .pm-banner { background: ${PM.ink}; border-radius: 20px; padding: 24px 28px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 .pm-banner-icon { width: 52px; height: 52px; border-radius: 14px; background: ${PM.raised}; color: #A5B4FC; font-size: 24px; display: flex; align-items: center; justify-content: center; flex: none; }
 .pm-banner-title { margin: 0; font-size: 26px; font-weight: 700; color: #fff; line-height: 1.3; }

@@ -39,7 +39,7 @@ const METHOD = { transfer: 'โอนเงิน', cash: 'เงินสด', 
 const num = (n) => (Number(n) || 0).toLocaleString('th-TH');
 
 const css = `
-.hs-wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; font-family: ${FONT}; color: ${C.ink}; }
+.hs-wrap { width: 100%; display: flex; flex-direction: column; gap: 16px; font-family: ${FONT}; color: ${C.ink}; }
 .hs-banner { background: ${C.ink}; border-radius: 20px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
 .hs-banner-icon { width: 52px; height: 52px; border-radius: 14px; background: ${C.raised}; color: #A5B4FC; font-size: 24px;
   display: flex; align-items: center; justify-content: center; flex: none; }
