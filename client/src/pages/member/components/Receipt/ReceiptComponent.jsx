@@ -1,3 +1,4 @@
+import { receiptTotals } from './receiptTotals';
 import React from 'react';
 import dayjs from 'dayjs';
 import { PrinterOutlined, DownloadOutlined, FileTextOutlined } from '@ant-design/icons';
@@ -117,9 +118,25 @@ const ReceiptComponent = ({ bill, onPrint, onDownload }) => {
                         </div>
                     )}
                     <div className="total-row final">
-                        <span>รวมทั้งหมด:</span>
-                        <span>{formatCurrency(bill.paidAmount || bill.totalAmount)}</span>
+                        <span>ยอดรวมทั้งหมด:</span>
+                        <span>{formatCurrency(receiptTotals(bill).due)}</span>
                     </div>
+                    <div className="total-row">
+                        <span>ชำระแล้ว:</span>
+                        <span>{formatCurrency(receiptTotals(bill).paid)}</span>
+                    </div>
+                    {receiptTotals(bill).excess > 0 && (
+                        <div className="total-row" style={{ color: '#15803D', fontWeight: 600 }}>
+                            <span>ส่วนเกิน (ชำระเกิน):</span>
+                            <span>{formatCurrency(receiptTotals(bill).excess)}</span>
+                        </div>
+                    )}
+                    {receiptTotals(bill).remaining > 0 && (
+                        <div className="total-row" style={{ color: '#BE123C', fontWeight: 600 }}>
+                            <span>ค้างชำระ:</span>
+                            <span>{formatCurrency(receiptTotals(bill).remaining)}</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Footer */}

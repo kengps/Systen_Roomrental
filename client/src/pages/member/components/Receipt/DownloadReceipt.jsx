@@ -1,3 +1,4 @@
+import { receiptTotals } from './receiptTotals';
 import dayjs from 'dayjs';
 import { Alert, Button, Card, Col, Divider, Drawer, Flex, Image, message, Row, Space, Spin, Table, Tag, Typography } from 'antd';
 const formatCurrency = (amount) => {
@@ -25,6 +26,7 @@ const getThaiMonthName = (monthNumber) => {
 };
 // ฟังก์ชันสำหรับดาวน์โหลด PDF
 export const downloadReceipt = async (bill) => {
+    const t = receiptTotals(bill);
     try {
         // สร้าง HTML สำหรับ PDF (ไม่มี script auto-print)
         const receiptHtml = `
@@ -174,9 +176,25 @@ export const downloadReceipt = async (bill) => {
                             </div>
                         ` : ''}
                         <div class="total-row final">
-                            <span>รวมทั้งหมด:</span>
-                            <span>${formatCurrency(bill.paidAmount || bill.totalAmount)}</span>
+                            <span>ยอดรวมทั้งหมด:</span>
+                            <span>${formatCurrency(t.due)}</span>
                         </div>
+                        <div class="total-row">
+                            <span>ชำระแล้ว:</span>
+                            <span>${formatCurrency(t.paid)}</span>
+                        </div>
+                        ${t.excess > 0 ? `
+                            <div class="total-row" style="color:#15803D;font-weight:600">
+                                <span>ส่วนเกิน (ชำระเกิน):</span>
+                                <span>${formatCurrency(t.excess)}</span>
+                            </div>
+                        ` : ''}
+                        ${t.remaining > 0 ? `
+                            <div class="total-row" style="color:#BE123C;font-weight:600">
+                                <span>ค้างชำระ:</span>
+                                <span>${formatCurrency(t.remaining)}</span>
+                            </div>
+                        ` : ''}
                     </div>
 
                     <div class="footer">
