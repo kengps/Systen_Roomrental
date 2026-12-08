@@ -1,3 +1,4 @@
+import PageHeader from '../../../components/common/PageHeader';
 import { NotificationOutlined, PushpinFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, ConfigProvider, Empty, Skeleton } from 'antd';
@@ -37,7 +38,7 @@ export default function MemberAnnouncements() {
         <ConfigProvider theme={{ token: { fontFamily: FONT } }}>
             <style>{css}</style>
             <div className="an-wrap">
-                <h1 className="an-title"><NotificationOutlined style={{ color: C.primary }} aria-hidden="true" /> ประกาศจากหอพัก</h1>
+                <PageHeader icon={<NotificationOutlined />} title="ประกาศจากหอพัก" subtitle="ข่าวสารและประกาศจากเจ้าของหอ ดูย้อนหลังได้ทั้งหมด" style={{ marginBottom: 4 }} />
                 {isLoading ? <Skeleton active /> : error ? <Alert type="error" showIcon message={error.message} /> : items.length === 0 ? (
                     <div className="an-card"><Empty description="ยังไม่มีประกาศ" /></div>
                 ) : items.map((a) => {

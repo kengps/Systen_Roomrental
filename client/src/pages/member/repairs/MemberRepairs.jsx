@@ -1,3 +1,4 @@
+import PageHeader from '../../../components/common/PageHeader';
 import { CalendarOutlined, PlusOutlined, ToolOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -153,12 +154,13 @@ export default function MemberRepairs() {
         <ConfigProvider theme={{ token: { fontFamily: FONT, colorPrimary: '#4F46E5' } }}>
             <style>{css}</style>
             <div className="mr-wrap">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, display: 'flex', gap: 10, alignItems: 'center' }}>
-                        <ToolOutlined style={{ color: '#4F46E5' }} aria-hidden="true" /> แจ้งซ่อม
-                    </h1>
-                    <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => setCreating(true)}>แจ้งซ่อมใหม่</Button>
-                </div>
+                <PageHeader
+                    icon={<ToolOutlined />}
+                    title="แจ้งซ่อม"
+                    subtitle="แจ้งปัญหาในห้อง ติดตามสถานะ และคุยกับเจ้าของหอได้ที่นี่"
+                    style={{ marginBottom: 4 }}
+                    action={<Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => setCreating(true)}>แจ้งซ่อมใหม่</Button>}
+                />
                 {isLoading ? <Skeleton active /> : error ? <Alert type="error" showIcon message={error.message} /> : data.length === 0 ? (
                     <div className="mr-card" style={{ cursor: 'default' }}><Empty description="ยังไม่มีเรื่องแจ้งซ่อม" /></div>
                 ) : data.map((r) => (
