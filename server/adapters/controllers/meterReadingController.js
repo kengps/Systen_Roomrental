@@ -15,6 +15,11 @@ exports.listMeterReadings = handleRequestError(async (c) => {
 exports.saveMeterReadings = handleRequestError(async (c) => {
     const { apartmentId, month, year, source, rows } = await c.req.json();
     if (!apartmentId) return sendResponseHono(c, 400, 'ต้องระบุ apartmentId');
+    if (source === 'excel') {
+        const sub = require('../services/subscription');
+        const owner = await sub.ownerForApartment(apartmentId);
+        if (!sub.hasFeature(owner, 'meterImport')) return sendResponseHono(c, 403, sub.featureMessage(owner, 'meterImport'));
+    }
     const me = c.get('user')?.id || '';
     const result = await saveForPeriod(apartmentId, { month, year }, rows, { source: ['excel', 'image', 'manual'].includes(source) ? source : 'manual', by: me });
     await SubmitLogs({ ipAddress: '', action: 'saveMeterReadings', actor: me, details: { apartmentId, month, year, source, saved: result.saved, errors: result.errors.length } }).catch(() => {});

@@ -402,6 +402,14 @@ const createMyApartment = handleRequestError(async (c) => {
         ownerId = accountId;
     }
 
+    // โควตาจำนวนหอตามแพ็กเกจ
+    {
+        const sub = require('../services/subscription');
+        const {loadAccount} = require('../../frameworks/webserver/middleware/scope');
+        const owner = await sub.ownerForAccount(await loadAccount(c));
+        await sub.assertLimit(owner, 'apartments', 1);
+    }
+
     const data = await createApartment({
         profileId: ownerId,
         ...apartmentFields

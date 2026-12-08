@@ -4,6 +4,7 @@ import { Alert, Button, ConfigProvider, Skeleton, Tag, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../../components/common/PageHeader';
+import PlanLock from '../../../components/subscription/PlanLock';
 import { getPaymentMethods, updatePaymentMethods, METHOD_LABEL } from '../../../service/api/paymentGateway.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 
@@ -136,6 +137,7 @@ export default function PaymentMethodsPage() {
                             })}
                         </div>
 
+                        {mode === 'auto' && <div style={{ marginTop: 16 }}><PlanLock feature="slipAutoCheck" compact /></div>}
                         {mode === 'auto' && data.banks.readyForAuto === 0 && (
                             <Alert style={{ marginTop: 16 }} type="warning" showIcon
                                 message="ยังไม่มีบัญชีที่กรอก API Key และ Branch ID ของ SlipOK"

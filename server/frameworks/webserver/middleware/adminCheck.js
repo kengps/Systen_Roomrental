@@ -3,7 +3,8 @@ const adminUser = require("../../database/mongoDB/models/adminModel");
 const profile = require("../../database/mongoDB/models/profile");
 const memberUser = require("../../database/mongoDB/models/userModel");
 const { sendResponse, sendResponseHono } = require("../utils/responseMessage");
-const { ownerOf, trialStatus } = require("../../../adapters/services/trial");
+const { ownerOf } = require("../../../adapters/services/trial");
+const { statusOf } = require("../../../adapters/services/subscription");
 
 
 
@@ -41,11 +42,15 @@ exports.adminCheck = async (c, next) => {
             return sendResponseHono(c, 403, "Role access denied");
         }
 
-        // ทดลองใช้หมดอายุ → ดูได้อย่างเดียว (ปฏิเสธทุกคำสั่งที่เปลี่ยนข้อมูล)
-        if (dbName !== "Developer" && c.req.method !== "GET" && c.req.method !== "HEAD") {
+        // ทดลองใช้/แพ็กเกจหมดอายุ (เลยช่วงผ่อนผัน) → ดูได้อย่างเดียว (ปฏิเสธทุกคำสั่งที่เปลี่ยนข้อมูล)
+        // ยกเว้นการซื้อ/ต่อแพ็กเกจเอง
+        if (dbName !== "Developer" && c.req.method !== "GET" && c.req.method !== "HEAD" && !c.req.path.includes('/subscription/')) {
             const owner = await ownerOf(user);
-            if (trialStatus(owner).expired) {
-                return sendResponseHono(c, 403, "หมดระยะทดลองใช้แล้ว ดูข้อมูลได้อย่างเดียว กรุณาติดต่อเพื่อซื้อแพ็กเกจ");
+            const st = statusOf(owner);
+            if (st.readOnly) {
+                return sendResponseHono(c, 403, st.plan === 'trial'
+                    ? "หมดระยะทดลองใช้แล้ว ดูข้อมูลได้อย่างเดียว กรุณาซื้อแพ็กเกจที่เมนู แพ็กเกจ"
+                    : "แพ็กเกจหมดอายุแล้ว ดูข้อมูลได้อย่างเดียว กรุณาต่ออายุที่เมนู แพ็กเกจ");
             }
         }
 

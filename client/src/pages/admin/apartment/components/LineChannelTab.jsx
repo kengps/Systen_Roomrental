@@ -1,3 +1,4 @@
+import PlanLock from '../../../../components/subscription/PlanLock';
 import { CheckCircleFilled, DeleteOutlined, LinkOutlined, SaveOutlined, WarningFilled } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Avatar, Button, Card, Form, Input, Popconfirm, Progress, Skeleton, Space, Steps, Typography, message } from 'antd';
@@ -75,6 +76,7 @@ export default function LineChannelTab({ apartmentId }) {
 
     return (
         <Space direction="vertical" size={16} style={{ width: '100%', maxWidth: 820 }}>
+            <PlanLock feature="lineOA" />
             {connected ? (
                 <Card size="small">
                     <Space align="start" size={16} wrap style={{ width: '100%', justifyContent: 'space-between' }}>

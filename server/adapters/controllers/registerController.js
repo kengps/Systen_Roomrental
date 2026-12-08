@@ -303,6 +303,12 @@ exports.createManagedUser = async (c) => {
         // ไม่สามารถสร้างบทบาทเดียวกันหรือสูงกว่าตัวเอง
         await canCreateRole({name: currentRoleName}, roleName);
 
+        // โควตาบัญชีพนักงานตามแพ็กเกจ
+        if (roleName === 'Admin') {
+            const sub = require('../services/subscription');
+            await sub.assertLimit(await sub.ownerForAccount(me), 'staff', 1);
+        }
+
         await ensureUsernameUnique(username);
 
         const hashedPassword = await hashPassword(password, confirmPassword || password);

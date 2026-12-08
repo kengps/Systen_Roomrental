@@ -105,6 +105,10 @@ const CreateRoom = () => {
             console.log(`⩇⩇:⩇⩇🚨 ~ response :`, response);
 
             const data = await response.json();
+            if (data?.success === false || Number(data?.status) >= 400) {
+                toast.error(data.message || 'สร้างห้องไม่สำเร็จ');
+                return;
+            }
             toast.success(data.message)
 
             setTimeout(() => {

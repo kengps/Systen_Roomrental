@@ -34,6 +34,8 @@ const MemberAnnouncements = React.lazy(() => import("./pages/member/announcement
 const BillIntegrityPage = React.lazy(() => import("./pages/admin/system/BillIntegrityPage"));
 const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
 const RoomHistoryPage = React.lazy(() => import("./pages/admin/apartment/RoomHistoryPage"));
+const SubscriptionPage = React.lazy(() => import("./pages/admin/apartment/SubscriptionPage"));
+const SubscriptionsAdminPage = React.lazy(() => import("./pages/admin/system/SubscriptionsAdminPage"));
 const PaymentMethodsPage = React.lazy(() => import("./pages/admin/apartment/PaymentMethodsPage"));
 const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
 const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
@@ -86,6 +88,8 @@ const adminRouteConfig = [
     { path: 'meterImport', title: 'meterImport', element: withHub('meterRead', MeterImportPage) },
     { path: 'trials', title: 'trials', element: TrialsPage },
     { path: 'billIntegrity', title: 'billIntegrity', element: BillIntegrityPage },
+    { path: 'subscription', title: 'subscription', element: SubscriptionPage },
+    { path: 'subscriptions', title: 'subscriptions', element: SubscriptionsAdminPage },
     { path: 'notifications', title: 'notifications', element: withHub('notify', NotificationsPage) },
     { path: 'announcements', title: 'announcements', element: AnnouncementsPage },
     { path: 'repairs', title: 'repairs', element: RepairsPage },

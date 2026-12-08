@@ -149,14 +149,14 @@ appApartment.get('/my-announcements', auth, myAnnouncements);
 appApartment.get('/payment-methods', auth, adminCheck, scope, getPaymentMethods);
 appApartment.put('/payment-methods', auth, adminCheck, scope, updatePaymentMethods);
 appApartment.get('/payment-gateway', auth, adminCheck, scope, getGatewaySettings);
-appApartment.put('/payment-gateway', auth, adminCheck, scope, updateGatewaySettings);
+appApartment.put('/payment-gateway', auth, adminCheck, scope, require('../../../adapters/services/subscription').requireFeature('paymentGateway'), updateGatewaySettings);
 appApartment.get('/my-payment-gateway', auth, myGatewayStatus);
 appApartment.post('/bills/:billId/checkout', auth, createCheckout);
 appApartment.post('/webhooks/payment/:provider', gatewayWebhook);
 
 // LINE OA ของหอ
 appApartment.get('/line-channel', auth, adminCheck, scope, getLineChannel);
-appApartment.put('/line-channel', auth, adminCheck, scope, saveLineChannel);
+appApartment.put('/line-channel', auth, adminCheck, scope, require('../../../adapters/services/subscription').requireFeature('lineOA'), saveLineChannel);
 appApartment.delete('/line-channel', auth, adminCheck, scope, deleteLineChannel);
 appApartment.get('/line-channel/quota', auth, adminCheck, scope, lineQuota);
 // webhook ที่ LINE เรียก (สาธารณะ ตรวจลายเซ็นในตัว)

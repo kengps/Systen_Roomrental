@@ -29,7 +29,7 @@ async function ownerOf(account) {
     if (role === 'Owner') return account;
     const ownerId = (Array.isArray(account.lineage) && account.lineage[0]) || account.parent;
     if (!ownerId) return null;
-    return Profile.findById(ownerId).select('plan trialEndsAt role').lean();
+    return Profile.findById(ownerId).select('plan trialEndsAt planEndsAt planCycle role username').lean();
 }
 
 const trialEndFrom = (from = new Date(), days = TRIAL_DAYS) => new Date(new Date(from).getTime() + days * DAY_MS);

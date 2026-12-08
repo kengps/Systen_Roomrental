@@ -90,6 +90,11 @@ exports.updatePaymentMethods = async (c) => {
     if (!apartmentId || !mongoose.isValidObjectId(apartmentId)) return sendResponseHono(c, 400, 'apartmentId is required')
     if (body.slipCheckMode === 'gateway') return sendResponseHono(c, 503, gateway.NOT_OPEN_MESSAGE)
     if (!['auto', 'manual'].includes(body.slipCheckMode)) return sendResponseHono(c, 400, 'วิธีตรวจสลิปไม่ถูกต้อง')
+    if (body.slipCheckMode === 'auto') {
+        const sub = require('../services/subscription')
+        const owner = await sub.ownerForApartment(apartmentId)
+        if (!sub.hasFeature(owner, 'slipAutoCheck')) return sendResponseHono(c, 403, sub.featureMessage(owner, 'slipAutoCheck'))
+    }
     await mongoose.model('Apartment').updateOne({ _id: apartmentId }, { $set: { isSlipCheckEnabled: body.slipCheckMode === 'auto' } })
     return ok(c, await methodsView(apartmentId))
 }

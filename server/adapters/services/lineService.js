@@ -35,7 +35,9 @@ async function channelFor(apartmentId) {
     const key = String(apartmentId)
     const hit = cache.get(key)
     if (hit && Date.now() - hit.at < 60_000) return hit.ch
-    const ch = await LineChannel.findOne({ apartmentId, enabled: { $ne: false } }).lean()
+    let ch = await LineChannel.findOne({ apartmentId, enabled: { $ne: false } }).lean()
+    // แพ็กเกจไม่มี LINE OA → ไม่ส่ง/ไม่รับข้อความ (ข้อมูลช่องยังเก็บไว้ อัปเกรดแล้วใช้ต่อได้ทันที)
+    if (ch && !(await require('./subscription').apartmentHasFeature(apartmentId, 'lineOA').catch(() => true))) ch = null
     cache.set(key, { ch, at: Date.now() })
     return ch
 }

@@ -16,6 +16,16 @@ appRegister.get('/trial-status', auth, myTrialStatus)
 appRegister.get('/trials', auth, developerOnly, listTrials)
 appRegister.patch('/trials/:id', auth, developerOnly, updateTrial)
 
+// แพ็กเกจ (subscription)
+const subCtl = require('../../../adapters/controllers/subscriptionController');
+appRegister.get('/subscription', auth, subCtl.mySubscription)
+appRegister.post('/subscription/orders', auth, adminCheck, subCtl.createOrder)
+appRegister.post('/subscription/orders/:id/cancel', auth, adminCheck, subCtl.cancelOrder)
+appRegister.get('/subscription/admin/owners', auth, developerOnly, subCtl.listOwners)
+appRegister.get('/subscription/admin/orders', auth, developerOnly, subCtl.listOrders)
+appRegister.post('/subscription/admin/orders/:id/:action', auth, developerOnly, subCtl.reviewOrder)
+appRegister.patch('/subscription/admin/owners/:id', auth, developerOnly, subCtl.setOwnerPlan)
+
 
 appRegister.post('/register', registerGuard, Registers)
 

@@ -40,11 +40,15 @@ const Profile = mongoose.Schema({
     },
     // ทดลองใช้ (เฉพาะบัญชีเจ้าของที่สมัครเอง): plan 'trial' + วันหมดอายุ
     // ไม่มี plan = บัญชีเดิม/ลูกค้าจริง ใช้งานได้ปกติ
+    // แพ็กเกจ: trial = ทดลองใช้, basic/standard/pro = จ่ายเงิน (ดู config/plans.js)
+    // ไม่มี plan หรือ 'paid'/'legacy' = ลูกค้าเดิม ใช้ได้ไม่จำกัด
     plan: {
         type: String,
-        enum: ['trial', 'paid'],
+        enum: ['trial', 'paid', 'basic', 'standard', 'pro', 'legacy'],
     },
     trialEndsAt: Date,
+    planEndsAt: Date,
+    planCycle: { type: String, enum: ['monthly', 'yearly'] },
     signupInfo: {
         name: String,
         phone: String,

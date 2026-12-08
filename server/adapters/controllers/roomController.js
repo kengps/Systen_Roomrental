@@ -48,6 +48,14 @@ const createRoom = handleRequestError(async (c) => {
             });
         }
 
+        // โควตาจำนวนห้องตามแพ็กเกจ (รวมทุกหอ)
+        {
+            const sub = require('../services/subscription');
+            const {loadAccount} = require('../../frameworks/webserver/middleware/scope');
+            const owner = await sub.ownerForAccount(await loadAccount(c));
+            await sub.assertLimit(owner, 'rooms', newRooms.length);
+        }
+
         const roomResult = await Room.insertMany(newRooms.map(room => ({
             owner: profileId,
             apartmentId: apartmentId || null,
@@ -61,6 +69,9 @@ const createRoom = handleRequestError(async (c) => {
     } catch (error) {
         console.log(`⩇⩇:⩇⩇🚨 file: roomController.js error :`, error);
 
+        if (error.code === 'PLAN_LIMIT') {
+            return c.json({success: false, status: 403, message: error.message, error: error.message});
+        }
         return c.json({
             success: false,
             message: "เกิดข้อผิดพลาดในการสร้างห้องเช่า",

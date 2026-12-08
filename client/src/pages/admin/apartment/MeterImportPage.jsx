@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { listMeterReadings, saveMeterReadings } from '../../../service/api/meterReadings';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import PageHeader from '../../../components/common/PageHeader';
+import PlanLock from '../../../components/subscription/PlanLock';
 
 dayjs.extend(buddhistEra);
 
@@ -309,6 +310,7 @@ export default function MeterImportPage() {
                         subtitle="อัปโหลดไฟล์ Excel เลขมิเตอร์ของทั้งหอ แล้วหน้าออกบิลจะเติมให้เอง"
                         style={{ marginBottom: 0 }}
                     />
+                    <PlanLock feature="meterImport" />
                     <section className="mi-card">
                         <p className="mi-sub">
                             1) ดาวน์โหลดไฟล์ Excel ของรอบ (มีเลขห้องและเลขเดิมให้แล้ว) → 2) กรอกช่อง "เลขใหม่" → 3) อัปโหลดกลับมา

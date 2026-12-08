@@ -61,6 +61,8 @@ async function autoVerifyPayment(payment) {
 
     const apt = await ApartmentSchemaModel.findById(bill.apartment).select('isSlipCheckEnabled owner').lean();
     if (!apt?.isSlipCheckEnabled) return { status: 'off', reasons: [] };
+    // แพ็กเกจไม่มีตรวจสลิปอัตโนมัติ → ส่งให้เจ้าของตรวจเอง
+    if (!(await require('./subscription').apartmentHasFeature(bill.apartment, 'slipAutoCheck').catch(() => true))) return { status: 'off', reasons: [] };
 
     const review = async (reasons, slip) => ({ ...(await record(payment, 'review', reasons, slip)), status: 'review' });
     // ปฏิเสธอัตโนมัติ: บิลกลับเป็น "ถูกปฏิเสธ" ผู้เช่าส่งสลิปใหม่ได้ (ค่าปรับเดินต่อ)

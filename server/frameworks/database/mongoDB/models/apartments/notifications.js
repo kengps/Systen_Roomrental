@@ -28,7 +28,8 @@ const NotificationSchema = new Schema({
             'repair_message',       // ข้อความในเรื่องแจ้งซ่อม
             'payment_reversed',     // เจ้าของหอยกเลิกการยืนยันการชำระ (ถึงผู้เช่า)
             'security_alert',       // บิลถูกแก้นอกระบบ ฯลฯ (ถึงเจ้าของหอ)
-            'contract_expiring'     // สัญญาเช่าใกล้หมด (ถึงเจ้าของหอและผู้เช่า)
+            'contract_expiring',    // สัญญาเช่าใกล้หมด (ถึงเจ้าของหอและผู้เช่า)
+            'subscription'          // แพ็กเกจ: อนุมัติ/ไม่ผ่าน/ใกล้หมด (ถึงเจ้าของหอ)
         ],
         required: true
     },

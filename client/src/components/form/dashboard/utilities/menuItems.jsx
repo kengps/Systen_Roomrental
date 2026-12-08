@@ -1,7 +1,7 @@
 import {
     BankOutlined, BellOutlined, CheckSquareOutlined, CreditCardOutlined, NotificationOutlined, DashboardOutlined, ExperimentOutlined, FileTextOutlined, HistoryOutlined,
     HomeOutlined, PlusSquareOutlined, ProfileOutlined, SendOutlined, SettingOutlined, TagsOutlined, TeamOutlined,
-    ThunderboltOutlined, ToolOutlined, UserOutlined, WalletOutlined,
+    ThunderboltOutlined, ToolOutlined, UserOutlined, WalletOutlined, CrownOutlined,
 } from '@ant-design/icons';
 import { hubSegments } from "../../../common/HubTabs.jsx";
 
@@ -39,6 +39,7 @@ export const menuItems = [
             { key: 'meters', icon: <ExperimentOutlined />, label: 'ค่าน้ำ-ไฟและบริการ', path: '/apartment/meters', match: hubSegments('rates') },
             { key: 'notifications', icon: <BellOutlined />, label: 'แจ้งเตือน', path: '/apartment/notifications', match: hubSegments('notify') },
             { key: 'users', icon: <UserOutlined />, label: 'จัดการผู้ใช้งาน', path: '/setting/manageUser' },
+            { key: 'subscription', icon: <CrownOutlined />, label: 'แพ็กเกจ', path: '/apartment/subscription' },
         ],
     },
 ];
@@ -49,6 +50,7 @@ export const developerMenuGroup = {
     children: [
         { key: 'trials', icon: <UserOutlined />, label: 'หอทดลองใช้', path: '/system/trials' },
         { key: 'billIntegrity', icon: <SettingOutlined />, label: 'ตรวจความถูกต้องของบิล', path: '/system/billIntegrity' },
+        { key: 'subscriptions', icon: <CrownOutlined />, label: 'แพ็กเกจลูกค้า', path: '/system/subscriptions' },
     ],
 };
 
