@@ -5,7 +5,8 @@ import React, {startTransition, useEffect, useMemo} from 'react';
 import {useLocation} from 'react-router-dom';
 import {useMobile} from '../../../../../contexts/MobileContext';
 import {findActiveItem, flattenMenu} from '../../utilities/menuItems';
-import {setManifestForRole, useInstallPrompt} from '../../../../../pwa';
+import {setManifestForRole} from '../../../../../pwa';
+import {useInstallApp} from '../../../../common/InstallAppGuide';
 
 const {Sider} = Layout;
 
@@ -205,11 +206,13 @@ const ApartmentSwitcher = ({apartments, currentApartmentId, onApartmentChange, o
 };
 
 // ปุ่ม "ติดตั้งแอป" (PWA) — แสดงเมื่อเบราว์เซอร์อนุญาตให้ติดตั้งเท่านั้น
-const InstallAppButton = ({collapsed}) => {
-    const {canInstall, install} = useInstallPrompt();
-    if (!canInstall) return null;
+const InstallAppButton = ({collapsed, mobile = false}) => {
+    // มือถือ: แสดงเสมอ (ถ้ายังไม่ได้ติดตั้ง) กดแล้วติดตั้งหรือบอกวิธี — คอม: แสดงเมื่อเบราว์เซอร์พร้อมติดตั้ง
+    const {show, onClick: install, modal, canInstall} = useInstallApp();
+    if (!(mobile ? show : canInstall)) return null;
     return (
         <div style={{padding: collapsed ? '0 12px 8px' : '0 16px 8px', flexShrink: 0}}>
+            {modal}
             <Tooltip title={collapsed ? 'ติดตั้งแอป' : ''} placement="right">
                 <Button
                     block
@@ -226,9 +229,11 @@ const InstallAppButton = ({collapsed}) => {
 };
 
 const TenantInstallIcon = () => {
-    const {canInstall, install} = useInstallPrompt();
-    if (!canInstall) return null;
+    const {show, onClick: install, modal} = useInstallApp();
+    if (!show) return null;
     return (
+        <>
+        {modal}
         <Button
             type="text"
             aria-label="ติดตั้งแอปลงเครื่อง"
@@ -237,6 +242,7 @@ const TenantInstallIcon = () => {
             className="as-icon-btn"
             style={{width: 44, height: 44, borderRadius: 12, color: C.primaryTint, border: `1px solid ${C.raised}`}}
         />
+        </>
     );
 };
 
@@ -466,7 +472,7 @@ const AppSidebar = ({
                                 setMobileMenuOpen(false);
                             }, false)}
                         </div>
-                        <InstallAppButton/>
+                        <InstallAppButton mobile/>
                         <ProfileRow
                             displayName={displayName}
                             username={userData.username}
