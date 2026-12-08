@@ -127,7 +127,10 @@ const LoginForm = ({ register, errors, handleSubmit, onSubmit, loadings, imgBg, 
                                 ลืมรหัสผ่าน? แจ้งผู้ดูแลหอพักให้รีเซ็ตให้
                             </p>
                             <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
-                                เจ้าของหอยังไม่มีบัญชี? <Link to="/signup">ทดลองใช้ฟรี 30 วัน</Link>
+                                เจ้าของหอยังไม่มีบัญชี?{' '}
+                                <Link to="/signup" style={{ color: '#4F46E5', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                                    ทดลองใช้ฟรี 30 วัน
+                                </Link>
                             </p>
                         </form>
                     </div>
