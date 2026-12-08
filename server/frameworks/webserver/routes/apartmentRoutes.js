@@ -169,7 +169,9 @@ appApartment.post('/my-repairs/:id/messages', auth, myRepairMessage);
 
 //*---------------------------สัญญาเช่า------------------------------*//
 require('../../database/mongoDB/models/apartments/contract');
-const {listContracts, getContract, renewContract, endContract, createContract} = require('../../../adapters/controllers/contractController');
+const {listContracts, getContract, renewContract, endContract, createContract, getContractSettings, updateContractSettings} = require('../../../adapters/controllers/contractController');
+appApartment.get('/contract-settings', auth, adminCheck, scope, getContractSettings);
+appApartment.put('/contract-settings', auth, adminCheck, scope, updateContractSettings);
 appApartment.get('/contracts', auth, adminCheck, scope, listContracts);
 appApartment.get('/contracts/:contractId', auth, adminCheck, scope, ownsDoc('Contract', 'contractId'), getContract);
 appApartment.post('/contracts/:contractId/renew', auth, adminCheck, scope, ownsDoc('Contract', 'contractId'), renewContract);

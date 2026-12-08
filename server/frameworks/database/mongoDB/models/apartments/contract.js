@@ -38,6 +38,7 @@ const contractSchema = new Schema({
     renewedTo: { type: Schema.Types.ObjectId, ref: 'Contract' },
     ended: { at: Date, reason: String, by: { type: Schema.Types.ObjectId, ref: 'Account' } },
     backfilled: { type: Boolean, default: false },
+    autoRenewed: { type: Boolean, default: false }, // ฉบับนี้ระบบต่อให้อัตโนมัติ
     createdBy: { type: Schema.Types.ObjectId, ref: 'Account' },
 }, { timestamps: true });
 

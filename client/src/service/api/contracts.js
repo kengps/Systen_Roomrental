@@ -43,3 +43,17 @@ export const createContract = async (tenantId, body) => {
         return unwrap(res, "สร้างสัญญาไม่สำเร็จ");
     } catch (e) { return asError(e, "สร้างสัญญาไม่สำเร็จ"); }
 };
+
+export const getContractSettings = async (apartmentId) => {
+    try {
+        const res = await axios.get(`${API()}/contract-settings`, { params: { apartmentId } });
+        return unwrap(res, "โหลดการตั้งค่าไม่สำเร็จ").result;
+    } catch (e) { return asError(e, "โหลดการตั้งค่าไม่สำเร็จ"); }
+};
+
+export const saveContractSettings = async (body) => {
+    try {
+        const res = await axios.put(`${API()}/contract-settings`, body);
+        return unwrap(res, "บันทึกไม่สำเร็จ");
+    } catch (e) { return asError(e, "บันทึกไม่สำเร็จ"); }
+};

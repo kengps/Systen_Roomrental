@@ -20,7 +20,7 @@ import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import PageHeader from "../../../components/common/PageHeader";
-import { createContract, endContract, getContract, listContracts, renewContract } from "../../../service/api/contracts";
+import { createContract, endContract, getContract, getContractSettings, listContracts, renewContract, saveContractSettings } from "../../../service/api/contracts";
 import persistMiddleware from "../../../service/zustand/middleware/persistMiddleware";
 
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -111,6 +111,26 @@ export default function RentalContractPage() {
         enabled: !!currentApartmentId,
     });
     const all = data?.list || [];
+
+    const settingsQ = useQuery({
+        queryKey: ["contract-settings", currentApartmentId],
+        queryFn: () => getContractSettings(currentApartmentId),
+        enabled: !!currentApartmentId,
+    });
+    const [draft, setDraft] = useState(null);
+    const settings = draft || settingsQ.data;
+    const settingsDirty = !!draft && settingsQ.data
+        && (draft.autoRenew !== settingsQ.data.autoRenew || (draft.renewMonths || null) !== (settingsQ.data.renewMonths || null));
+    const saveSettings = useMutation({
+        mutationFn: () => saveContractSettings({ apartmentId: currentApartmentId, autoRenew: draft.autoRenew, renewMonths: draft.renewMonths || null }),
+        onSuccess: (r) => {
+            toast.success(r?.message || "บันทึกแล้ว");
+            setDraft(null);
+            qc.invalidateQueries({ queryKey: ["contract-settings", currentApartmentId] });
+            qc.invalidateQueries({ queryKey: ["contracts", currentApartmentId] });
+        },
+        onError: (e) => toast.error(e.message),
+    });
     const counts = data?.counts || {};
 
     const list = useMemo(() => {
@@ -173,7 +193,7 @@ export default function RentalContractPage() {
     };
 
     const columns = [
-        { title: "เลขที่สัญญา", dataIndex: "contractNumber", width: 130, render: (v, c) => <span>{v}{c.backfilled && <Tooltip title="สร้างจากข้อมูลผู้เช่าเดิม"><Tag style={{ marginLeft: 6 }}>ย้อนหลัง</Tag></Tooltip>}</span> },
+        { title: "เลขที่สัญญา", dataIndex: "contractNumber", width: 150, render: (v, c) => <span>{v}{c.backfilled && <Tooltip title={c.remarks || "สร้างจากข้อมูลผู้เช่าเดิม"}><Tag style={{ marginLeft: 6 }}>ย้อนหลัง</Tag></Tooltip>}{c.autoRenewed && <Tooltip title={c.remarks || "ระบบต่อให้อัตโนมัติ"}><Tag color="cyan" style={{ marginLeft: 6 }}>ต่ออัตโนมัติ</Tag></Tooltip>}</span> },
         { title: "ห้อง", key: "room", width: 80, render: (_, c) => c.snapshot?.roomNumber || c.room?.roomNumber || "-" },
         { title: "ผู้เช่า", key: "tenant", render: (_, c) => tenantName(c) },
         { title: "เริ่ม", dataIndex: "startDate", width: 110, render: thDate },
@@ -220,9 +240,35 @@ export default function RentalContractPage() {
             <PageHeader
                 icon={<FileDoneOutlined />}
                 title="สัญญาเช่า"
-                subtitle="สัญญาเปิดอัตโนมัติเมื่อเพิ่มผู้เช่า ต่อสัญญา พิมพ์ และติดตามสัญญาที่ใกล้หมดได้ที่นี่"
+                subtitle="สัญญาเปิดอัตโนมัติเมื่อเพิ่มผู้เช่า ตั้งได้ว่าครบกำหนดแล้วต่ออัตโนมัติหรือต้องต่อเอง พิมพ์ และติดตามสัญญาที่ใกล้หมด"
             />
             {!currentApartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
+                <>
+                <Card size="small" style={{ marginBottom: 16 }} title="เมื่อสัญญาครบกำหนด">
+                    {settings ? (
+                        <Space wrap size={16} align="center" style={{ width: "100%" }}>
+                            <Radio.Group value={settings.autoRenew} onChange={(e) => setDraft({ ...settings, autoRenew: e.target.value })}>
+                                <Radio value={true}>ต่อสัญญาอัตโนมัติ</Radio>
+                                <Radio value={false}>เจ้าของต้องกดต่อเอง</Radio>
+                            </Radio.Group>
+                            {settings.autoRenew && (
+                                <Space size={8} align="center">
+                                    <span>ต่อครั้งละ</span>
+                                    <InputNumber min={1} max={120} placeholder="เท่าเดิม" style={{ width: 110 }}
+                                        value={settings.renewMonths || null}
+                                        onChange={(v) => setDraft({ ...settings, renewMonths: v || null })} />
+                                    <span>เดือน</span>
+                                </Space>
+                            )}
+                            <Button type="primary" disabled={!settingsDirty} loading={saveSettings.isPending} onClick={() => saveSettings.mutate()}>บันทึก</Button>
+                            <span style={{ color: "#5B6478", fontSize: 13 }}>
+                                {settings.autoRenew
+                                    ? "ครบกำหนดแล้วระบบต่อให้วันถัดไป ใช้ค่าเช่าปัจจุบันของห้อง และแจ้งเจ้าของกับผู้เช่า (ไม่ต่อถ้าผู้เช่าย้ายออกแล้ว)"
+                                    : "สัญญาที่ครบกำหนดจะอยู่ในแท็บ หมดอายุ จนกว่าจะกดต่อสัญญาหรือสิ้นสุดสัญญา"}
+                            </span>
+                        </Space>
+                    ) : <span style={{ color: "#5B6478" }}>กำลังโหลด…</span>}
+                </Card>
                 <Card>
                     <Space direction="vertical" size={12} style={{ width: "100%" }}>
                         <div style={{ overflowX: "auto" }}>
@@ -238,6 +284,7 @@ export default function RentalContractPage() {
                         )}
                     </Space>
                 </Card>
+                </>
             )}
 
             <Modal
