@@ -6,6 +6,7 @@ import "react-toastify/dist/ReactToastify.css"
 import { FileUploadProvider } from './service/context/FileUploadContext'
 import { MobileProvider } from './contexts/MobileContext'
 import { ConfigProvider } from 'antd'
+import GlobalStyles from './components/common/GlobalStyles'
 import thTH from 'antd/locale/th_TH'
 import dayjs from 'dayjs'
 import 'dayjs/locale/th'
@@ -31,6 +32,7 @@ function App() {
 
   return (
     <ConfigProvider locale={thTH} theme={APP_THEME}>
+    <GlobalStyles />
     <div>
       <MobileProvider>
         <FileUploadProvider>

@@ -1,5 +1,6 @@
 import { Segmented } from 'antd';
-import { startTransition } from 'react';
+import { startTransition, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 /**
@@ -35,12 +36,13 @@ export const HUBS = {
 export const hubSegments = (hub) => (HUBS[hub] || []).flatMap((t) => [t.key, ...(t.also || [])]);
 
 const css = `
-.hub-wrap { display: flex; flex-direction: column; }
-.hub-bar { padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 0; overflow-x: auto; }
-.hub-bar .ant-segmented { font-weight: 600; }
-.hub-bar .ant-segmented-item-label { min-height: 36px; line-height: 36px; padding: 0 16px; }
-.hub-body > div:first-of-type { padding-top: 16px !important; }
+.hub-slot { margin: 0 0 16px; overflow-x: auto; }
+.hub-slot .ant-segmented-item-label { min-height: 38px !important; line-height: 38px !important; padding: 0 18px !important; }
+.hub-top { padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 0; overflow-x: auto; }
 `;
+
+// หัวข้อของหน้า (แบนเนอร์) — แท็บจะไปอยู่ใต้หัวข้อนี้
+const HEADER_SELECTOR = 'header, .ph-banner, .lu-banner';
 
 export function HubTabs({ hub }) {
     const tabs = HUBS[hub] || [];
@@ -52,24 +54,48 @@ export function HubTabs({ hub }) {
     const current = tabs.find((t) => t.key === seg || t.also?.includes(seg))?.key || tabs[0]?.key;
 
     return (
-        <div className="hub-bar">
-            <Segmented
-                value={current}
-                options={tabs.map((t) => ({ value: t.key, label: t.label }))}
-                onChange={(key) => startTransition(() => navigate(`${prefix}/${key}`))}
-            />
-        </div>
+        <Segmented
+            value={current}
+            options={tabs.map((t) => ({ value: t.key, label: t.label }))}
+            onChange={(key) => startTransition(() => navigate(`${prefix}/${key}`))}
+        />
     );
 }
 
 /** ห่อหน้าเดิมด้วยแถบแท็บ */
 export function withHub(hub, Page) {
     function HubPage(props) {
+        const bodyRef = useRef(null);
+        const [slot, setSlot] = useState(null);
+        const [fallback, setFallback] = useState(false);
+
+        // วางแท็บไว้ใต้หัวข้อของหน้า (หาแบนเนอร์ตัวแรก แล้วแทรกช่องว่างไว้ถัดจากมัน)
+        useLayoutEffect(() => {
+            const body = bodyRef.current;
+            if (!body) return undefined;
+            const el = document.createElement('div');
+            el.className = 'hub-slot';
+            const place = () => {
+                const h = body.querySelector(HEADER_SELECTOR);
+                if (!h) return;
+                if (h.nextElementSibling !== el) h.insertAdjacentElement('afterend', el);
+                setSlot(el);
+                setFallback(false);
+            };
+            place();
+            const mo = new MutationObserver(place);
+            mo.observe(body, { childList: true, subtree: true });
+            // หน้าไม่มีแบนเนอร์ → แสดงแท็บไว้บนสุดแทน
+            const t = setTimeout(() => { if (!el.isConnected) setFallback(true); }, 400);
+            return () => { mo.disconnect(); clearTimeout(t); el.remove(); };
+        }, []);
+
         return (
             <div className="hub-wrap">
                 <style>{css}</style>
-                <HubTabs hub={hub} />
-                <div className="hub-body"><Page {...props} /></div>
+                {fallback && <div className="hub-top"><HubTabs hub={hub} /></div>}
+                <div className="hub-body" ref={bodyRef}><Page {...props} /></div>
+                {slot && !fallback && createPortal(<HubTabs hub={hub} />, slot)}
             </div>
         );
     }
