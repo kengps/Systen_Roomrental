@@ -18,7 +18,8 @@ const morgan = require('morgan');
 const app = express();
 const http = require('http')
 
-const PORT = Number(process.env.MY_PORT) || 6000
+// Render/Railway ฯลฯ กำหนดพอร์ตผ่าน PORT — ในเครื่องใช้ MY_PORT
+const PORT = Number(process.env.PORT) || Number(process.env.MY_PORT) || 6000
 
 if (!process.env.JWT_SECRET || !process.env.JWT_REFRESH_SECRET) {
     console.error('Missing JWT_SECRET or JWT_REFRESH_SECRET in environment');
@@ -98,6 +99,16 @@ const appHono = new Hono();
 // WebSocket setup
 const {injectWebSocket, upgradeWebSocket} = createNodeWebSocket({app: appHono});
 
+// Health check — ใช้กับ Render health check / ตัวปลุก (cron-job.org, UptimeRobot) ไม่ต้องล็อกอิน
+const healthHandler = (c) => {
+    const mongoose = require('mongoose');
+    const db = ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState] || 'unknown';
+    c.header('Cache-Control', 'no-store');
+    return c.json({ok: true, db, uptime: Math.round(process.uptime()), time: new Date().toISOString()});
+};
+appHono.get('/health', healthHandler);
+appHono.get(`/${process.env.MY_API || 'api'}/health`, healthHandler);
+
 // Apply middleware
 appHono.route('*', appCors);
 // appHono.use('*', (c, next) => appHelmet.handle(c.req, c.res).then(() => next()));
@@ -163,6 +174,7 @@ async function start() {
         server.listen(PORT, () => {
             console.log(`✅ Server running on port ${PORT}`);
             console.log(`🔌 WebSocket server ready at ws://localhost:${PORT}`);
+            startKeepAlive();
         });
 
         return server;
@@ -184,3 +196,17 @@ process.on('SIGINT', () => {
 });
 
 start();
+/**
+ * กันเซิร์ฟเวอร์หลับ (Render free หลับเมื่อไม่มีคำขอเข้ามา 15 นาที)
+ * ตั้ง KEEPALIVE_URL=https://<โดเมน API>/health แล้วเซิร์ฟเวอร์จะเรียกตัวเองทุก KEEPALIVE_MINUTES (ค่าเริ่มต้น 10)
+ * ต้องเป็น URL สาธารณะ (ผ่าน proxy ของ Render) ถึงจะนับเป็นคำขอ — localhost ไม่ช่วย
+ */
+function startKeepAlive() {
+    const url = process.env.KEEPALIVE_URL;
+    if (!url) return;
+    const minutes = Math.max(1, Number(process.env.KEEPALIVE_MINUTES) || 10);
+    setInterval(() => {
+        fetch(url, {cache: 'no-store'}).catch((e) => console.warn('keep-alive:', e.message));
+    }, minutes * 60 * 1000).unref?.();
+    console.log(`💓 Keep-alive: ${url} ทุก ${minutes} นาที`);
+}
