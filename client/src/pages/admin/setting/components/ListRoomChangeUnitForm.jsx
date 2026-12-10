@@ -264,9 +264,31 @@ const css = `
   .lu-floor-info { flex: 1 1 120px; }
   .lu-floor-body { padding: 0 16px 16px; }
   .lu-floor-tools .lu-btn2 { flex: 1; }
-  .lu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .lu-save .ant-btn { width: 100%; }
 }
+/* มือถือ: การ์ดห้องเล็กลง 3 ห้องต่อแถว (เหมือนหน้ารายการห้อง) */
+@media (max-width: 640px) {
+  .lu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lu-door-frame { padding: 4px 4px 0 4px; border-radius: 12px 12px 6px 6px; border-bottom-width: 2px; }
+  .lu-door-leaf { padding: 8px 6px 8px; border-radius: 9px 9px 2px 2px; }
+  .lu-room-head { gap: 5px; }
+  .lu-room-top { position: absolute; top: 5px; left: 5px; right: 5px; width: auto; pointer-events: none; }
+  .lu-icon { width: 18px; height: 18px; border-radius: 6px; font-size: 10px; }
+  .lu-check { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+  .lu-room-plaque { margin: 14px 0 0; }
+  .lu-room-label, .lu-handle { display: none !important; }
+  .lu-room-floor { font-size: 10px; margin-bottom: 0; }
+  .lu-room-no { font-size: 19px; }
+  .lu-reading { padding: 3px 4px; border-radius: 7px; }
+  .lu-reading small { font-size: 9.5px; }
+  .lu-reading strong { font-size: 15px; margin-top: 0; }
+  .lu-door-input { margin-top: 6px; padding-top: 6px; }
+  .lu-door-input .ant-input-number { height: 32px; font-size: 13px; border-radius: 8px; }
+  .lu-door-input .ant-input-number-input { height: 30px; padding: 0 6px; text-align: center; }
+  .lu-door-input .ant-input-number-handler-wrap { display: none; }
+  .lu-door-frame:hover .lu-door-leaf { transform: none; }
+}
+@media (max-width: 360px) { .lu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 `
 
 /* ───────── ชิ้นส่วนที่ใช้ซ้ำ ───────── */
@@ -329,6 +351,7 @@ const RoomCard = ({ room, showFloor, kind, selected, value, onToggle, onChange }
                 {/* มือจับประตูทรงก้านโยก + รูกุญแจ */}
                 <div
                     aria-hidden="true"
+                    className="lu-handle"
                     style={{
                         position: 'absolute',
                         right: 8,
