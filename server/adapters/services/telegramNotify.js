@@ -77,7 +77,7 @@ const periodText = (bill) => bill?.billingPeriod
 
 /** ลิงก์เว็บใส่ในปุ่มได้เฉพาะโดเมนจริง (Telegram ไม่รับ localhost) */
 function publicUrl(path) {
-    const base = String(process.env.MY_URL_FRONT || '').replace(/\/+$/, '')
+    const base = require('../../utils/frontOrigins').primaryFront()
     if (!/^https?:\/\//.test(base) || /\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(base)) return null
     if (!path) return base
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`

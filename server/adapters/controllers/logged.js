@@ -7,8 +7,10 @@ const tokenModel = require("../../frameworks/database/mongoDB/models/tokenModel"
 const session = require("../services/session");
 
 // ตั้งค่า cookie ของ refresh token (ใช้ร่วมกันทุกจุด)
-const refreshCookieOptions = (maxAge) => {
-    const https = String(process.env.MY_URL_FRONT || '').startsWith('https://');
+// หน้าเว็บเปิดผ่าน https (เช่น Firebase) และอยู่คนละโดเมนกับ API → cookie ต้องเป็น SameSite=None; Secure
+const refreshCookieOptions = (maxAge, c) => {
+    const origin = c?.req?.header?.('origin') || '';
+    const https = origin ? origin.startsWith('https://') : require('../../utils/frontOrigins').primaryFront().startsWith('https://');
     return {httpOnly: true, secure: https, sameSite: https ? 'None' : 'Lax', maxAge, path: '/'};
 };
 
@@ -155,7 +157,7 @@ exports.logged = async (c) => {
         const sessionUser = {id: user._id, role: roleName, username: user.username};
         const token = session.signAccess(sessionUser);
         const refresh = await session.issueRefresh(sessionUser);
-        setCookie(c, 'refreshToken', refresh.token, refreshCookieOptions(refresh.maxAgeSec));
+        setCookie(c, 'refreshToken', refresh.token, refreshCookieOptions(refresh.maxAgeSec, c));
 
         await SubmitLogs(
             {
@@ -201,7 +203,7 @@ exports.logouted = async (c) => {
         else if (saved) await tokenModel.deleteOne({_id: saved._id});
     }
 
-    setCookie(c, 'refreshToken', '', refreshCookieOptions(0))
+    setCookie(c, 'refreshToken', '', refreshCookieOptions(0, c))
 
 
     await SubmitLogs(
@@ -230,11 +232,11 @@ exports.refreshToken = async (c) => {
                 idle: 'Session expired (inactive)',
                 reused: 'Session revoked',
             }[result.reason] || 'Invalid refresh token';
-            if (result.reason !== 'missing') setCookie(c, 'refreshToken', '', refreshCookieOptions(0));
+            if (result.reason !== 'missing') setCookie(c, 'refreshToken', '', refreshCookieOptions(0, c));
             return c.json({error: message, reason: result.reason}, result.status || 401);
         }
         if (result.refresh) {
-            setCookie(c, 'refreshToken', result.refresh.token, refreshCookieOptions(result.refresh.maxAgeSec));
+            setCookie(c, 'refreshToken', result.refresh.token, refreshCookieOptions(result.refresh.maxAgeSec, c));
         }
         return c.json({accessToken: result.accessToken});
     } catch (err) {
