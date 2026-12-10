@@ -1,8 +1,24 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined, PushpinFilled, SendOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-    Alert, Button, Checkbox, DatePicker, Empty, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tooltip, Typography, message,
+    Alert,
+    Button,
+    Checkbox,
+    DatePicker,
+    Empty,
+    Form,
+    Input,
+    Modal,
+    Popconfirm,
+    Select,
+    Space,
+    Switch,
+    Tag,
+    Tooltip,
+    Typography,
+    message,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import {

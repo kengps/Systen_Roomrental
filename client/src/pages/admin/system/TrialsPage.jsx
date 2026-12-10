@@ -2,7 +2,8 @@
  * Developer: รายชื่อหอที่สมัครทดลองใช้ — ต่ออายุ / เปลี่ยนเป็นลูกค้าจริง
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, ConfigProvider, InputNumber, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { Button, ConfigProvider, InputNumber, Popconfirm, Space, Tag, message } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import { useState } from 'react';
 import { listTrials, updateTrial } from '../../../service/api/trial';
 import PageHeader from '../../../components/common/PageHeader';

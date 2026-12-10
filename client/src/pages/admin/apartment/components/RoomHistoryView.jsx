@@ -10,11 +10,11 @@ import {
     Modal,
     Select,
     Skeleton,
-    Table,
     Tabs,
     Tag,
     Timeline,
 } from "antd";
+import Table from "../../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";

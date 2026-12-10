@@ -1,6 +1,7 @@
 import { CrownOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, DatePicker, Form, Image, Input, Modal, Segmented, Select, Space, Table, Tabs, Tag } from "antd";
+import { Alert, Button, Card, DatePicker, Form, Image, Input, Modal, Segmented, Select, Space, Tabs, Tag } from "antd";
+import Table from "../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import dayjs from "dayjs";
 import { useState } from "react";
 import { toast } from "react-toastify";

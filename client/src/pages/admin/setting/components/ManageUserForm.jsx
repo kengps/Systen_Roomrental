@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import {
-    Table,
     Modal,
     Form,
     Input,
@@ -12,7 +11,8 @@ import {
     Tooltip,
     Typography,
     ConfigProvider,
-} from 'antd'
+} from 'antd';
+import Table from '../../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import {
     UserOutlined,
     EditOutlined,

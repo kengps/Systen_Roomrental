@@ -9,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     Button,
     ConfigProvider,
-    Table,
     Modal,
     Form,
     Input,
@@ -18,6 +17,7 @@ import {
     Skeleton,
     Tooltip,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import { useState } from 'react';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import {

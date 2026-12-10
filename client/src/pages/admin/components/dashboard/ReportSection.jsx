@@ -1,6 +1,7 @@
 import { DownloadOutlined, FileExcelOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, DatePicker, Skeleton, Switch, Table, Tabs, Tooltip } from "antd";
+import { Alert, Button, DatePicker, Skeleton, Switch, Tabs, Tooltip } from "antd";
+import Table from "../../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import ChangeTag from "../../../../components/common/ChangeTag";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";

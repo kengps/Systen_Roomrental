@@ -10,7 +10,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import {
     ConfigProvider,
-    Table,
     Typography,
     Space,
     Tooltip,
@@ -19,8 +18,9 @@ import {
     Descriptions,
     Empty,
     Select,
-    DatePicker
+    DatePicker,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import { useState } from 'react';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import { getTelegramUpdates } from '../../../service/api/telegramUpdate';

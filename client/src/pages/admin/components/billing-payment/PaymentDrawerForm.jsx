@@ -5,7 +5,8 @@
     PictureOutlined,
     ScanOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, ConfigProvider, Descriptions, Drawer, Image, Input, Modal, Select, Space, Table, Typography } from "antd";
+import { Alert, Button, ConfigProvider, Descriptions, Drawer, Image, Input, Modal, Select, Space, Typography } from "antd";
+import Table from "../../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import dayjsLib from "dayjs";
 import persistMiddleware from "../../../../service/zustand/middleware/persistMiddleware";
 import FlexiblePaymentModal from './FlexiblePaymentModal';

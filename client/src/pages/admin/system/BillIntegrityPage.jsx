@@ -1,6 +1,7 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, Button, Card, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Space, Statistic, Tag, Typography } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import PageHeader from '../../../components/common/PageHeader';
 import { scanBillIntegrity } from '../../../service/api/bill';
 

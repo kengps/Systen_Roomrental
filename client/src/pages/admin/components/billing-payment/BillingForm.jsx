@@ -19,10 +19,10 @@ import {
     Modal,
     Select,
     Space,
-    Table,
     Typography,
     message,
 } from 'antd';
+import Table from '../../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
 import buddhistEra from 'dayjs/plugin/buddhistEra';

@@ -7,8 +7,19 @@ import {
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import {
-    Alert, Button, Checkbox, ConfigProvider, DatePicker, InputNumber, Segmented, Spin, Table, Tag, Upload, message,
+    Alert,
+    Button,
+    Checkbox,
+    ConfigProvider,
+    DatePicker,
+    InputNumber,
+    Segmented,
+    Spin,
+    Tag,
+    Upload,
+    message,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
 import buddhistEra from 'dayjs/plugin/buddhistEra';

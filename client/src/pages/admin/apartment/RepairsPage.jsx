@@ -1,8 +1,25 @@
 import { SaveOutlined, ToolOutlined } from '@ant-design/icons';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-    Alert, Button, Card, DatePicker, Divider, Drawer, Empty, Form, Input, InputNumber, Segmented, Select, Space, Switch, Table, Tag, Typography, message,
+    Alert,
+    Button,
+    Card,
+    DatePicker,
+    Divider,
+    Drawer,
+    Empty,
+    Form,
+    Input,
+    InputNumber,
+    Segmented,
+    Select,
+    Space,
+    Switch,
+    Tag,
+    Typography,
+    message,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

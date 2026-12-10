@@ -27,10 +27,10 @@ import {
     Select,
     Space,
     Switch,
-    Table,
     Tag,
     Typography,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {

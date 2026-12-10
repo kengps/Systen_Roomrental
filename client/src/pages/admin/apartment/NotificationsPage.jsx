@@ -1,8 +1,24 @@
 import { BellOutlined, HistoryOutlined, MessageOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-    Alert, Button, Card, Col, Empty, Input, InputNumber, Row, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Typography, message,
+    Alert,
+    Button,
+    Card,
+    Col,
+    Empty,
+    Input,
+    InputNumber,
+    Row,
+    Select,
+    Skeleton,
+    Space,
+    Switch,
+    Tabs,
+    Tag,
+    Typography,
+    message,
 } from 'antd';
+import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import TelegramLinkContent from '../../../components/telegram/TelegramLinkCard.jsx';

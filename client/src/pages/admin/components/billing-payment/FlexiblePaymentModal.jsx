@@ -12,10 +12,10 @@ import {
     Row,
     Col,
     Alert,
-    Table,
     Tag,
-    Statistic
+    Statistic,
 } from 'antd';
+import Table from '../../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import { DollarOutlined, CheckCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

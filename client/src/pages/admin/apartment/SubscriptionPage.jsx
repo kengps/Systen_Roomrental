@@ -1,6 +1,7 @@
 import { CheckOutlined, CloseOutlined, CrownOutlined, StarFilled } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Progress, Segmented, Skeleton, Table, Tag } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Progress, Segmented, Skeleton, Tag } from "antd";
+import Table from "../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import { useState } from "react";
 import { toast } from "react-toastify";
 import PageHeader from "../../../components/common/PageHeader";
