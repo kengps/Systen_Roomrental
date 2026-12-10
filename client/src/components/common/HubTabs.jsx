@@ -37,7 +37,8 @@ export const HUBS = {
 export const hubSegments = (hub) => (HUBS[hub] || []).flatMap((t) => [t.key, ...(t.also || [])]);
 
 const css = `
-.hub-slot { margin: 0 0 16px; overflow-x: auto; }
+.hub-slot { margin: 18px 0; overflow-x: auto; }
+.hub-slot.in-gap { margin: 0; }
 .hub-top { padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 0; overflow-x: auto; }
 `;
 
@@ -81,6 +82,9 @@ export function withHub(hub, Page) {
                 const h = body.querySelector(HEADER_SELECTOR);
                 if (!h) return;
                 if (h.nextElementSibling !== el) h.insertAdjacentElement('afterend', el);
+                // ระยะห่างจากหัวข้อเท่ากันทุกหน้า: ถ้าหน้านั้นเว้นช่องไฟ (gap) ให้อยู่แล้ว ไม่ต้องเพิ่มระยะซ้ำ
+                const ps = el.parentElement && getComputedStyle(el.parentElement);
+                el.classList.toggle('in-gap', !!ps && /flex|grid/.test(ps.display) && parseFloat(ps.rowGap) >= 12);
                 setSlot(el);
                 setFallback(false);
             };
