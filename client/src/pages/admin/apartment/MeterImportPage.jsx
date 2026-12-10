@@ -20,6 +20,12 @@ import PlanLock from '../../../components/subscription/PlanLock';
 
 dayjs.extend(buddhistEra);
 
+
+// ใช้ไฟล์สำหรับเบราว์เซอร์ของ exceljs โดยตรง (ตัวหลักของแพ็กเกจเป็นเวอร์ชัน Node ที่ build ไม่ผ่าน)
+const loadExcelJS = async () => {
+    const mod = await import('exceljs/dist/exceljs.min.js');
+    return mod.default || mod.ExcelJS || mod;
+};
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const C = { ink: '#0F172A', muted: '#5B6478', line: '#E6E8F0', page: '#F4F5F9', primary: '#4F46E5', primarySoft: '#EEF0FF' };
 const theme = { token: { colorPrimary: C.primary, borderRadius: 12, fontFamily: FONT, controlHeight: 40 } };
@@ -75,7 +81,7 @@ const parseCsv = (text) => {
 
 async function readSheetRows(file) {
     if (/\.csv$/i.test(file.name)) return parseCsv((await file.text()).replace(/^﻿/, ''));
-    const ExcelJS = (await import('exceljs')).default;
+    const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await file.arrayBuffer());
     const ws = wb.worksheets[0];
@@ -107,7 +113,7 @@ function mapColumns(rows) {
 
 /* ---------------- ไฟล์ตั้งต้น ---------------- */
 async function downloadTemplate(list, period) {
-    const ExcelJS = (await import('exceljs')).default;
+    const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(`มิเตอร์ ${THAI_MONTHS[period.month - 1]} ${period.year}`, { views: [{ state: 'frozen', ySplit: 1 }] });
     ws.columns = [
