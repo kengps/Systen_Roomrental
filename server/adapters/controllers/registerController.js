@@ -288,7 +288,7 @@ exports.createManagedUser = async (c) => {
         const me = await getCurrentProfile(c);
         const currentRoleName = String(me.role?.name || '').trim();
 
-        const {username, password, confirmPassword, role, enabled, apartmentId} = await c.req.json();
+        const {username, password, confirmPassword, role, enabled, apartmentId, permissions} = await c.req.json();
 
         if (!username || !password) {
             return sendResponseHono(c, 400, 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
@@ -303,10 +303,21 @@ exports.createManagedUser = async (c) => {
         // ไม่สามารถสร้างบทบาทเดียวกันหรือสูงกว่าตัวเอง
         await canCreateRole({name: currentRoleName}, roleName);
 
-        // โควตาบัญชีพนักงานตามแพ็กเกจ
+        // โควตาบัญชีพนักงานตามแพ็กเกจ + สิทธิ์รายเมนูที่เลือกตอนสร้าง
+        let staffPermissions;
         if (roleName === 'Admin') {
             const sub = require('../services/subscription');
             await sub.assertLimit(await sub.ownerForAccount(me), 'staff', 1);
+            if (permissions && typeof permissions === 'object') {
+                const {MENUS, LEVELS} = require('../../config/permissions');
+                staffPermissions = {};
+                for (const m of MENUS) {
+                    const v = permissions[m.key];
+                    if (v === undefined) continue;
+                    if (!LEVELS.includes(v)) return sendResponseHono(c, 400, `ค่าสิทธิ์ของ ${m.label} ไม่ถูกต้อง`);
+                    staffPermissions[m.key] = v;
+                }
+            }
         }
 
         await ensureUsernameUnique(username);
@@ -343,6 +354,9 @@ exports.createManagedUser = async (c) => {
             lineage,
             apartmentId: resolvedApartmentId,
         });
+        if (staffPermissions) {
+            await profile.updateOne({_id: newUser._id}, {$set: {permissions: staffPermissions}});
+        }
 
         const created = await profile.findById(newUser._id).select('-password').populate('role', 'name').populate('apartmentId', 'apartmentName').lean();
         return sendResponseHono(c, 201, 'สร้างผู้ใช้สำเร็จ', created);

@@ -27,6 +27,10 @@ import {
 import { toast } from 'react-toastify'
 import PageHeader from '../../../../components/common/PageHeader'
 import UserPermissionsModal from '../../../../components/permissions/UserPermissionsModal'
+import PermissionEditor from '../../../../components/permissions/PermissionEditor'
+import { PRESETS, fromPreset } from '../../../../components/permissions/presets'
+import { useQuery } from '@tanstack/react-query'
+import { getMyPermissions } from '../../../../service/api/permissions'
 import persistMiddleware from '../../../../service/zustand/middleware/persistMiddleware'
 import {
     listUsers,
@@ -191,6 +195,12 @@ const ManageUserForm = () => {
     const canSetPerms = currentRole === 'Owner' || currentRole === 'Developer'
     const [editId, setEditId] = useState(null)
     const [form] = Form.useForm()
+    // สิทธิ์ของพนักงานที่กำลังสร้าง (บังคับเลือกชุดสิทธิ์ แล้วปรับรายเมนูต่อได้)
+    const watchRole = Form.useWatch('role', form)
+    const [permDraft, setPermDraft] = useState({})
+    const [permDetail, setPermDetail] = useState(false)
+    const { data: permMeta } = useQuery({ queryKey: ['perm-menus'], queryFn: getMyPermissions, enabled: canSetPerms, staleTime: 10 * 60 * 1000 })
+    const permMenus = permMeta?.menus || []
     const [saving, setSaving] = useState(false)
     const [searchValue, setSearchValue] = useState('')
     const [roleFilter, setRoleFilter] = useState('all')
@@ -239,6 +249,8 @@ const ManageUserForm = () => {
     }, [users, pagination.total])
 
     const handleCreate = () => {
+        setPermDraft({})
+        setPermDetail(false)
         setEditId(null)
         form.resetFields()
         form.setFieldsValue({
@@ -322,6 +334,7 @@ const ManageUserForm = () => {
                     role: values.role,
                     enabled: values.enabled ?? true,
                     apartmentId: currentApartmentId || undefined,
+                    ...(values.role === 'Admin' && Object.keys(permDraft).length ? { permissions: permDraft } : {}),
                 })
                 toast.success('สร้างผู้ใช้สำเร็จ')
             }
@@ -671,6 +684,36 @@ const ManageUserForm = () => {
                                     ))}
                                 </Select>
                             </Form.Item>
+                        )}
+
+                        {!editId && watchRole === 'Admin' && canSetPerms && (
+                            <>
+                                <Form.Item
+                                    name="permPreset"
+                                    label="ตำแหน่ง / สิทธิ์"
+                                    rules={[{ required: true, message: 'กรุณาเลือกว่าพนักงานคนนี้ทำอะไรได้บ้าง' }]}
+                                    extra={
+                                        <Button type="link" size="small" style={{ padding: 0 }} disabled={!Object.keys(permDraft).length}
+                                            onClick={() => setPermDetail((v) => !v)}>
+                                            {permDetail ? 'ซ่อนรายเมนู' : 'ปรับละเอียดรายเมนู'}
+                                        </Button>
+                                    }
+                                >
+                                    <Select
+                                        placeholder="เลือกชุดสิทธิ์"
+                                        onChange={(k) => setPermDraft(fromPreset(k, permMenus))}
+                                        options={Object.entries(PRESETS).map(([k, p]) => ({
+                                            value: k,
+                                            label: p.hint ? `${p.label} — ${p.hint}` : p.label,
+                                        }))}
+                                    />
+                                </Form.Item>
+                                {permDetail && Object.keys(permDraft).length > 0 && (
+                                    <div style={{ border: '1px solid #E6E8F0', borderRadius: 12, padding: '4px 12px', marginBottom: 16, maxHeight: 320, overflowY: 'auto' }}>
+                                        <PermissionEditor menus={permMenus} value={permDraft} onChange={setPermDraft} />
+                                    </div>
+                                )}
+                            </>
                         )}
 
                         <Form.Item
