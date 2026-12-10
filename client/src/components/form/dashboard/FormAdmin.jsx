@@ -16,6 +16,7 @@ import {toast} from 'react-toastify';
 import sweetalert from 'sweetalert2';
 import {developerMenuGroup, findActiveItem, menuItems as baseMenuItems} from './utilities/menuItems';
 import TrialBanner from './elements/antd/TrialBanner';
+import LoadingComponent from '../../LoadingSpinner/LoadingComponent';
 import usePermissions from '../../permissions/usePermissions';
 import {useQuery} from '@tanstack/react-query';
 import {getDashboardSummary} from '../../../service/api/dashboard';
@@ -52,16 +53,27 @@ const FormAdmin = () => {
 
     const userId = user?.userPayLoad?.user?.id
 
+    // สถานะโหลดหอ: loading → ready (มีหอ) / none (ยังไม่มีหอ)
+    // ใช้ตัดสินว่า "ยังไม่ได้ตั้งค่าหอ" จริงหรือแค่ยังโหลดไม่เสร็จ (กันหน้าตั้งค่าหอเด้งแว้บหลังล็อกอิน)
+    const [aptStatus, setAptStatus] = useState(apartmentData?.result ? 'ready' : 'loading')
+
     useEffect(() => {
-        if (userId) {
-            LoadApartments(userId);
-        }
+        if (!userId) return;
+        let alive = true;
+        (async () => {
+            const list = await LoadApartments(userId);
+            if (alive && Array.isArray(list) && list.length === 0) setAptStatus('none');
+        })();
+        return () => { alive = false; };
     }, [userId])
 
     useEffect(() => {
-        if (userId && currentApartmentId) {
-            GetDataApartment(userId, currentApartmentId);
-        }
+        if (!userId || !currentApartmentId) return;
+        let alive = true;
+        Promise.resolve(GetDataApartment(userId, currentApartmentId))
+            .catch(() => {})
+            .finally(() => { if (alive) setAptStatus('ready'); });
+        return () => { alive = false; };
     }, [userId, currentApartmentId])
 
     const [collapsed, setCollapsed] = useState(false);
@@ -143,7 +155,11 @@ const FormAdmin = () => {
     };
 
 
-    const missingApartment = useMemo(() => !apartmentData?.result, [apartmentData]);
+    const missingApartment = useMemo(
+        () => aptStatus === 'none' || (aptStatus === 'ready' && !apartmentData?.result),
+        [aptStatus, apartmentData]
+    );
+    const loadingApartment = aptStatus === 'loading' && !apartmentData?.result;
 
     // ตัวนับสลิปรอตรวจบนเมนู (ใช้ query เดียวกับหน้า "ภาพรวม")
     const {data: summary} = useQuery({
@@ -217,6 +233,11 @@ const FormAdmin = () => {
         }
     }, [missingApartment, location.pathname, navigate]);
 
+
+    // หลังล็อกอินครั้งแรก: รอข้อมูลหอก่อนค่อยแสดงหน้า (ไม่ให้เห็นหน้าตั้งค่าหอ/หน้าว่างแว้บ ๆ)
+    if (loadingApartment) {
+        return <LoadingComponent text="กำลังโหลดข้อมูลหอพัก" variant="spinner" size="md"/>;
+    }
 
     return (
         <Box sx={{display: "flex", flexDirection: "column", minHeight: "100vh"}}>

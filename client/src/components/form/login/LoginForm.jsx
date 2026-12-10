@@ -14,7 +14,7 @@ const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const theme = { token: { colorPrimary: C.primary, borderRadius: 12, fontFamily: FONT, controlHeight: 48 } };
 
 const css = `
-.lg-root { min-height: 100vh; display: flex; font-family: ${FONT}; color: ${C.ink}; background: ${C.page}; }
+.lg-root { min-height: 100vh; min-height: 100dvh; display: flex; font-family: ${FONT}; color: ${C.ink}; background: ${C.page}; }
 .lg-photo { flex: 1 1 50%; background-size: cover; background-position: center; background-color: ${C.ink}; position: relative; }
 .lg-photo::after { content: ''; position: absolute; inset: 0; background: rgba(15,23,42,.35); }
 .lg-side { flex: 1 1 50%; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -36,7 +36,8 @@ const css = `
 .lg-eye:focus-visible { outline: 3px solid ${C.softLine}; }
 .lg-err { font-size: 13px; color: #BE123C; }
 .lg-alert { display: flex; gap: 10px; align-items: flex-start; background: ${C.badBg}; color: ${C.badFg}; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
-@media (max-width: 767px) { .lg-photo { display: none; } .lg-side { align-items: flex-start; padding-top: 48px; } }
+/* มือถือ: ไม่มีรูปด้านซ้าย การ์ดอยู่กลางจอทั้งแนวตั้งและแนวนอน */
+@media (max-width: 767px) { .lg-photo { display: none; } .lg-side { align-items: center; padding: 24px 16px; } }
 `;
 
 /**
