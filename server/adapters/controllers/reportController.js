@@ -40,7 +40,9 @@ exports.reportSummary = handleRequestError(async (c) => {
         Bill.find({
             apartment: apt, status: { $ne: 'cancelled' },
             $or: months.map((k) => { const [y, m] = k.split('-').map(Number); return { 'billingPeriod.month': m, 'billingPeriod.year': { $in: [y, y + 543] } }; }),
-        }).select('billingPeriod totalAmount penaltyAmount paidAmount status').lean(),
+        }).select('billingPeriod totalAmount penaltyAmount paidAmount status items tenant')
+            .populate({ path: 'tenant', select: 'firstName lastName room', populate: { path: 'room', select: 'roomNumber floor' } })
+            .lean(),
         Payment.find({
             apartment: apt, paymentStatus: { $in: ['completed', 'outstanding'] },
             $or: [{ confirmedAt: { $gte: fromDate, $lt: toDate } }, { confirmedAt: null, paymentDate: { $gte: fromDate, $lt: toDate } }],
@@ -65,6 +67,35 @@ exports.reportSummary = handleRequestError(async (c) => {
         r.bills += 1;
         if (b.status === 'paid') r.paidBills += 1;
     }
+
+    // ---- การใช้น้ำ-ไฟ: เดือนล่าสุดในช่วง เทียบเดือนก่อน แยกห้อง ----
+    const UTIL = { water: ['ค่าน้ำ', 'ค่าน้ำประปา'], electric: ['ค่าไฟฟ้า', 'ค่าไฟ'] };
+    const usageOf = (b, kind) => {
+        const it = (b.items || []).find((x) => UTIL[kind].includes(String(x.categoryName || '').trim()));
+        if (!it || it.previousUnit == null || it.currentUnit == null) return null;
+        return Number(it.currentUnit) - Number(it.previousUnit);
+    };
+    const monthOfBill = (b) => { const y = b.billingPeriod.year > 2400 ? b.billingPeriod.year - 543 : b.billingPeriod.year; return `${y}-${String(b.billingPeriod.month).padStart(2, '0')}`; };
+    const lastM = months[months.length - 1];
+    const prevM = months.length > 1 ? months[months.length - 2] : null;
+    const roomUse = new Map(); // roomId → { room, tenant, cur:{water,electric}, prev:{...} }
+    for (const b of bills) {
+        const m = monthOfBill(b);
+        if (m !== lastM && m !== prevM) continue;
+        const room = b.tenant?.room;
+        const key = String(room?._id || b.tenant?._id || b._id);
+        if (!roomUse.has(key)) roomUse.set(key, { roomNumber: room?.roomNumber || '', floor: room?.floor, tenant: `${b.tenant?.firstName || ''} ${b.tenant?.lastName || ''}`.trim(), cur: {}, prev: {} });
+        const slot = roomUse.get(key)[m === lastM ? 'cur' : 'prev'];
+        for (const k of ['water', 'electric']) { const u = usageOf(b, k); if (u !== null) slot[k] = (slot[k] || 0) + u; }
+    }
+    const usage = [...roomUse.values()].map((r) => {
+        const out = { roomNumber: r.roomNumber, floor: r.floor, tenant: r.tenant };
+        for (const k of ['water', 'electric']) {
+            const c = r.cur[k]; const p = r.prev[k];
+            out[k] = { current: c ?? null, previous: p ?? null, diff: c != null && p != null ? c - p : null, pct: c != null && p ? Math.round(((c - p) / p) * 1000) / 10 : null };
+        }
+        return out;
+    }).sort((a, b) => String(a.roomNumber).localeCompare(String(b.roomNumber), 'th', { numeric: true }));
 
     // ---- รายรับแยกบัญชี ----
     const accounts = new Map(banks.map((b) => [String(b._id), {
@@ -114,5 +145,6 @@ exports.reportSummary = handleRequestError(async (c) => {
         totals: { billed: sum('billed'), lateFee: sum('lateFee'), collected: sum('collected'), outstanding: sum('outstanding'), bills: sum('bills'), paidBills: sum('paidBills'), received: accountList.reduce((s, a) => s + a.total, 0) },
         accounts: accountList,
         payments: rows.slice(0, 5000),
+        usage: { month: lastM, previousMonth: prevM, rooms: usage },
     });
 });

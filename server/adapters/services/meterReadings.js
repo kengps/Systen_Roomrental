@@ -17,6 +17,15 @@ const toReading = (v) => {
     return Number.isFinite(n) ? n : NaN;
 };
 
+const lastUsage = (prev, kind, key) => {
+    if (!prev || prev.key !== key - 1) return null;
+    const cur = prev[kind];
+    const before = prev[`${kind}Prev`];
+    if (cur === null || cur === undefined || before === null || before === undefined) return null;
+    const u = Number(cur) - Number(before);
+    return u >= 0 ? u : null;
+};
+
 /**
  * ห้องทั้งหมดของหอ + เลขเดิม (เลขใหม่ของรอบก่อนหน้า หรือเลขล่าสุดของห้อง) + เลขที่บันทึกไว้แล้วของรอบนี้
  */
@@ -34,7 +43,7 @@ async function listForPeriod(apartmentId, period) {
         MeterReading.aggregate([
             { $match: { apartmentId: aptId, periodKey: { $lt: key } } },
             { $sort: { periodKey: -1 } },
-            { $group: { _id: '$room', water: { $first: '$water.current' }, electric: { $first: '$electric.current' } } },
+            { $group: { _id: '$room', water: { $first: '$water.current' }, electric: { $first: '$electric.current' }, waterPrev: { $first: '$water.previous' }, electricPrev: { $first: '$electric.previous' }, key: { $first: '$periodKey' } } },
         ]),
     ]);
     const tenantOf = new Map(tenants.map((t) => [String(t.room), `${t.firstName || ''} ${t.lastName || ''}`.trim()]));
@@ -55,10 +64,13 @@ async function listForPeriod(apartmentId, period) {
                 water: {
                     previous: cur?.water?.previous ?? prev?.water ?? r.unitMeter?.water ?? 0,
                     current: cur?.water?.current ?? null,
+                    // หน่วยที่ใช้ของรอบก่อนหน้า (ถ้ารอบก่อนคือเดือนที่แล้วพอดี) — ไว้เทียบ %
+                    lastUsage: lastUsage(prev, 'water', key),
                 },
                 electric: {
                     previous: cur?.electric?.previous ?? prev?.electric ?? r.unitMeter?.electric ?? 0,
                     current: cur?.electric?.current ?? null,
+                    lastUsage: lastUsage(prev, 'electric', key),
                 },
                 saved: !!cur,
             };

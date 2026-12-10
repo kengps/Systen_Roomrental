@@ -6,6 +6,9 @@ import { useNavigate } from 'react-router-dom';
 import { listBillingTenant, listDataInformations } from '../../../service/api/tenants/informations.api';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import TenantNotifyChannels from '../../../components/telegram/TenantNotifyChannels.jsx';
+import ChangeTag from '../../../components/common/ChangeTag';
+import { itemUsage, periodKey } from '../../../utilities/change';
+import { ThunderboltOutlined } from '@ant-design/icons';
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -49,6 +52,49 @@ const Section = ({ icon, title, children }) => (
         {children}
     </section>
 );
+
+// การใช้น้ำ-ไฟ ย้อนหลัง (จากบิล) + เทียบเดือนก่อน
+const UTIL = { water: ['ค่าน้ำ', 'ค่าน้ำประปา'], electric: ['ค่าไฟฟ้า', 'ค่าไฟ'] };
+const usageOf = (bill, kind) => itemUsage((bill.items || []).find((it) => UTIL[kind].includes(String(it.categoryName || '').trim())));
+const UsageSection = ({ bills }) => {
+    const rows = bills
+        .filter((b) => String(b.status || '').trim() !== 'cancelled' && periodKey(b.billingPeriod) !== null)
+        .sort((a, b) => periodKey(b.billingPeriod) - periodKey(a.billingPeriod))
+        .slice(0, 7)
+        .map((b) => ({ key: b._id, label: `${THAI_MONTHS[b.billingPeriod.month] || ''} ${b.billingPeriod.year}`, water: usageOf(b, 'water'), electric: usageOf(b, 'electric'), total: Number(b.totalAmount) || 0 }));
+    if (!rows.length || rows.every((r) => r.water === null && r.electric === null)) return null;
+    const [cur, prev] = rows;
+    const Stat = ({ title, k }) => (
+        <div style={{ flex: '1 1 140px', background: '#F7F8FC', border: '1px solid #E6E8F0', borderRadius: 14, padding: '12px 14px' }}>
+            <div style={{ fontSize: 13, color: C.muted }}>{title} ({cur.label})</div>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>{cur[k] ?? '-'} <span style={{ fontSize: 13, fontWeight: 500, color: C.muted }}>หน่วย</span></div>
+            {prev && cur[k] !== null && prev[k] !== null && <ChangeTag cur={cur[k]} prev={prev[k]} unit="หน่วย" label="เดือนก่อน" />}
+        </div>
+    );
+    return (
+        <Section icon={<ThunderboltOutlined />} title="การใช้น้ำ-ไฟ">
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <Stat title="น้ำ" k="water" />
+                <Stat title="ไฟ" k="electric" />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {rows.slice(0, 6).map((r, i) => {
+                    const p = rows[i + 1];
+                    return (
+                        <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid #EEF0F5', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 600, minWidth: 80 }}>{r.label}</span>
+                            <span style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 14 }}>
+                                <span>น้ำ {r.water ?? '-'}{p && r.water !== null && p.water !== null ? <> <ChangeTag cur={r.water} prev={p.water} showDiff={false} size={11} /></> : null}</span>
+                                <span>ไฟ {r.electric ?? '-'}{p && r.electric !== null && p.electric !== null ? <> <ChangeTag cur={r.electric} prev={p.electric} showDiff={false} size={11} /></> : null}</span>
+                                <span style={{ color: C.muted }}>{r.total.toLocaleString('th-TH')} บาท</span>
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </Section>
+    );
+};
 
 // --- Component ---
 const ApartmentInformations = () => {
@@ -150,6 +196,8 @@ const ApartmentInformations = () => {
                         <span style={{ fontSize: 15, color: '#166534', fontWeight: 600 }}>ไม่มีบิลค้างชำระ</span>
                     </section>
                 )}
+
+                <UsageSection bills={bills} />
 
                 <div className="ip-grid">
                     <Section icon={<EnvironmentOutlined />} title="ที่อยู่และติดต่อ">

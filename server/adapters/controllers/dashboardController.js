@@ -57,6 +57,14 @@ exports.dashboardSummary = handleRequestError(async (c) => {
             .lean(),
     ]);
 
+    // เดือนก่อน (ไว้เทียบ %)
+    const pm = month === 1 ? 12 : month - 1;
+    const py = month === 1 ? yearCE - 1 : yearCE;
+    const prevBills = await Bill.find({ apartment: apt, status: { $ne: 'cancelled' }, 'billingPeriod.month': pm, 'billingPeriod.year': { $in: [py, py + 543] } })
+        .select('totalAmount penaltyAmount paidAmount').lean();
+    const prevBilledAmount = prevBills.reduce((s, b) => s + num(b.totalAmount) + num(b.penaltyAmount), 0);
+    const prevCollectedAmount = prevBills.reduce((s, b) => s + num(b.paidAmount), 0);
+
     const roomsOccupied = occupiedRoomIds.length;
     const billed = monthBills.filter((b) => b.status !== 'cancelled');
     const billedAmount = billed.reduce((s, b) => s + num(b.totalAmount) + num(b.penaltyAmount), 0);
@@ -70,6 +78,7 @@ exports.dashboardSummary = handleRequestError(async (c) => {
             expected: roomsOccupied,
             billedAmount,
             collectedAmount,
+            previous: prevBills.length ? { billedAmount: prevBilledAmount, collectedAmount: prevCollectedAmount, issued: prevBills.length } : null,
         },
         outstanding: {
             count: outstandingAgg[0]?.count || 0,

@@ -1,6 +1,7 @@
 import { DownloadOutlined, FileExcelOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, DatePicker, Skeleton, Table, Tabs, Tooltip } from "antd";
+import { Alert, Button, DatePicker, Skeleton, Switch, Table, Tabs, Tooltip } from "antd";
+import ChangeTag from "../../../../components/common/ChangeTag";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
@@ -60,6 +61,23 @@ async function exportExcel(data, apartmentName) {
     }));
     head(s3);
 
+    if (data.usage?.rooms?.length) {
+        const s4 = wb.addWorksheet("การใช้น้ำ-ไฟรายห้อง", { state: "visible" });
+        const cm = ymLabel(data.usage.month);
+        const pm = data.usage.previousMonth ? ymLabel(data.usage.previousMonth) : "เดือนก่อน";
+        s4.columns = [
+            { header: "ห้อง", key: "room", width: 8 }, { header: "ผู้เช่า", key: "tenant", width: 24 },
+            { header: `น้ำ ${pm}`, key: "wp", width: 11 }, { header: `น้ำ ${cm}`, key: "wc", width: 11 }, { header: "น้ำ %", key: "wpct", width: 9 },
+            { header: `ไฟ ${pm}`, key: "ep", width: 11 }, { header: `ไฟ ${cm}`, key: "ec", width: 11 }, { header: "ไฟ %", key: "epct", width: 9 },
+        ];
+        data.usage.rooms.forEach((r) => s4.addRow({
+            room: r.roomNumber, tenant: r.tenant,
+            wp: r.water.previous, wc: r.water.current, wpct: r.water.pct,
+            ep: r.electric.previous, ec: r.electric.current, epct: r.electric.pct,
+        }));
+        head(s4);
+    }
+
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -88,13 +106,42 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
         ];
     }, [data]);
 
+    const prevMonthRow = (r) => { const i = (data?.months || []).findIndex((x) => x.month === r.month); return i > 0 ? data.months[i - 1] : null; };
+    const withChange = (k, kind) => (v, r) => {
+        const p = prevMonthRow(r);
+        return (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                <span>{v ? baht(v) : "–"}</span>
+                {p && (p[k] || v) ? <ChangeTag cur={v} prev={p[k]} kind={kind} unit="บาท" showDiff={false} size={11} /> : null}
+            </div>
+        );
+    };
     const monthColumns = [
         { title: "รอบบิล", dataIndex: "month", render: ymLabel, width: 90 },
         { title: "บิล (ครบ/ทั้งหมด)", key: "b", align: "center", render: (_, r) => `${r.paidBills}/${r.bills}` },
-        { title: "ยอดออกบิล", dataIndex: "billed", align: "right", render: baht },
+        { title: "ยอดออกบิล", dataIndex: "billed", align: "right", render: withChange("billed", "income") },
         { title: "ค่าปรับ", dataIndex: "lateFee", align: "right", render: (v) => (v ? baht(v) : "–") },
-        { title: "เก็บได้", dataIndex: "collected", align: "right", render: (v) => <span style={{ color: "#15803D", fontWeight: 600 }}>{baht(v)}</span> },
-        { title: "ค้างชำระ", dataIndex: "outstanding", align: "right", render: (v) => (v ? <span style={{ color: "#BE123C", fontWeight: 600 }}>{baht(v)}</span> : "–") },
+        { title: "เก็บได้", dataIndex: "collected", align: "right", render: withChange("collected", "income") },
+        { title: "ค้างชำระ", dataIndex: "outstanding", align: "right", render: withChange("outstanding", "cost") },
+    ];
+
+    // การใช้น้ำ-ไฟรายห้อง เทียบเดือนก่อน
+    const [onlyBig, setOnlyBig] = useState(false);
+    const bigChange = (u) => u.pct !== null && Math.abs(u.pct) >= 30;
+    const usageRows = (data?.usage?.rooms || [])
+        .filter((r) => !onlyBig || bigChange(r.water) || bigChange(r.electric))
+        .map((r) => ({ ...r, key: `${r.roomNumber}-${r.tenant}` }));
+    const usageCell = (k) => (_, r) => (r[k].current === null ? "–" : (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <span>{r[k].current.toLocaleString("th-TH")}</span>
+            {r[k].previous !== null && <ChangeTag cur={r[k].current} prev={r[k].previous} unit="หน่วย" size={11} />}
+        </div>
+    ));
+    const usageColumns = [
+        { title: "ห้อง", dataIndex: "roomNumber", width: 70 },
+        { title: "ผู้เช่า", dataIndex: "tenant" },
+        { title: "น้ำ (หน่วย)", key: "w", align: "right", render: usageCell("water"), sorter: (a, b) => (a.water.pct ?? -1e9) - (b.water.pct ?? -1e9) },
+        { title: "ไฟ (หน่วย)", key: "e", align: "right", render: usageCell("electric"), sorter: (a, b) => (a.electric.pct ?? -1e9) - (b.electric.pct ?? -1e9) },
     ];
 
     const onExport = async () => {
@@ -116,7 +163,7 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
                         format={(d) => `${TH_M[d.month()]} ${d.year() + 543}`}
                         disabledDate={(d) => d.isAfter(dayjs(), "month")}
                         onChange={(v) => v && setRange(v)} />
-                    <Tooltip title="ไฟล์ Excel 3 แผ่น: สรุปตามรอบบิล · รายรับแยกบัญชี · รายการรับชำระ">
+                    <Tooltip title="ไฟล์ Excel: สรุปตามรอบบิล · รายรับแยกบัญชี · รายการรับชำระ · การใช้น้ำ-ไฟรายห้อง">
                         <Button type="primary" icon={<FileExcelOutlined />} loading={busy} disabled={!data} onClick={onExport}>Export Excel</Button>
                     </Tooltip>
                 </div>
@@ -153,7 +200,22 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
                         },
                         {
                             key: "month", label: "สรุปตามรอบบิล",
-                            children: <Table rowKey="month" size="small" pagination={false} columns={monthColumns} dataSource={data.months} scroll={{ x: 560 }} />,
+                            children: <Table rowKey="month" size="small" pagination={false} columns={monthColumns} dataSource={data.months} scroll={{ x: 640 }} />,
+                        },
+                        {
+                            key: "usage", label: "การใช้น้ำ-ไฟรายห้อง",
+                            children: (
+                                <>
+                                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 8, fontSize: 13, color: "#5B6478" }}>
+                                        <span>รอบบิล {ymLabel(data.usage.month)}{data.usage.previousMonth ? ` เทียบ ${ymLabel(data.usage.previousMonth)}` : ""} · กดหัวคอลัมน์เพื่อเรียงตาม %</span>
+                                        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+                                            <Switch size="small" checked={onlyBig} onChange={setOnlyBig} /> เฉพาะห้องที่เปลี่ยน ≥ 30%
+                                        </label>
+                                    </div>
+                                    <Table rowKey="key" size="small" columns={usageColumns} dataSource={usageRows} scroll={{ x: 520 }}
+                                        pagination={{ pageSize: 20, hideOnSinglePage: true }} locale={{ emptyText: "ไม่มีข้อมูลมิเตอร์ในรอบบิลนี้" }} />
+                                </>
+                            ),
                         },
                     ]} />
                     <style>{`.db-total-row td { font-weight: 700; background: #F7F8FC !important; }`}</style>

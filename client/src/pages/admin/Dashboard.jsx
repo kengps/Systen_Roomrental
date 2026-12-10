@@ -13,6 +13,7 @@ import {useNavigate} from 'react-router-dom';
 import {getDashboardSummary} from '../../service/api/dashboard';
 import persistMiddleware from '../../service/zustand/middleware/persistMiddleware';
 import ReportSection from './components/dashboard/ReportSection';
+import ChangeTag from '../../components/common/ChangeTag';
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -81,7 +82,7 @@ const SectionTitle = ({children, action}) => (
     </div>
 );
 
-const Kpi = ({label, value, unit, sub, color = C.ink}) => (
+const Kpi = ({label, value, unit, sub, color = C.ink, change}) => (
     <div className="db-kpi">
         <span style={{fontSize: 14, color: C.muted}}>{label}</span>
         <div style={{display: 'flex', alignItems: 'baseline', gap: 6}}>
@@ -89,6 +90,7 @@ const Kpi = ({label, value, unit, sub, color = C.ink}) => (
             {unit && <span style={{fontSize: 14, color: C.muted}}>{unit}</span>}
         </div>
         <span style={{fontSize: 13, color: C.muted}}>{sub}</span>
+        {change}
     </div>
 );
 
@@ -211,6 +213,11 @@ const Dashboard = () => {
                             <Kpi
                                 label="เก็บได้เดือนนี้" value={baht(bills.collectedAmount)} unit="บาท"
                                 sub={`จากยอดบิล ${baht(bills.billedAmount)} บาท`} color={C.okNum}
+                                change={bills.previous ? (
+                                    <span style={{display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: C.muted}}>
+                                        ยอดบิลเทียบเดือนก่อน <ChangeTag cur={bills.billedAmount} prev={bills.previous.billedAmount} kind="income" unit="บาท" showDiff={false} size={11}/>
+                                    </span>
+                                ) : null}
                             />
                         </div>
 

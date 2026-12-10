@@ -1,6 +1,8 @@
 import { BankOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleOutlined, CloseOutlined, CopyOutlined, DollarCircleOutlined, DownloadOutlined, FileTextOutlined, PrinterOutlined, RightOutlined, StopOutlined, UploadOutlined, WalletOutlined, WarningFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Grid, Image, message, Modal, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
+import ChangeTag from '../../../components/common/ChangeTag';
+import { itemUsage, previousBill } from '../../../utilities/change';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
@@ -351,6 +353,19 @@ export const PayMent = () => {
 
     // มือถือ: แสดงรายการค่าใช้จ่ายเป็นรายการ (ชื่อซ้าย ยอดขวา) แทนตารางที่ต้องเลื่อนซ้ายขวา
     const isNarrow = !Grid.useBreakpoint().md;
+    // เทียบกับบิลเดือนก่อน: หน่วยน้ำ/ไฟ และยอดรวม
+    const prevBill = selectedBill ? previousBill(selectedBill, data || []) : null;
+    const prevUsageOf = (it) => {
+        if (!prevBill) return null;
+        const p = (prevBill.items || []).find((x) => x.categoryName === it.categoryName);
+        return itemUsage(p);
+    };
+    const usageChange = (it) => {
+        const cur = itemUsage(it);
+        const prev = prevUsageOf(it);
+        if (cur === null || prev === null) return null;
+        return <ChangeTag cur={cur} prev={prev} unit="หน่วย" label="ใช้เดือนก่อน" />;
+    };
     const itemSubText = (it) => {
         const hasMeter = it.previousUnit !== undefined && it.previousUnit !== null && it.currentUnit !== undefined && it.currentUnit !== null;
         if (hasMeter) {
@@ -386,6 +401,7 @@ export const PayMent = () => {
                             <Text type="secondary" style={{ fontSize: '12px' }}>
                                 หน่วยก่อนหน้า: {record.previousUnit} → ปัจจุบัน: {record.currentUnit} = {record.currentUnit - record.previousUnit} หน่วย
                             </Text>
+                            {usageChange(record) && <div style={{ marginTop: 2 }}>{usageChange(record)}</div>}
                         </div>
                     );
                 }
@@ -614,6 +630,7 @@ export const PayMent = () => {
                                                     <div style={{ minWidth: 0 }}>
                                                         <div className="pm-item-name">{it.categoryName}</div>
                                                         {sub && <div className="pm-item-sub">{sub}</div>}
+                                                        {usageChange(it) && <div style={{ marginTop: 4 }}>{usageChange(it)}</div>}
                                                     </div>
                                                     <div className="pm-item-amt" style={neg ? { color: '#15803D' } : undefined}>{formatCurrency(it.amount)}</div>
                                                 </div>
@@ -652,6 +669,12 @@ export const PayMent = () => {
 
                                 <div className="pm-sum">
                                     <div><span>รวมทั้งหมด</span><span>{formatCurrency(totalWithFine)}</span></div>
+                                    {prevBill && (
+                                        <div style={{ alignItems: 'center' }}>
+                                            <span>เทียบบิลเดือนก่อน ({formatCurrency(prevBill.totalAmount)})</span>
+                                            <ChangeTag cur={Number(selectedBill.totalAmount) || 0} prev={Number(prevBill.totalAmount) || 0} unit="บาท" label="บิลเดือนก่อน" />
+                                        </div>
+                                    )}
                                     <div><span>ชำระมาแล้ว</span><span style={{ color: PM.okNum }}>{formatCurrency(selectedBill.paidAmount)}</span></div>
                                 </div>
 

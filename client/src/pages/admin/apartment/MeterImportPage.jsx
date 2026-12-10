@@ -17,6 +17,7 @@ import { listMeterReadings, saveMeterReadings } from '../../../service/api/meter
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import PageHeader from '../../../components/common/PageHeader';
 import PlanLock from '../../../components/subscription/PlanLock';
+import ChangeTag from '../../../components/common/ChangeTag';
 
 dayjs.extend(buddhistEra);
 
@@ -269,7 +270,10 @@ export default function MeterImportPage() {
                              aria-label={`${kind === 'water' ? 'เลขน้ำ' : 'เลขไฟ'}ใหม่ ห้อง ${r.roomNumber}`}
                              onChange={(v) => setEdit(r.roomId, { [kind]: v ?? null })} />
                 {use != null && (
-                    <span className="mi-use" style={{ color: use < 0 ? '#BE123C' : C.muted }}>ใช้ {use.toLocaleString('th-TH')} หน่วย</span>
+                    <span className="mi-use" style={{ color: use < 0 ? '#BE123C' : C.muted, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        ใช้ {use.toLocaleString('th-TH')} หน่วย
+                        {use >= 0 && r[kind].lastUsage != null && <ChangeTag cur={use} prev={r[kind].lastUsage} unit="หน่วย" label="ใช้เดือนก่อน" size={11} />}
+                    </span>
                 )}
             </div>
         );

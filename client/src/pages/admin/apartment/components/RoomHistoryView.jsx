@@ -19,6 +19,7 @@ import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { addRoomHistory, getRoomHistory } from "../../../../service/api/rooms";
+import ChangeTag from "../../../../components/common/ChangeTag";
 
 const TH_MONTH = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const TH_MONTH_FULL = ["", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
@@ -60,9 +61,16 @@ const eventDetail = (e) => {
     }
 };
 
-const Meter = ({ v, corrections }) => (
+const used = (v) => (v && v.previous !== null && v.previous !== undefined && v.current !== null && v.current !== undefined ? Number(v.current) - Number(v.previous) : null);
+const Meter = ({ v, prev, corrections }) => (
     <div>
         <span style={{ whiteSpace: "nowrap" }}>{v ? `${n(v.previous)} → ${n(v.current)}` : "-"}</span>
+        {used(v) !== null && (
+            <div style={{ fontSize: 12, color: "#5B6478", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                ใช้ {n(used(v))} หน่วย
+                {used(prev) !== null && <ChangeTag cur={used(v)} prev={used(prev)} unit="หน่วย" size={11} />}
+            </div>
+        )}
         {corrections?.map((c) => (
             <div key={c._id} style={{ fontSize: 12, color: "#B45309", whiteSpace: "nowrap" }}>
                 แก้จาก {n(c.from)} เป็น {n(c.to)}
@@ -96,6 +104,10 @@ export default function RoomHistoryView({ rooms = [], roomId, onRoomChange }) {
         return [...byFloor.entries()].map(([floor, options]) => ({ label: `ชั้น ${floor}`, options }));
     }, [rooms]);
 
+    // เดือนก่อนหน้า (ตามลำดับเดือนจริง) ไว้เทียบการใช้น้ำ-ไฟ
+    const byKey = new Map((data?.months || []).map((r) => [r.key, r]));
+    const prevOf = (r) => byKey.get(r.key - 1);
+
     const columns = [
         {
             title: "เดือน", key: "month", width: 110,
@@ -119,11 +131,11 @@ export default function RoomHistoryView({ rooms = [], roomId, onRoomChange }) {
         },
         {
             title: "มิเตอร์น้ำ", key: "water",
-            render: (_, r) => <Meter v={r.water} corrections={r.corrections.filter((c) => c.field === "water")} />,
+            render: (_, r) => <Meter v={r.water} prev={prevOf(r)?.water} corrections={r.corrections.filter((c) => c.field === "water")} />,
         },
         {
             title: "มิเตอร์ไฟ", key: "electric",
-            render: (_, r) => <Meter v={r.electric} corrections={r.corrections.filter((c) => c.field === "electric")} />,
+            render: (_, r) => <Meter v={r.electric} prev={prevOf(r)?.electric} corrections={r.corrections.filter((c) => c.field === "electric")} />,
         },
         {
             title: "ที่มา", key: "source", width: 90,
