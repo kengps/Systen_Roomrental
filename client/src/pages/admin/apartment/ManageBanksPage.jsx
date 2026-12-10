@@ -6,6 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import allThaiBanks from '../../../../bank.json';
+import SlipOkGuide from '../../../components/guides/SlipOkGuide';
 // --- Mock Data & Helpers (ใส่ไว้เพื่อให้โค้ดตัวอย่างทำงานได้) ---
 const { Text } = Typography;
 const { Option } = Select;
@@ -178,6 +179,7 @@ const ManageBanksForm = ({ onFinish, initialValues, hasApiKey = false }) => {
                     <Text className="mbf-hint">
                         ใช้สำหรับตรวจสอบสลิปอัตโนมัติผ่าน SlipOK (ไม่บังคับกรอก) — ดู API Key และ Branch ID ได้ในหน้าจัดการสาขาของ SlipOK
                     </Text>
+                    <div style={{ marginBottom: 12 }}><SlipOkGuide label="ยังไม่มี SlipOK? ดูวิธีสมัครและหา API Key" /></div>
 
                     <Form.Item
                         label={label('API Key', '(สำหรับการตรวจสอบสลิป)')}

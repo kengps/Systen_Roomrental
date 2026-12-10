@@ -7,6 +7,7 @@ import PageHeader from '../../../components/common/PageHeader';
 import PlanLock from '../../../components/subscription/PlanLock';
 import { getPaymentMethods, updatePaymentMethods, METHOD_LABEL } from '../../../service/api/paymentGateway.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
+import SlipOkGuide from '../../../components/guides/SlipOkGuide';
 
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 const C = { ink: '#0F172A', line: '#E6E8F0', muted: '#5B6478', primary: '#4F46E5', soft: '#EEF0FF' };
@@ -138,6 +139,7 @@ export default function PaymentMethodsPage() {
                         </div>
 
                         {mode === 'auto' && <div style={{ marginTop: 16 }}><PlanLock feature="slipAutoCheck" compact /></div>}
+                        {mode === 'auto' && <div style={{ marginTop: 12 }}><SlipOkGuide label="วิธีสมัคร SlipOK และเชื่อมกับระบบ" /></div>}
                         {mode === 'auto' && data.banks.readyForAuto === 0 && (
                             <Alert style={{ marginTop: 16 }} type="warning" showIcon
                                 message="ยังไม่มีบัญชีที่กรอก API Key และ Branch ID ของ SlipOK"
