@@ -38,7 +38,7 @@ function App() {
         <FileUploadProvider>
           <ToastContainer
             position="top-right"
-            autoClose={5000}
+            autoClose={3500}
             hideProgressBar={false}
             newestOnTop
             closeOnClick
@@ -46,7 +46,8 @@ function App() {
             pauseOnFocusLoss
             draggable
             pauseOnHover
-            theme="colored"
+            theme="light"
+            limit={4}
           />
 
           <AppRoutes />

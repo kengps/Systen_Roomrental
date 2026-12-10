@@ -3,6 +3,37 @@
  * ใช้สีแบรนด์เดิม (#4F46E5 / #EEF0FF / #C7CCF5 / #3730A3) แล้วธีมอื่นจะเปลี่ยนเฉดให้เอง
  */
 const css = `
+/* ---------- การแจ้งเตือนแบบป๊อปอัป (react-toastify) — การ์ดขาว แถบสีด้านซ้ายตามประเภท ---------- */
+:root {
+  --toastify-color-success: #16A34A; --toastify-color-error: #DC2626; --toastify-color-warning: #D97706; --toastify-color-info: #4F46E5;
+  --toastify-icon-color-success: #16A34A; --toastify-icon-color-error: #DC2626; --toastify-icon-color-warning: #D97706; --toastify-icon-color-info: #4F46E5;
+  --toastify-font-family: 'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif;
+  --toastify-toast-min-height: 56px;
+}
+.Toastify__toast-container { padding: 4px; }
+.Toastify .Toastify__toast {
+  --rt-accent: #4F46E5;
+  background: #FFFFFF !important; color: #0F172A !important;
+  border: 1px solid #E6E8F0; border-radius: 14px; overflow: hidden; position: relative;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
+  padding: 12px 12px 12px 18px; margin-bottom: 10px; font-family: var(--toastify-font-family);
+}
+.Toastify .Toastify__toast::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--rt-accent); }
+.Toastify .Toastify__toast--success { --rt-accent: #16A34A; }
+.Toastify .Toastify__toast--error { --rt-accent: #DC2626; }
+.Toastify .Toastify__toast--warning { --rt-accent: #D97706; }
+.Toastify .Toastify__toast--info, .Toastify .Toastify__toast--default { --rt-accent: #4F46E5; }
+.Toastify .Toastify__toast-body { font-size: 14.5px; font-weight: 500; line-height: 1.5; padding: 2px 4px; gap: 4px; }
+.Toastify .Toastify__toast-icon { width: 22px; margin-inline-end: 10px; }
+.Toastify .Toastify__toast-icon svg { fill: var(--rt-accent) !important; }
+.Toastify .Toastify__close-button { color: #94A3B8 !important; opacity: 1; align-self: center; }
+.Toastify .Toastify__close-button:hover { color: #0F172A !important; }
+.Toastify .Toastify__progress-bar { background: var(--rt-accent) !important; height: 3px; opacity: .55 !important; }
+.Toastify .Toastify__progress-bar--bg { background: transparent !important; }
+@media (max-width: 480px) {
+  .Toastify__toast-container { padding: 8px; }
+  .Toastify .Toastify__toast { margin-bottom: 8px; }
+}
 /* ---------- แท็บแบบปุ่มเลือก (antd Segmented) ---------- */
 .ant-segmented.ant-segmented.ant-segmented {
   background: #EEF0FF;

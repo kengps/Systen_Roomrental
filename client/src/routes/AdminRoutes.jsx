@@ -36,7 +36,8 @@ const AdminRoutes = () => {
 
                     if (!localStorage.getItem('isLogin')) {
                         if (res.status === 200) {
-                            notify.success("welcome!!");
+                            const name = String(user?.userPayLoad?.user?.username || '').split('@')[0];
+                            notify.success(name ? `ยินดีต้อนรับ ${name}` : 'ยินดีต้อนรับ');
                             localStorage.setItem('isLogin', true);
                         }
                     }
