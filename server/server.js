@@ -198,11 +198,13 @@ process.on('SIGINT', () => {
 start();
 /**
  * กันเซิร์ฟเวอร์หลับ (Render free หลับเมื่อไม่มีคำขอเข้ามา 15 นาที)
- * ตั้ง KEEPALIVE_URL=https://<โดเมน API>/health แล้วเซิร์ฟเวอร์จะเรียกตัวเองทุก KEEPALIVE_MINUTES (ค่าเริ่มต้น 10)
+ * เซิร์ฟเวอร์จะเรียก /health ของตัวเองทุก KEEPALIVE_MINUTES (ค่าเริ่มต้น 10)
+ * URL: ใช้ KEEPALIVE_URL ถ้าตั้งไว้ ไม่งั้นใช้ RENDER_EXTERNAL_URL ที่ Render ใส่ให้อัตโนมัติ + /health
  * ต้องเป็น URL สาธารณะ (ผ่าน proxy ของ Render) ถึงจะนับเป็นคำขอ — localhost ไม่ช่วย
  */
 function startKeepAlive() {
-    const url = process.env.KEEPALIVE_URL;
+    const renderUrl = process.env.RENDER_EXTERNAL_URL;
+    const url = process.env.KEEPALIVE_URL || (renderUrl ? `${renderUrl.replace(/\/+$/, '')}/health` : '');
     if (!url) return;
     const minutes = Math.max(1, Number(process.env.KEEPALIVE_MINUTES) || 10);
     setInterval(() => {

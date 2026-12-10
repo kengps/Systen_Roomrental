@@ -36,7 +36,7 @@ exports.getAdminUser = async (req, res) => {
         const admin = await adminUser.find();
         return sendResponse(res, 200, 'Gets Admins Successfully', admin)
     } catch (error) {
-  
+
 
     }
 }
