@@ -531,7 +531,8 @@ const PaymentDrawerAdmin = ({
                 Swal.fire({ icon: 'success', title: 'ปฏิเสธการชำระแล้ว', text: 'แจ้งผู้เช่าให้ชำระใหม่แล้ว', timer: 2000, showConfirmButton: false });
                 setModalVisibleCancel(false);
             } else {
-                const res = await confirmPayment({ ...data, accountId });
+                // จำบัญชีที่รับเงิน (บัญชีที่เลือกตอนตรวจสลิป) ไว้ทำรายงานรายรับแยกบัญชี
+                const res = await confirmPayment({ ...data, accountId, ...(selectedBank?._id ? { bankId: selectedBank._id } : {}) });
                 if (failed(res)) throw new Error(res.message);
                 Swal.fire({ icon: 'success', title: 'ยืนยันการชำระสำเร็จ', timer: 2000, showConfirmButton: false });
                 setModalVisible(false);

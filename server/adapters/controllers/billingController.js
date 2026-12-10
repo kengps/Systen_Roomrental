@@ -8,7 +8,9 @@ const { loadAccount } = require("../../frameworks/webserver/middleware/scope")
 const { SubmitLogs } = require("../repositories/logactions/logactionsRepository")
 const { NotificationsRepository } = require("../repositories/noti")
 const { findOwner } = require("../repositories/register")
-const { Bill } = require("../../frameworks/database/mongoDB/models/bill/bill")
+const { Bill, Payment } = require("../../frameworks/database/mongoDB/models/bill/bill")
+const mongoose = require("mongoose")
+require("../../frameworks/database/mongoDB/models/apartments/banks")
 const { ApartmentSchemaModel } = require("../../frameworks/database/mongoDB/models/apartments/apartment")
 const { computeDueDate, normalizePolicy, lateFeeForBill } = require("../services/lateFee")
 const { periodKey, currentPeriodKey, periodLabel, resolveMeter, resolveServicePrice } = require("../services/ratePeriods")
@@ -282,6 +284,15 @@ exports.confirmPayments = handleRequestError(async (c) => {
     // กรณีจ่ายครบ repo เก็บค่านี้เป็น `excess` (ยอดที่จ่ายเกิน)
     const remainingOrExcess = isFullPayment ? Math.max(0, -remainingAfter) : newRemainingAmount
     const result = await confirmBillAndPayment(accountId, remainingOrExcess, newPaidAmount, isFullPayment, tenant, paymentId, billNumber, billId, description, reference, paymentMethod, paymentAmount)
+
+    // บัญชีที่รับเงิน (เจ้าของเลือกตอนตรวจสลิป) — ใช้ทำรายงานรายรับแยกบัญชี
+    try {
+        const { bankId } = await c.req.json()
+        if (bankId && mongoose.isValidObjectId(bankId)) {
+            const bank = await mongoose.model('bank').findOne({ _id: bankId, apartmentId: bill.apartment }).select('bankKey accountNumber accountName').lean()
+            if (bank) await Payment.updateOne({ paymentId }, { $set: { receivedTo: { bankId: bank._id, bankKey: bank.bankKey, accountNumber: bank.accountNumber, accountName: bank.accountName, source: 'manual' } } })
+        }
+    } catch (e) { console.warn('receivedTo:', e.message) }
 
 
     await NotificationService.paymentConfirmed(result, paymentAmount)

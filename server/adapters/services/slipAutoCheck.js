@@ -128,6 +128,13 @@ async function autoVerifyPayment(payment) {
     );
     if (!result?.success) return review([`ยืนยันอัตโนมัติไม่สำเร็จ: ${result?.error || 'ไม่ทราบสาเหตุ'}`], slip);
 
+    // บัญชีของหอที่รับเงิน (เทียบเลขบัญชีผู้รับบนสลิป) — ใช้ทำรายงานรายรับแยกบัญชี
+    try {
+        const { accountMatches } = require('./slipVerify');
+        const to = bankList.find((b) => accountMatches(slip?.receiver?.account?.value, b.accountNumber) === true);
+        if (to) await Payment.updateOne({ _id: payment._id }, { $set: { receivedTo: { bankId: to._id, bankKey: to.bankKey, accountNumber: to.accountNumber, accountName: to.accountName, source: 'auto' } } });
+    } catch (e) { /* ไม่สำคัญพอจะทำให้การยืนยันล้ม */ }
+
     const slipCheck = await record(payment, 'passed', [], slip);
     return { ...slipCheck, status: 'passed', result, amount };
 }

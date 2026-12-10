@@ -115,7 +115,7 @@ function mapColumns(rows) {
 async function downloadTemplate(list, period) {
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet(`มิเตอร์ ${THAI_MONTHS[period.month - 1]} ${period.year}`, { views: [{ state: 'frozen', ySplit: 1 }] });
+    const ws = wb.addWorksheet(`มิเตอร์ ${THAI_MONTHS[period.month - 1]} ${period.year}`, { state: 'visible', views: [{ state: 'frozen', ySplit: 1 }] });
     ws.columns = [
         { header: 'ห้อง', key: 'room', width: 10 },
         { header: 'ชั้น', key: 'floor', width: 6 },

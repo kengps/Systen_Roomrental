@@ -361,6 +361,14 @@ const PaymentSchema = new Schema({
     confirmedBy: String,
     confirmedAt: Date,
     confirmedAuto: Boolean,
+    // บัญชีของหอที่รับเงินรายการนี้ (ใช้ทำรายงานรายรับแยกบัญชี)
+    receivedTo: {
+        bankId: { type: Schema.Types.ObjectId, ref: 'bank' },
+        bankKey: String,
+        accountNumber: String,
+        accountName: String,
+        source: { type: String, enum: ['manual', 'auto'] },
+    },
     // ยกเลิกการยืนยัน (ย้อนบิล)
     reversal: {
         at: Date,

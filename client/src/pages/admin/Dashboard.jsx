@@ -12,6 +12,7 @@ import React from 'react';
 import {useNavigate} from 'react-router-dom';
 import {getDashboardSummary} from '../../service/api/dashboard';
 import persistMiddleware from '../../service/zustand/middleware/persistMiddleware';
+import ReportSection from './components/dashboard/ReportSection';
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -316,6 +317,8 @@ const Dashboard = () => {
                                 </Button>
                             </section>
                         </div>
+
+                        <ReportSection apartmentId={currentApartmentId} apartmentName={apartmentName} C={C}/>
                     </>
                 ) : null}
             </div>

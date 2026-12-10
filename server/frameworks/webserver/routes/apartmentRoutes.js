@@ -50,6 +50,7 @@ appApartment.get('/apartments', auth, adminCheck, scope, listMyApartments);
 
 // ข้อมูลสรุปหน้า "ภาพรวม" ของแอดมิน
 appApartment.get('/dashboard/summary', auth, adminCheck, scope, dashboardSummary);
+appApartment.get('/reports/summary', auth, adminCheck, scope, require('../../../adapters/controllers/reportController').reportSummary);
 
 // multi-property: รายละเอียด apartment
 appApartment.get('/apartments/:apartmentId', auth, adminCheck, scope, getMyApartment);
