@@ -1112,6 +1112,7 @@ export default function PaymentsPage() {
                             </div>
                             <div className="pp-tabs">
                                 <Segmented
+                                    block
                                     value={statusTab}
                                     onChange={setStatusTab}
                                     options={[

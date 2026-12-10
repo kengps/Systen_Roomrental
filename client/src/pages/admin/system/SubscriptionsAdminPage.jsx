@@ -91,7 +91,7 @@ export default function SubscriptionsAdminPage() {
                         key: "orders", label: "คำสั่งซื้อ",
                         children: (
                             <Space direction="vertical" style={{ width: "100%" }}>
-                                <Segmented value={orderStatus} onChange={setOrderStatus}
+                                <Segmented block value={orderStatus} onChange={setOrderStatus}
                                     options={[{ value: "pending", label: "รอตรวจ" }, { value: "approved", label: "อนุมัติ" }, { value: "rejected", label: "ไม่ผ่าน" }, { value: "all", label: "ทั้งหมด" }]} />
                                 {orders.error ? <Alert type="error" showIcon message={orders.error.message} /> : (
                                     <Table rowKey="_id" size="small" loading={orders.isLoading} dataSource={orders.data || []} columns={orderCols} scroll={{ x: 900 }} />

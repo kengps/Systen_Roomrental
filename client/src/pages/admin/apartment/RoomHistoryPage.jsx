@@ -61,6 +61,7 @@ export default function RoomHistoryPage() {
                     {floors.length > 1 && (
                         <div style={{ overflowX: "auto", marginBottom: 16 }}>
                             <Segmented
+                                block
                                 value={floor}
                                 onChange={(v) => {
                                     sessionStorage.setItem("rh-floor", v);

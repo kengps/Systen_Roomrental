@@ -75,7 +75,25 @@ const css = `
 .ant-segmented.ant-segmented.ant-segmented-sm .ant-segmented-item-label { min-height: 26px !important; line-height: 26px !important; padding: 0 10px !important; font-size: 13px; }
 .ant-segmented.ant-segmented.ant-segmented-lg .ant-segmented-item-label { min-height: 38px !important; line-height: 38px !important; padding: 0 16px !important; }
 /* ตัวเลข/ข้อความย่อยที่หน้าต่าง ๆ ใส่สีเอง ให้อ่านออกบนพื้นเข้มของแท็บที่เลือก */
-.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label * { color: inherit; }
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label * { color: inherit !important; }
+/* แบบเต็มแถว (block) — แบ่งช่องเท่ากัน ข้อความอยู่กึ่งกลาง; ยาวเกินจอเลื่อนได้ */
+.ant-segmented.ant-segmented.ant-segmented.ant-segmented-block { display: flex !important; width: 100% !important; min-width: 0; box-sizing: border-box; }
+.ant-segmented.ant-segmented.ant-segmented.ant-segmented-block .ant-segmented-group { width: 100% !important; }
+.ant-segmented.ant-segmented.ant-segmented.ant-segmented-block .ant-segmented-item { flex: 1 1 0 !important; min-width: max-content; }
+/* แท็บของเมนูที่รวมหลายหน้า — พื้นเทา แท็บที่เลือกเป็นการ์ดขาวยกขึ้น ตัวอักษรสีธีม */
+.ant-segmented.ant-segmented.ant-segmented.hub-seg { background: #E9EDF4; border: 1px solid #DCE2EC; padding: 5px; border-radius: 14px; }
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item { color: #475569; border-radius: 10px; }
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item:hover:not(.ant-segmented-item-selected) { color: #4F46E5; background: rgba(255,255,255,.55); }
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item-selected,
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-thumb { background: #FFFFFF; color: #4F46E5; box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 4px 12px rgba(15,23,42,.08); }
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item-selected .ant-segmented-item-label,
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item-selected .anticon { color: #4F46E5 !important; }
+.ant-segmented.ant-segmented.ant-segmented.hub-seg .ant-segmented-item-label { min-height: 38px !important; line-height: 38px !important; font-weight: 700; }
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-label span > svg { vertical-align: -0.125em; }
+@media (max-width: 480px) {
+  .ant-segmented.ant-segmented.ant-segmented.ant-segmented-block .ant-segmented-item-label { padding: 0 9px !important; font-size: 13px; gap: 5px; }
+  .ant-segmented.ant-segmented.ant-segmented.hub-seg { padding: 4px; }
+}
 .ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-selected .ant-tag { background: rgba(255,255,255,.2); color: #FFFFFF; border-color: transparent; }
 `;
 

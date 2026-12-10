@@ -800,6 +800,7 @@ const ListRoomChangeUnitForm = ({ data, isLoading, isError, refetch }) => {
                 <div className="lu-section">
                     <div className="lu-row lu-seg">
                         <Segmented
+                            block
                             options={segmentedOptions}
                             value={activeTab}
                             onChange={setActiveTab}

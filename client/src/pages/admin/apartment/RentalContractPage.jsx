@@ -269,7 +269,7 @@ export default function RentalContractPage() {
                 <Card>
                     <Space direction="vertical" size={12} style={{ width: "100%" }}>
                         <div style={{ overflowX: "auto" }}>
-                            <Segmented value={state} options={tabs}
+                            <Segmented block value={state} options={tabs}
                                 onChange={(v) => { setState(v); sessionStorage.setItem("ct-state", v); }} />
                         </div>
                         <Input.Search allowClear placeholder="ค้นหาเลขที่สัญญา ห้อง หรือชื่อผู้เช่า" style={{ maxWidth: 340 }}

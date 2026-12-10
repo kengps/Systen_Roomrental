@@ -1,4 +1,5 @@
 import { Segmented } from 'antd';
+import { AppstoreOutlined, HistoryOutlined, FormOutlined, FileTextOutlined, BankOutlined, CreditCardOutlined, ThunderboltOutlined, AppstoreAddOutlined, BellOutlined, RobotOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { startTransition, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -10,25 +11,25 @@ import { useLocation, useNavigate } from 'react-router-dom';
  */
 export const HUBS = {
     rooms: [
-        { key: 'listroom', label: 'รายการห้อง', also: ['addroom'] },
-        { key: 'roomHistory', label: 'ประวัติห้อง' },
+        { key: 'listroom', label: 'รายการห้อง', icon: <AppstoreOutlined />, also: ['addroom'] },
+        { key: 'roomHistory', label: 'ประวัติห้อง', icon: <HistoryOutlined /> },
     ],
     meterRead: [
-        { key: 'unitMeter', label: 'จดมิเตอร์' },
-        { key: 'meterImport', label: 'นำเข้าจาก Excel / รูป' },
+        { key: 'unitMeter', label: 'จดมิเตอร์', icon: <FormOutlined /> },
+        { key: 'meterImport', label: 'นำเข้าจาก Excel / รูป', icon: <FileTextOutlined /> },
     ],
     receive: [
-        { key: 'bank', label: 'บัญชีธนาคาร' },
-        { key: 'paymentMethods', label: 'วิธีรับชำระเงิน', also: ['paymentGateway'] },
+        { key: 'bank', label: 'บัญชีธนาคาร', icon: <BankOutlined /> },
+        { key: 'paymentMethods', label: 'วิธีรับชำระเงิน', icon: <CreditCardOutlined />, also: ['paymentGateway'] },
     ],
     rates: [
-        { key: 'meters', label: 'อัตราค่าน้ำ-ไฟ' },
-        { key: 'sevices', label: 'ค่าบริการเพิ่มเติม' },
+        { key: 'meters', label: 'อัตราค่าน้ำ-ไฟ', icon: <ThunderboltOutlined /> },
+        { key: 'sevices', label: 'ค่าบริการเพิ่มเติม', icon: <AppstoreAddOutlined /> },
     ],
     notify: [
-        { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน' },
-        { key: 'botTelegram', label: 'บอท Telegram' },
-        { key: 'log', label: 'บันทึก Telegram' },
+        { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน', icon: <BellOutlined /> },
+        { key: 'botTelegram', label: 'บอท Telegram', icon: <RobotOutlined /> },
+        { key: 'log', label: 'บันทึก Telegram', icon: <FileSearchOutlined /> },
     ],
 };
 
@@ -54,8 +55,10 @@ export function HubTabs({ hub }) {
 
     return (
         <Segmented
+            block
+            className="hub-seg"
             value={current}
-            options={tabs.map((t) => ({ value: t.key, label: t.label }))}
+            options={tabs.map((t) => ({ value: t.key, label: t.label, icon: t.icon }))}
             onChange={(key) => startTransition(() => navigate(`${prefix}/${key}`))}
         />
     );

@@ -202,7 +202,7 @@ export default function RepairsPage() {
             {!apartmentId ? <Alert type="info" showIcon message="กรุณาเลือกหอพักก่อน" /> : (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                     <div style={{ overflowX: 'auto' }}>
-                        <Segmented options={FILTERS} value={status} onChange={setStatus} />
+                        <Segmented block options={FILTERS} value={status} onChange={setStatus} />
                     </div>
                     <Input.Search allowClear placeholder="ค้นหาห้อง ชื่อ หรือเรื่อง" style={{ maxWidth: 320 }}
                         value={q} onChange={(e) => setQ(e.target.value)} onSearch={(v) => setSearch(v.trim())} />
