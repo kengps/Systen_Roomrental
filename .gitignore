@@ -53,6 +53,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# ที่อยู่ API ของหน้าเว็บ (ไม่มีรหัสลับ) — แชร์ใน git ได้
+!client/.env.development
+!client/.env.production
 
 # local backups / git worktrees
 _backup_before_fix/

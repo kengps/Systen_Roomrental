@@ -9,7 +9,8 @@
     "build": "vite build",
     "build:lan": "cross-env VITE_REACT_APP_API=http://192.168.88.145:7000/api VITE_REACT_APP_IMG=http://192.168.88.145:7000/img VITE_REACT_APP_SOCKET_URL=http://192.168.88.145:7000 vite build",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "vite build && firebase deploy --only hosting"
   },
   "dependencies": {
     "@ant-design/icons": "^6.1.0",
