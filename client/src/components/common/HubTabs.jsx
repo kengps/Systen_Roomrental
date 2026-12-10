@@ -37,7 +37,6 @@ export const hubSegments = (hub) => (HUBS[hub] || []).flatMap((t) => [t.key, ...
 
 const css = `
 .hub-slot { margin: 0 0 16px; overflow-x: auto; }
-.hub-slot .ant-segmented-item-label { min-height: 38px !important; line-height: 38px !important; padding: 0 18px !important; }
 .hub-top { padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 0; overflow-x: auto; }
 `;
 

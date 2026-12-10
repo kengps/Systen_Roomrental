@@ -31,8 +31,18 @@ const css = `
   color: #FFFFFF;
 }
 .ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-disabled { color: #94A3B8; }
-.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-label { min-height: 34px; line-height: 34px; padding: 0 14px; }
-.ant-segmented.ant-segmented.ant-segmented-sm .ant-segmented-item-label { min-height: 26px; line-height: 26px; padding: 0 10px; }
+/* ขนาดพอดีเนื้อหา ไม่ยืดเต็มแถว (รวมที่ตั้ง block หรือหน้าที่ตั้ง width: 100% ไว้) — ยาวเกินจอเลื่อนซ้ายขวาได้ */
+.ant-segmented.ant-segmented.ant-segmented { display: inline-flex !important; width: fit-content !important; max-width: 100%; overflow-x: auto; scrollbar-width: none; vertical-align: middle; }
+.ant-segmented.ant-segmented.ant-segmented::-webkit-scrollbar { display: none; }
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-group { display: flex !important; width: auto !important; }
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item { flex: 0 0 auto !important; text-align: center; }
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-label {
+  display: flex !important; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px !important; line-height: 32px !important; padding: 0 14px !important; font-size: 14px; white-space: nowrap;
+}
+.ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-icon + * { margin-inline-start: 0; }
+.ant-segmented.ant-segmented.ant-segmented-sm .ant-segmented-item-label { min-height: 26px !important; line-height: 26px !important; padding: 0 10px !important; font-size: 13px; }
+.ant-segmented.ant-segmented.ant-segmented-lg .ant-segmented-item-label { min-height: 38px !important; line-height: 38px !important; padding: 0 16px !important; }
 /* ตัวเลข/ข้อความย่อยที่หน้าต่าง ๆ ใส่สีเอง ให้อ่านออกบนพื้นเข้มของแท็บที่เลือก */
 .ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label * { color: inherit; }
 .ant-segmented.ant-segmented.ant-segmented .ant-segmented-item-selected .ant-tag { background: rgba(255,255,255,.2); color: #FFFFFF; border-color: transparent; }
