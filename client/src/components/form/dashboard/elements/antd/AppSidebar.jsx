@@ -31,6 +31,10 @@ const C = {
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
 // ธีมเมนูเฉพาะใน sidebar — ไม่กระทบส่วนอื่นของแอป
+// แถบล่างของเจ้าของหอบนมือถือ (เรียงตามความถี่ที่ใช้)
+const OWNER_TAB_KEYS = ['dashboard', 'payments', 'billing', 'repairs'];
+const OWNER_TAB_SHORT = {dashboard: 'ภาพรวม', payments: 'ตรวจชำระ', billing: 'ออกบิล', repairs: 'แจ้งซ่อม'};
+
 const menuTheme = {
     token: {fontFamily: FONT, colorPrimary: C.primary},
     components: {
@@ -81,6 +85,7 @@ const css = `
 .as-icon-btn { transition: background .15s ease, color .15s ease; }
 .as-icon-btn:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; }
 .as-logout:hover { background: rgba(251,113,133,0.12) !important; color: ${C.danger} !important; }
+.as-compact .ant-menu-item-group-title { padding-top: 10px !important; padding-bottom: 4px !important; }
 .as-tab { flex: 1; min-height: 56px; border: 0; background: transparent; font: inherit; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 12px; color: #5B6478; position: relative; border-radius: 12px; }
@@ -413,6 +418,13 @@ const AppSidebar = ({
     }
 
     /* ============================ Mobile ============================ */
+    // เจ้าของหอ/พนักงาน: แถบล่าง 4 เมนูที่ใช้บ่อย (เฉพาะที่มีสิทธิ์เห็น) + ปุ่ม "เมนู"
+    const flatItems = flattenMenu(menuItems);
+    const ownerTabs = OWNER_TAB_KEYS.map((k) => flatItems.find((it) => it.key === k)).filter(Boolean);
+    const otherBadges = flatItems
+        .filter((it) => it.badge && !ownerTabs.some((t) => t.key === it.key))
+        .reduce((n, it) => n + Number(badges?.[it.badge] || 0), 0);
+
     if (isMobile) {
         return (
             <ConfigProvider theme={menuTheme}>
@@ -439,17 +451,49 @@ const AppSidebar = ({
                     </div>
                     <div style={{display: 'flex', gap: 8}}>
                     <ThemePicker className="as-icon-btn" style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`, background: 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}/>
-                    <Button
-                        type="text"
-                        aria-label="เปิดเมนู"
-                        aria-expanded={mobileMenuOpen}
-                        icon={<MenuOutlined/>}
-                        onClick={() => setMobileMenuOpen(true)}
-                        className="as-icon-btn"
-                        style={{width: 44, height: 44, borderRadius: 12, color: C.text, border: `1px solid ${C.raised}`}}
-                    />
                     </div>
                 </div>
+
+                {/* แถบเมนูล่าง: งานประจำกดได้ครั้งเดียว + เห็นตัวเลขงานรอ — "เมนู" เปิดเมนูทั้งหมด */}
+                <nav
+                    aria-label="เมนูลัด"
+                    className="as-tabbar"
+                    style={{
+                        position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1000, display: 'flex', gap: 4,
+                        padding: '6px 8px calc(6px + env(safe-area-inset-bottom))', background: '#FFFFFF',
+                        borderTop: '1px solid #E6E8F0', fontFamily: FONT,
+                    }}
+                >
+                    {ownerTabs.map((t) => {
+                        const count = t.badge ? Number(badges?.[t.badge] || 0) : 0;
+                        const current = active?.key === t.key;
+                        return (
+                            <button
+                                key={t.key}
+                                type="button"
+                                className="as-tab"
+                                aria-current={current ? 'page' : undefined}
+                                onClick={() => handleItemClick({key: t.key})}
+                            >
+                                {t.icon}
+                                <span>{OWNER_TAB_SHORT[t.key] || t.label}</span>
+                                {count > 0 && <span className="as-tab-badge" aria-label={`${count} รายการรอ`}>{count > 99 ? '99+' : count}</span>}
+                            </button>
+                        );
+                    })}
+                    <button
+                        type="button"
+                        className="as-tab"
+                        aria-label="เปิดเมนูทั้งหมด"
+                        aria-expanded={mobileMenuOpen}
+                        aria-current={active && !ownerTabs.some((t) => t.key === active.key) ? 'page' : undefined}
+                        onClick={() => setMobileMenuOpen(true)}
+                    >
+                        <MenuOutlined/>
+                        <span>เมนู</span>
+                        {otherBadges > 0 && <span className="as-tab-badge">{otherBadges > 99 ? '99+' : otherBadges}</span>}
+                    </button>
+                </nav>
 
                 <Drawer
                     open={mobileMenuOpen}
@@ -466,11 +510,14 @@ const AppSidebar = ({
                     <div className="as-root" style={{height: '100%', display: 'flex', flexDirection: 'column', background: C.ink, fontFamily: FONT}}>
                         <Brand subtitle={subtitle}/>
                         {switcher}
-                        <div className="as-scroll" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden'}}>
-                            {menu((e) => {
-                                handleItemClick(e);
-                                setMobileMenuOpen(false);
-                            }, false)}
+                        <div className="as-scroll as-compact" style={{flex: 1, overflowY: 'auto', overflowX: 'hidden'}}>
+                            {/* มือถือ: แถวเตี้ยลงให้เมนูทั้งหมดพอดีจอมากขึ้น */}
+                            <ConfigProvider theme={{components: {Menu: {itemHeight: 40, itemMarginBlock: 0, fontSize: 15}}}}>
+                                {menu((e) => {
+                                    handleItemClick(e);
+                                    setMobileMenuOpen(false);
+                                }, false)}
+                            </ConfigProvider>
                         </div>
                         <InstallAppButton mobile/>
                         <ProfileRow

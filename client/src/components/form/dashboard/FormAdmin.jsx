@@ -304,6 +304,8 @@ const FormAdmin = () => {
                     {/* Mobile Content — offset below the sticky header */}
                     <Box sx={{
                         marginTop: '64px',
+                        // เว้นที่ให้แถบเมนูล่าง
+                        paddingBottom: 'calc(72px + env(safe-area-inset-bottom))',
                         flexGrow: 1,
                         minHeight: 'calc(100vh - 64px)'
                     }}>
