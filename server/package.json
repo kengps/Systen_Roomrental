@@ -29,7 +29,7 @@
     "helmet": "^8.1.0",
     "hono": "^4.8.4",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.5.2",
+    "mongoose": "^9.13.4",
     "morgan": "^1.10.0",
     "nodemon": "^3.1.6",
     "socket.io": "^4.8.1",
