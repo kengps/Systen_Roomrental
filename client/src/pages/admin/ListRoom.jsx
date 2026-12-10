@@ -40,6 +40,23 @@ const theme = {
 
 // 1. อัปเดตในตัวแปร css (เพิ่มลูกเล่นกดก้านมือจับตอน hover)
 const css = `
+/* มือถือ: ห้องเล็กลง 3 ห้องต่อแถว (เดิม 1 ห้องเต็มจอ) */
+@media (max-width: 640px) {
+  .lr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .lr-door-frame { min-height: 0 !important; padding: 4px 4px 0 4px !important; border-radius: 12px 12px 6px 6px !important; }
+  .lr-door-leaf { min-height: 0 !important; padding: 6px 6px 8px !important; gap: 4px; border-radius: 9px 9px 2px 2px !important; }
+  .lr-door-leaf { padding-top: 18px !important; }
+  .lr-door-leaf > div:first-child { position: absolute; top: 4px; right: 4px; width: auto !important; }
+  .lr-door-leaf > div:first-child span { width: 16px !important; height: 16px !important; border-radius: 5px !important; font-size: 9px !important; }
+  .lr-label { margin-top: 0 !important; }
+  .lr-room-word, .lr-handle, .lr-per { display: none !important; }
+  .lr-room-no { font-size: 20px !important; }
+  .lr-foot { padding-top: 6px !important; gap: 4px !important; }
+  .lr-price { font-size: 12px !important; }
+  .lr-status { padding: 1px 7px !important; font-size: 10.5px !important; gap: 4px !important; }
+}
+@media (max-width: 360px) { .lr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+
 .lr-door-frame {
     perspective: 900px;
     transform-style: preserve-3d;
@@ -174,8 +191,9 @@ const RoomCard = ({room, isSelected, onSelect}) => {
                 </div>
 
                 {/* ป้ายเลขห้องตรงกลางบานประตู */}
-                <div style={{marginTop: -6}}>
+                <div className="lr-label" style={{marginTop: -6}}>
                     <div
+                        className="lr-room-word"
                         style={{
                             fontSize: 10,
                             fontWeight: 600,
@@ -188,6 +206,7 @@ const RoomCard = ({room, isSelected, onSelect}) => {
                         ROOM
                     </div>
                     <div
+                        className="lr-room-no"
                         style={{
                             fontSize: 28,
                             fontWeight: 700,
@@ -203,6 +222,7 @@ const RoomCard = ({room, isSelected, onSelect}) => {
 
                 {/* มือจับประตูทรงก้านโยก + รูกุญแจ (Modern Lever Handle) */}
                 <div
+                    className="lr-handle"
                     aria-hidden="true"
                     style={{
                         position: 'absolute',
@@ -270,6 +290,7 @@ const RoomCard = ({room, isSelected, onSelect}) => {
 
                 {/* ราคา + ป้ายสถานะ */}
                 <div
+                    className="lr-foot"
                     style={{
                         width: '100%',
                         paddingTop: 12,
@@ -280,12 +301,13 @@ const RoomCard = ({room, isSelected, onSelect}) => {
                         gap: 8,
                     }}
                 >
-                    <div style={{fontSize: 14, fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums'}}>
+                    <div className="lr-price" style={{fontSize: 14, fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums'}}>
                         {formatPrice(room.price)}
-                        <span style={{fontSize: 11, fontWeight: 400, color: '#64748B'}}> / เดือน</span>
+                        <span className="lr-per" style={{fontSize: 11, fontWeight: 400, color: '#64748B'}}> / เดือน</span>
                     </div>
 
                     <span
+                        className="lr-status"
                         style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -608,6 +630,7 @@ const ListRoom = () => {
                                         </Flex>
 
                                         <div
+                                            className="lr-grid"
                                             style={{
                                                 display: 'grid',
                                                 gridTemplateColumns: 'repeat(auto-fill, minmax(min(156px, 100%), 1fr))',
