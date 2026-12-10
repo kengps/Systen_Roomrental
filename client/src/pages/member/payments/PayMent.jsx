@@ -1,6 +1,6 @@
 import { BankOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleOutlined, CloseOutlined, CopyOutlined, DollarCircleOutlined, DownloadOutlined, FileTextOutlined, PrinterOutlined, RightOutlined, StopOutlined, UploadOutlined, WalletOutlined, WarningFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Image, message, Modal, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Grid, Image, message, Modal, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
@@ -134,6 +134,12 @@ const PM_CSS = `
 .pm-bill-bottom { align-items: flex-end; }
 .pm-card { background: #fff; border: 1px solid ${PM.line}; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .pm-h { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.pm-items { display: flex; flex-direction: column; }
+.pm-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF0F5; }
+.pm-item:last-child { border-bottom: 0; }
+.pm-item-name { font-weight: 600; font-size: 15px; }
+.pm-item-sub { font-size: 13px; color: #64748B; margin-top: 2px; line-height: 1.5; }
+.pm-item-amt { font-weight: 700; font-size: 15px; white-space: nowrap; }
 .pm-dhead { background: ${PM.ink}; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
 .pm-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pm-date { background: ${PM.raised}; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
@@ -341,6 +347,22 @@ export const PayMent = () => {
         } else {
             message.error(res.data?.message || 'ส่งการชำระเงินไม่สำเร็จ');
         }
+    };
+
+    // มือถือ: แสดงรายการค่าใช้จ่ายเป็นรายการ (ชื่อซ้าย ยอดขวา) แทนตารางที่ต้องเลื่อนซ้ายขวา
+    const isNarrow = !Grid.useBreakpoint().md;
+    const itemSubText = (it) => {
+        const hasMeter = it.previousUnit !== undefined && it.previousUnit !== null && it.currentUnit !== undefined && it.currentUnit !== null;
+        if (hasMeter) {
+            const used = Number(it.currentUnit) - Number(it.previousUnit);
+            const price = Number(it.unitPrice);
+            return `${used.toLocaleString('th-TH')} หน่วย${Number.isFinite(price) && price ? ` × ${price.toLocaleString('th-TH')} บาท` : ''} · มิเตอร์ ${Number(it.previousUnit).toLocaleString('th-TH')} → ${Number(it.currentUnit).toLocaleString('th-TH')}`;
+        }
+        const qty = Number(it.quantity);
+        const price = Number(it.unitPrice);
+        const desc = it.description && it.description !== it.categoryName ? it.description : '';
+        const calc = qty > 1 && Number.isFinite(price) ? `${qty.toLocaleString('th-TH')} × ${formatCurrency(price)}` : '';
+        return [desc, calc].filter(Boolean).join(' · ');
     };
 
     // Table columns for bill items
@@ -582,14 +604,32 @@ export const PayMent = () => {
                             {!isRecalled(selectedBill) && (
                             <section className="pm-card">
                                 <h3 className="pm-h">รายการค่าใช้จ่าย</h3>
-                                <Table
-                                    dataSource={selectedBill.items}
-                                    columns={itemColumns}
-                                    rowKey={(r, i) => r._id || r.itemId || i}
-                                    pagination={false}
-                                    size="small"
-                                    scroll={{ x: 520 }}
-                                />
+                                {isNarrow ? (
+                                    <div className="pm-items">
+                                        {(selectedBill.items || []).map((it, i) => {
+                                            const sub = itemSubText(it);
+                                            const neg = Number(it.amount) < 0;
+                                            return (
+                                                <div className="pm-item" key={it._id || it.itemId || i}>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div className="pm-item-name">{it.categoryName}</div>
+                                                        {sub && <div className="pm-item-sub">{sub}</div>}
+                                                    </div>
+                                                    <div className="pm-item-amt" style={neg ? { color: '#15803D' } : undefined}>{formatCurrency(it.amount)}</div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <Table
+                                        dataSource={selectedBill.items}
+                                        columns={itemColumns}
+                                        rowKey={(r, i) => r._id || r.itemId || i}
+                                        pagination={false}
+                                        size="small"
+                                        scroll={{ x: 520 }}
+                                    />
+                                )}
 
                                 {fineAmount === 0 && selectedBill?.lateFee?.overridden && !['paid', 'cancelled'].includes(st) && (
                                     <div className="pm-note">
