@@ -16,6 +16,7 @@ import {toast} from 'react-toastify';
 import sweetalert from 'sweetalert2';
 import {developerMenuGroup, findActiveItem, menuItems as baseMenuItems} from './utilities/menuItems';
 import TrialBanner from './elements/antd/TrialBanner';
+import usePermissions from '../../permissions/usePermissions';
 import {useQuery} from '@tanstack/react-query';
 import {getDashboardSummary} from '../../../service/api/dashboard';
 import {getRepairCounts} from '../../../service/api/repairs.js';
@@ -30,7 +31,16 @@ const FormAdmin = () => {
     const location = useLocation();
     const {Logout, user, apartmentData, apartments, currentApartmentId, LoadApartments, SetCurrentApartment, GetDataApartment} = persistMiddleware()
     // Developer เห็นเมนูจัดการหอทดลองเพิ่ม
-    const menuItems = String(user?.userPayLoad?.user?.role || '').trim() === 'Developer' ? [...baseMenuItems, developerMenuGroup] : baseMenuItems
+    const allMenuItems = String(user?.userPayLoad?.user?.role || '').trim() === 'Developer' ? [...baseMenuItems, developerMenuGroup] : baseMenuItems
+    // พนักงาน: ซ่อนเมนูที่ไม่มีสิทธิ์ (ตั้งที่ จัดการผู้ใช้งาน → สิทธิ์)
+    const {level: permLevel, perms} = usePermissions()
+    const menuItems = useMemo(() => {
+        if (!perms) return allMenuItems
+        const keep = (items) => items
+            .map((it) => (it.children ? {...it, children: keep(it.children)} : it))
+            .filter((it) => (it.children ? it.children.length > 0 : permLevel(it.key) !== 'none'))
+        return keep(allMenuItems)
+    }, [allMenuItems, perms]) // eslint-disable-line react-hooks/exhaustive-deps
 
 
     // ตรวจสอบและนำทางไปยัง /admin/home เมื่ออยู่ที่ /admin
@@ -94,7 +104,8 @@ const FormAdmin = () => {
                     } catch (err) {
                         console.warn('logout failed:', err?.message || err);
                     } finally {
-                        navigate('/auth/login', {replace: true});
+                        // โหลดหน้าใหม่ทั้งหมด: ล้างข้อมูลที่แคชไว้ของบัญชีเดิม และไปหน้าเข้าสู่ระบบแน่นอน
+                        window.location.replace('/auth/login');
                     }
                 }
                 return; // ออกจาก function ทันทีหลังจาก logout

@@ -34,6 +34,11 @@ appRegister.get('/list-users/:userId', auth, adminCheck, scope, getListUsers)
 // จัดการผู้ใช้งาน (ต้องเข้าสู่ระบบ และเป็น Developer/Owner/Admin)
 appRegister.get('/users', auth, adminCheck, listUsers);
 appRegister.post('/users', auth, adminCheck, createManagedUser);
+// สิทธิ์รายเมนูของพนักงาน
+const permCtl = require('../../../adapters/controllers/permissionController');
+appRegister.get('/my-permissions', auth, permCtl.myPermissions);
+appRegister.get('/users/:id/permissions', auth, adminCheck, permCtl.getUserPermissions);
+appRegister.put('/users/:id/permissions', auth, adminCheck, permCtl.setUserPermissions);
 appRegister.put('/users/:id', auth, adminCheck, updateManagedUser);
 appRegister.delete('/users/:id', auth, adminCheck, deleteManagedUser);
 appRegister.patch('/users/:id/toggle', auth, adminCheck, toggleManagedUser);

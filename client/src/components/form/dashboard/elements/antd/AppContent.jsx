@@ -5,6 +5,7 @@ import { HomeOutlined } from '@ant-design/icons';
 import { getBreadcrumbTitle } from '../../../../../utilities/breadcrumbMap';
 import persistMiddleware from '../../../../../service/zustand/middleware/persistMiddleware';
 import PageErrorBoundary from '../../../../common/PageErrorBoundary';
+import PermissionGate from '../../../../permissions/PermissionGate';
 
 const { Content } = Layout;
 
@@ -74,7 +75,9 @@ function AppContent({ colorBg, borderLG }) {
         }}
       >
         <PageErrorBoundary key={location.pathname}>
-          <Outlet />
+          <PermissionGate>
+            <Outlet />
+          </PermissionGate>
         </PageErrorBoundary>
       </div>
     </Content>

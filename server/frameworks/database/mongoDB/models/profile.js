@@ -49,6 +49,8 @@ const Profile = mongoose.Schema({
     trialEndsAt: Date,
     planEndsAt: Date,
     planCycle: { type: String, enum: ['monthly', 'yearly'] },
+    // สิทธิ์รายเมนูของบัญชีพนักงาน (role Admin): { [menuKey]: 'none' | 'view' | 'edit' } — ดู config/permissions.js
+    permissions: { type: Map, of: String },
     signupInfo: {
         name: String,
         phone: String,

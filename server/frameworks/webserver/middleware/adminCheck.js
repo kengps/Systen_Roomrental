@@ -54,6 +54,16 @@ exports.adminCheck = async (c, next) => {
             }
         }
 
+        // พนักงาน: คำสั่งที่เปลี่ยนข้อมูลต้องมีสิทธิ์ "แก้ไขได้" ในเมนูนั้น
+        if (dbName === "Admin" && c.req.method !== "GET" && c.req.method !== "HEAD") {
+            const { writeKeyFor, resolvePermissions, MENUS } = require("../../../config/permissions");
+            const key = writeKeyFor(c.req.path);
+            if (key && resolvePermissions(user).perms[key] !== 'edit') {
+                const label = MENUS.find((m) => m.key === key)?.label || key;
+                return sendResponseHono(c, 403, `บัญชีนี้ไม่มีสิทธิ์แก้ไข "${label}" กรุณาติดต่อเจ้าของหอ`);
+            }
+        }
+
         return await next();
 
     } catch (error) {

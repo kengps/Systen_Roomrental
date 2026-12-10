@@ -26,6 +26,7 @@ import {
 } from '@ant-design/icons'
 import { toast } from 'react-toastify'
 import PageHeader from '../../../../components/common/PageHeader'
+import UserPermissionsModal from '../../../../components/permissions/UserPermissionsModal'
 import persistMiddleware from '../../../../service/zustand/middleware/persistMiddleware'
 import {
     listUsers,
@@ -186,6 +187,8 @@ const ManageUserForm = () => {
     const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 })
     const [loading, setLoading] = useState(false)
     const [modal, setModal] = useState(false)
+    const [permUser, setPermUser] = useState(null)
+    const canSetPerms = currentRole === 'Owner' || currentRole === 'Developer'
     const [editId, setEditId] = useState(null)
     const [form] = Form.useForm()
     const [saving, setSaving] = useState(false)
@@ -410,7 +413,7 @@ const ManageUserForm = () => {
         {
             title: 'จัดการ',
             key: 'action',
-            width: 215,
+            width: canSetPerms ? 300 : 215,
             fixed: 'right',
             render: (_, record) => {
                 const isSelf = String(record._id) === String(currentUserId)
@@ -430,8 +433,15 @@ const ManageUserForm = () => {
                     )
                 }
 
+                const isStaffRow = String(record.role?.name || record.role || '').trim() === 'Admin'
                 return (
                     <Space size={6} wrap={false}>
+                        {canSetPerms && isStaffRow && (
+                            <Tooltip title="กำหนดสิทธิ์ว่าเห็น/แก้ไขเมนูไหนได้บ้าง">
+                                <Button size="middle" icon={<SafetyCertificateOutlined />} onClick={() => setPermUser(record)}
+                                    aria-label={`สิทธิ์ของ ${record.username}`}>สิทธิ์</Button>
+                            </Tooltip>
+                        )}
                         <Tooltip
                             title={
                                 roleOptions.length
@@ -602,6 +612,8 @@ const ManageUserForm = () => {
                         />
                     </section>
                 </div>
+
+                <UserPermissionsModal user={permUser} open={!!permUser} onClose={() => setPermUser(null)} />
 
                 <Modal
                     title={

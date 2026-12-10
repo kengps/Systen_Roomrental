@@ -65,7 +65,8 @@ const FormMember = () => {
                 try {
                     await Logout(userId);
                 } finally {
-                    navigate('/auth/login', { replace: true });
+                    // โหลดหน้าใหม่ทั้งหมด: ล้างข้อมูลที่แคชไว้ของบัญชีเดิม และไปหน้าเข้าสู่ระบบแน่นอน
+                    window.location.replace('/auth/login');
                 }
             }
             return;
