@@ -288,7 +288,7 @@ const sendMessage = async (c) => {
             return c.json({ error: 'apartmantId is required' }, 400)
         }
         
-        console.log(`⩇⩇:⩇⩇🚨 ~ tenantId :`, tenantId);
+
 
         if (!tenantId) {
             return c.json({ error: 'tenantId is required' }, 400)

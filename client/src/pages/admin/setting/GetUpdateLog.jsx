@@ -150,7 +150,6 @@ const GetUpdateLog = () => {
         }),
         enabled: !!apartmentId
     });
-    console.log(`⩇⩇:⩇⩇🚨 ~ updatesData :`, updatesData);
 
 
     const updates = updatesData?.data || [];

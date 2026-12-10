@@ -106,7 +106,7 @@ export default function StepperForm() {
         if (activeStep === steps.length - 1) {
             
             const value = { ...formData, ...data }
-            console.log(`⩇⩇:⩇⩇🚨  file: StepperForm.jsx:109  value :`, value);
+
 
 
             // Here you would send your API request

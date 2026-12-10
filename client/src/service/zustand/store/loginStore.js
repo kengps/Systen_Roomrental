@@ -14,12 +14,10 @@ const store = (set) => ({
     }
     ,
     FetchUserInfo: async (token) => {
-        console.log(`⩇⩇:⩇⩇🚨  file: loginStore.js:17  FetchUserInfo token :`, token);
 
         try {
             if (token) {
                 await currentUser(token).then((res) => {
-                    console.log(`⩇⩇:⩇⩇🚨  file: loginStore.js:22  res :`, res);
 
                     set({
                         isAuthenticated: true,

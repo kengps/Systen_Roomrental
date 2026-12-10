@@ -36,8 +36,7 @@ exports.getAdminUser = async (req, res) => {
         const admin = await adminUser.find();
         return sendResponse(res, 200, 'Gets Admins Successfully', admin)
     } catch (error) {
-    console.log(`⩇⩇:⩇⩇🚨  file: adminController.js:40  error :`, error);
-
+  
 
     }
 }

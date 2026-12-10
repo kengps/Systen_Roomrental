@@ -129,7 +129,7 @@ const FormAdmin = () => {
                 navigate(path); // นำทางไปยังเส้นทางที่ค้นพบ
             }
         } catch (error) {
-            console.log(`⩇⩇:⩇⩇🚨  file: FormAdmin.jsx:133  error :`, error);
+
         }
     };
 

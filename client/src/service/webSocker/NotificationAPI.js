@@ -22,7 +22,7 @@ class NotificationAPI {
             const response = await api.get(this.baseURL, {
                 headers: this.getAuthHeaders()
             });
-            console.log(`⩇⩇:⩇⩇🚨 ~ response :`, response);
+
 
 
 

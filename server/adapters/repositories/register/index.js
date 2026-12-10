@@ -148,15 +148,14 @@ exports.diableAccountId = async (accountId) => {
 }
 
 
-exports.getListUserLineages = async (userId) => {
-    console.log(`⩇⩇:⩇⩇🚨 ~ userId getListUserLineages:`, userId);
+exports.getListUserLineages = async (userId) => {  console.log(`⩇⩇:⩇⩇🚨 ~ userId getListUserLineages:`, userId);
 
     try {
         const objectId = new Types.ObjectId(userId);
 
         const user = await Profile.findById(objectId);
 
-        console.log(`⩇⩇:⩇⩇🚨 ~ user getListUserLineages:`, user);
+
 
         return user;
 

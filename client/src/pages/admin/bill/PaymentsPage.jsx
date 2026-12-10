@@ -259,7 +259,7 @@ export default function PaymentsPage() {
 
         // Transform เป็น format เดียวกับใน transformedData
         const item = rawItem;
-        console.log(`⩇⩇:⩇⩇🚨 ~ itemitemitemitemitemitemitemitemitemitem :`, item);
+
 
 
         // Parse month and year from description

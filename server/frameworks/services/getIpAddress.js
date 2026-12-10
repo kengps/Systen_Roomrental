@@ -1,7 +1,7 @@
 const { getConnInfo } = require('@hono/node-server/conninfo')
 exports.GetIpAddress = async (req) => {
     //  const ip = req.connection.remoteAddress
-    console.log(`⩇⩇:⩇⩇🚨 ~ eq.socket :`, await req);
+
 
     const ip = req.socket.remoteAddress
 

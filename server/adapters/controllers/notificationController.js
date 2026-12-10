@@ -8,7 +8,7 @@ const { NotificationsRepository } = require("../repositories/noti");
 
 
 exports.uploadPaymentSlip = (payment) => {
-    console.log(`⩇⩇:⩇⩇🚨 ~ payment :`, payment);
+
 
     try {
 

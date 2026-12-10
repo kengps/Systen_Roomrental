@@ -67,7 +67,6 @@ const createRoom = handleRequestError(async (c) => {
         return sendResponseHono(c, 200, 'Create room successfully', roomResult);
 
     } catch (error) {
-        console.log(`⩇⩇:⩇⩇🚨 file: roomController.js error :`, error);
 
         if (error.code === 'PLAN_LIMIT') {
             return c.json({success: false, status: 403, message: error.message, error: error.message});
@@ -111,8 +110,7 @@ const addTenetRoom = handleRequestError(async (c) => {
         return sendResponseHono(c, 200, 'Room updated successfully')
 
     } catch (error) {
-        console.log(`⩇⩇:⩇⩇🚨  file: roomController.js:131  error :`, error);
-
+        z
 
     }
 })
@@ -245,7 +243,7 @@ const listRentDetails = handleRequestError(async (c) => {
 
         return sendResponseHono(c, 200, 'Get room success', getMsgContents)
     } catch (error) {
-        console.log(`⩇⩇:⩇⩇🚨  file: roomController.js:234  error :`, error);
+
 
 
     }
@@ -287,7 +285,7 @@ const updatePrice = handleRequestError(async (c) => {
 
         return sendResponseHono(c, 200, 'update price success')
     } catch (error) {
-        console.log(`⩇⩇:⩇⩇🚨  file: roomController.js:234  error :`, error);
+
 
 
     }

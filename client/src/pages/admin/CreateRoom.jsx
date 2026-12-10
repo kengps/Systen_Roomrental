@@ -51,7 +51,7 @@ const CreateRoom = () => {
             const existingRoomNumbers = (existingRooms?.data?.result || []).map(room => String(room.roomNumber));
 
             for (let i = 1; i <= floor; i++) {
-                console.log(`⩇⩇:⩇⩇🚨 ~ i :`, i);
+
 
 
                 for (let j = 1; j <= roomPerFloor; j++) {
@@ -91,7 +91,7 @@ const CreateRoom = () => {
 
 
         try {
-            console.log(`⩇⩇:⩇⩇🚨 ~ value :`, value);
+
 
             const response = await fetch(`${import.meta.env.VITE_REACT_APP_API}/create-rooms`, {
                 method: 'POST',
@@ -102,7 +102,6 @@ const CreateRoom = () => {
                 },
                 body: JSON.stringify({value}),
             });
-            console.log(`⩇⩇:⩇⩇🚨 ~ response :`, response);
 
             const data = await response.json();
             if (data?.success === false || Number(data?.status) >= 400) {

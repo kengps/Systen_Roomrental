@@ -140,7 +140,7 @@ const NotificationPopover = ({
                                  placement = "bottomRight"
                              }) => {
     const [notifications, setNotifications] = useState([]);
-    console.log(`⩇⩇:⩇⩇🚨 ~ notifications :`, notifications);
+
 
     const navigate = useNavigate(); // ใช้ useNavigate เพื่อเปลี่ยนเส้นทาง
 
@@ -302,7 +302,6 @@ const NotificationPopover = ({
         }
     };
     const handleNotificationClick = (notification) => {
-        console.log(`⩇⩇:⩇⩇🚨 ~ notification :`, notification);
 
 
 
@@ -370,7 +369,7 @@ const NotificationPopover = ({
     const filteredNotifications = activeTab === 'unread'
         ? notifications.filter(n => !n.isRead)
         : notifications;
-    console.log(`⩇⩇:⩇⩇🚨 ~ filteredNotifications :`, filteredNotifications);
+
 
 
 

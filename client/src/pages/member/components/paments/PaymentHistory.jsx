@@ -51,7 +51,6 @@ const PaymentHistory = ({ paymentHistory }) => {
     const paymentHistoryContent = (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {paymentHistory?.map((item, index) => {
-                console.log(`⩇⩇:⩇⩇🚨 ~ item :`, item);
 
                 return (
                     <Card
