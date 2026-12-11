@@ -3,7 +3,14 @@ const {ApartmentSchemaModel} = require("../../../frameworks/database/mongoDB/mod
 const {Room} = require("../../../frameworks/database/mongoDB/models/roomDetail");
 const {sendError} = require("../../../frameworks/webserver/utils/responseMessage");
 const banks = require("../../../frameworks/database/mongoDB/models/apartments/banks");
-const {addToSchedule, currentPeriodKey, effectiveKeyFrom, periodLabel, resolveServicePrice, upcoming} = require("../../services/ratePeriods");
+const {
+    addToSchedule,
+    currentPeriodKey,
+    effectiveKeyFrom,
+    periodLabel,
+    resolveServicePrice,
+    upcoming
+} = require("../../services/ratePeriods");
 
 
 exports.isValidSlug = (s) => /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(String(s || ''));
@@ -30,19 +37,19 @@ exports.addressApartment = async (value) => {
     if (rawSlug !== undefined) {
         const s = String(rawSlug || '').trim().toLowerCase();
         if (!s) {
-            slugUnset = { slug: '' };
+            slugUnset = {slug: ''};
         } else {
             if (!exports.isValidSlug(s)) {
-                throw Object.assign(new Error('ชื่อลิงก์ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)'), { status: 400 });
+                throw Object.assign(new Error('ชื่อลิงก์ใช้ได้เฉพาะ a-z 0-9 และ - (3–40 ตัว)'), {status: 400});
             }
-            const taken = await ApartmentSchemaModel.exists({ slug: s, ...(apartmentId ? { _id: { $ne: apartmentId } } : { owner: { $ne: profileId } }) });
-            if (taken) throw Object.assign(new Error('ชื่อลิงก์นี้ถูกใช้แล้ว'), { status: 409 });
-            slugSet = { slug: s };
+            const taken = await ApartmentSchemaModel.exists({slug: s, ...(apartmentId ? {_id: {$ne: apartmentId}} : {owner: {$ne: profileId}})});
+            if (taken) throw Object.assign(new Error('ชื่อลิงก์นี้ถูกใช้แล้ว'), {status: 409});
+            slugSet = {slug: s};
         }
     }
 
     // เดิมไม่ได้บันทึก isSlipCheckEnabled เลย → แก้แล้วค่ากลับเป็นค่าเดิมทุกครั้ง
-    const slip = typeof isSlipCheckEnabled === 'boolean' ? { isSlipCheckEnabled } : {};
+    const slip = typeof isSlipCheckEnabled === 'boolean' ? {isSlipCheckEnabled} : {};
 
 
     try {
@@ -63,7 +70,7 @@ exports.addressApartment = async (value) => {
                         ...slip,
                         ...slugSet
                     },
-                    ...(Object.keys(slugUnset).length ? { $unset: slugUnset } : {})
+                    ...(Object.keys(slugUnset).length ? {$unset: slugUnset} : {})
                 },
                 {new: true}
             );
@@ -89,7 +96,7 @@ exports.addressApartment = async (value) => {
                     ...slip,
                     ...slugSet
                 },
-                ...(Object.keys(slugUnset).length ? { $unset: slugUnset } : {})
+                ...(Object.keys(slugUnset).length ? {$unset: slugUnset} : {})
             },
             {new: true, upsert: true}
         );
@@ -103,8 +110,8 @@ exports.addressApartment = async (value) => {
 }
 exports.listApartments = async (ownerId) => {
     try {
-        return await ApartmentSchemaModel.find({ owner: ownerId })
-            .sort({ createdAt: -1 })
+        return await ApartmentSchemaModel.find({owner: ownerId})
+            .sort({createdAt: -1})
             .exec();
     } catch (error) {
         throw error;
@@ -113,7 +120,7 @@ exports.listApartments = async (ownerId) => {
 
 exports.getApartmentById = async (ownerId, apartmentId) => {
     try {
-        return await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).exec();
+        return await ApartmentSchemaModel.findOne({_id: apartmentId, owner: ownerId}).exec();
     } catch (error) {
         throw error;
     }
@@ -163,7 +170,7 @@ exports.apartmentData = async (profileId, apartmentId = null) => {
     } else {
         data = await ApartmentSchemaModel.findOne({
             owner: profileId
-        }).sort({ createdAt: 1 }).exec();
+        }).sort({createdAt: 1}).exec();
     }
 
 
@@ -218,9 +225,9 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
     try {
 
         const data = await ApartmentSchemaModel.findOne(apartmentId
-            ? { _id: apartmentId, owner: accountId }
-            : { owner: accountId }
-        ).sort({ createdAt: 1 }).exec();
+            ? {_id: apartmentId, owner: accountId}
+            : {owner: accountId}
+        ).sort({createdAt: 1}).exec();
 
 
         if (!data) {
@@ -232,7 +239,7 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
 
         const name = String(services?.name ?? '').trim();
         if (!name) throw httpError(400, 'กรุณากรอกชื่อบริการ');
-        services = { ...services, name };
+        services = {...services, name};
 
         // เช็คว่ามี name นี้อยู่แล้วหรือยัง
         const existServiceName = await data.services.some(s => s.name === services.name)
@@ -253,7 +260,7 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
         const added = data.services[data.services.length - 1];
         const invalid = added.validateSync();
         if (invalid) throw httpError(400, Object.values(invalid.errors || {})[0]?.message || 'ข้อมูลบริการไม่ถูกต้อง');
-        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $push: { services: added.toObject() } });
+        await ApartmentSchemaModel.updateOne({_id: data._id}, {$push: {services: added.toObject()}});
         return data;
 
 
@@ -264,17 +271,19 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
 }
 exports.getServicesInApartment = async (accountId, apartmentId = null) => {
     const data = await ApartmentSchemaModel.findOne(apartmentId
-        ? { _id: apartmentId, owner: accountId }
-        : { owner: accountId }
-    ).sort({ createdAt: 1 }).select('services').lean();
+        ? {_id: apartmentId, owner: accountId}
+        : {owner: accountId}
+    ).sort({createdAt: 1}).select('services').lean();
     if (!data) sendError('ไม่พบข้อมูล', 'Your Apartment');
 
     // ข้อมูลเก่าบางหอมีช่องว่าง (null / {} ไม่มี _id) ปนอยู่ในรายการบริการ
     // → ไม่ส่งออกไป และล้างทิ้งใน DB (ตัวนี้ทำให้ "services.N.name is required" ตอนแก้/ลบ)
     const junk = (data.services || []).filter((x) => !x || !x._id);
     if (junk.length) {
-        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $pull: { services: { $in: [null, {}] } } }).catch(() => {});
-        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $pull: { services: { _id: { $exists: false } } } }).catch(() => {});
+        await ApartmentSchemaModel.updateOne({_id: data._id}, {$pull: {services: {$in: [null, {}]}}}).catch(() => {
+        });
+        await ApartmentSchemaModel.updateOne({_id: data._id}, {$pull: {services: {_id: {$exists: false}}}}).catch(() => {
+        });
     }
     delete data._id;
     data.services = (data.services || []).filter((x) => x && x._id);
@@ -285,17 +294,17 @@ exports.getServicesInApartment = async (accountId, apartmentId = null) => {
         ...s,
         basePrice: s.price,
         price: resolveServicePrice(s, nowKey),
-        upcoming: upcoming(s.priceSchedule, nowKey).map((e) => ({ ...e, effectiveLabel: periodLabel(e.effectiveFrom) })),
+        upcoming: upcoming(s.priceSchedule, nowKey).map((e) => ({...e, effectiveLabel: periodLabel(e.effectiveFrom)})),
     }));
     return data;
 };
 
-const httpError = (status, message) => Object.assign(new Error(message), { status });
+const httpError = (status, message) => Object.assign(new Error(message), {status});
 
 // เลขบัญชี: เอาเฉพาะตัวเลข (ผู้ใช้อาจพิมพ์ 123-4-56789-0)
 const cleanAccountNumber = (v) => String(v ?? '').replace(/\D/g, '');
 
-const bankFields = ({ bankKey, accountNumber, accountName, API_KEY, BRANCH_ID }, { keepEmptyKey = false } = {}) => {
+const bankFields = ({bankKey, accountNumber, accountName, API_KEY, BRANCH_ID}, {keepEmptyKey = false} = {}) => {
     const out = {};
     if (bankKey !== undefined) out.bankKey = String(bankKey).trim();
     if (accountNumber !== undefined) {
@@ -319,8 +328,8 @@ const assertNoDuplicateNumber = async (digits, exceptId = null) => {
     if (!digits) return;
     const n = Number(digits);
     const exists = await banks.exists({
-        accountNumber: { $in: [digits, ...(Number.isFinite(n) ? [n] : [])] },
-        ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+        accountNumber: {$in: [digits, ...(Number.isFinite(n) ? [n] : [])]},
+        ...(exceptId ? {_id: {$ne: exceptId}} : {}),
     });
     if (exists) throw httpError(409, 'เลขบัญชีนี้มีอยู่ในระบบแล้ว');
 };
@@ -329,15 +338,15 @@ const duplicateBank = (error) => error?.code === 11000 && (error.keyPattern?.acc
 
 exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName, apartmentId = null, API_KEY = undefined, BRANCH_ID = undefined) => {
     const apartment = apartmentId
-        ? await ApartmentSchemaModel.findOne({ _id: apartmentId, owner: ownerId }).select('_id')
-        : await ApartmentSchemaModel.findOne({ owner: ownerId }).sort({ createdAt: 1 }).select('_id');
+        ? await ApartmentSchemaModel.findOne({_id: apartmentId, owner: ownerId}).select('_id')
+        : await ApartmentSchemaModel.findOne({owner: ownerId}).sort({createdAt: 1}).select('_id');
     if (!apartment) throw httpError(404, 'ไม่พบอพาร์ทเมนท์');
 
-    const fields = bankFields({ bankKey, accountNumber, accountName, API_KEY, BRANCH_ID });
+    const fields = bankFields({bankKey, accountNumber, accountName, API_KEY, BRANCH_ID});
     if (!fields.bankKey || !fields.accountName) throw httpError(400, 'กรุณากรอกธนาคารและชื่อบัญชี');
     await assertNoDuplicateNumber(fields.accountNumber);
     try {
-        return await new banks({ apartmentId: apartment._id, ...fields }).save();
+        return await new banks({apartmentId: apartment._id, ...fields}).save();
     } catch (error) {
         if (duplicateBank(error)) throw httpError(409, 'เลขบัญชีนี้มีอยู่ในระบบแล้ว');
         throw error;
@@ -346,10 +355,10 @@ exports.BankAccount = async (ownerId, bankKey, accountNumber, accountName, apart
 
 // แก้ไขบัญชี (route ตรวจแล้วว่าเป็นบัญชีในหอของผู้ใช้ — ownsDoc)
 exports.updateBankAccountId = async (id, body) => {
-    const fields = bankFields(body, { keepEmptyKey: true });
+    const fields = bankFields(body, {keepEmptyKey: true});
     await assertNoDuplicateNumber(fields.accountNumber, id);
     try {
-        const updated = await banks.findOneAndUpdate({ _id: id }, { $set: fields }, { new: true, runValidators: true });
+        const updated = await banks.findOneAndUpdate({_id: id}, {$set: fields}, {new: true, runValidators: true});
         if (!updated) throw httpError(404, 'ไม่พบบัญชีธนาคาร');
         return updated;
     } catch (error) {
@@ -416,7 +425,7 @@ exports.getBankAccount = async (ownerId, apartmentId = null) => {
             {
                 $match: {
                     'apartmentData.owner': new mongoose.Types.ObjectId(ownerId),
-                    ...(apartmentId ? { apartmentId: new mongoose.Types.ObjectId(apartmentId) } : {}),
+                    ...(apartmentId ? {apartmentId: new mongoose.Types.ObjectId(apartmentId)} : {}),
                 }
             },
 
@@ -532,7 +541,7 @@ exports.getImageLogo = async (domain, slug = '') => {
  * ราคา: ไม่เขียนทับ — เพิ่มลง priceSchedule ให้มีผลตั้งแต่รอบบิลที่เลือก (ค่าเริ่มต้น = บิลเดือนหน้า)
  */
 exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effective = 'next', changedBy = '') => {
-    const apt = await ApartmentSchemaModel.findOne({ owner: ownerId, 'services._id': serviceId });
+    const apt = await ApartmentSchemaModel.findOne({owner: ownerId, 'services._id': serviceId});
     if (!apt) throw httpError(404, 'ไม่พบค่าบริการนี้');
     const svc = apt.services.id(serviceId);
 
@@ -547,6 +556,7 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
     if (body.description !== undefined) svc.description = body.description;
     if (body.unit !== undefined && ['monthly', 'daily', 'onetime'].includes(body.unit)) svc.unit = body.unit;
 
+
     let effectiveFrom = null;
     if (body.price !== undefined) {
         const price = Number(body.price);
@@ -557,7 +567,12 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
         const pending = upcoming(svc.priceSchedule, nowKey).length > 0;
         if (price !== priceAtTarget || pending) {
             const plain = (svc.priceSchedule || []).map((e) => (typeof e.toObject === 'function' ? e.toObject() : e));
-            svc.priceSchedule = addToSchedule(plain, { effectiveFrom, price, changedAt: new Date(), changedBy: String(changedBy || '') });
+            svc.priceSchedule = addToSchedule(plain, {
+                effectiveFrom,
+                price,
+                changedAt: new Date(),
+                changedBy: String(changedBy || '')
+            });
         } else {
             effectiveFrom = null;
         }
@@ -565,19 +580,19 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
     // บันทึกเฉพาะบริการตัวนี้ (ไม่ save ทั้งหอ — ข้อมูลเก่าที่ไม่ครบในรายการอื่นจะไม่ทำให้แก้ไม่ได้)
     if (!svc.name || !String(svc.name).trim()) throw httpError(400, 'กรุณากรอกชื่อบริการ');
     await ApartmentSchemaModel.updateOne(
-        { _id: apt._id, 'services._id': svc._id },
-        { $set: { 'services.$': svc.toObject() } }
+        {_id: apt._id, 'services._id': svc._id},
+        {$set: {'services.$': svc.toObject()}}
     );
-    return { service: svc, effectiveFrom, effectiveLabel: effectiveFrom != null ? periodLabel(effectiveFrom) : null };
+    return {service: svc, effectiveFrom, effectiveLabel: effectiveFrom != null ? periodLabel(effectiveFrom) : null};
 };
 
 /** ลบค่าบริการ และเอาออกจากผู้เช่าที่ใช้อยู่ (บิลที่ออกไปแล้วไม่กระทบ) */
 exports.deleteServiceInApartment = async (ownerId, serviceId) => {
-    const apt = await ApartmentSchemaModel.findOne({ owner: ownerId, 'services._id': serviceId });
+    const apt = await ApartmentSchemaModel.findOne({owner: ownerId, 'services._id': serviceId});
     if (!apt) throw httpError(404, 'ไม่พบค่าบริการนี้');
     // ลบตรง ๆ (ลบรายการที่ข้อมูลไม่ครบได้ด้วย เช่น บริการที่ไม่มีชื่อ)
-    await ApartmentSchemaModel.updateOne({ _id: apt._id }, { $pull: { services: { _id: apt.services.id(serviceId)._id } } });
+    await ApartmentSchemaModel.updateOne({_id: apt._id}, {$pull: {services: {_id: apt.services.id(serviceId)._id}}});
     const Tenant = mongoose.model('Tenant');
-    const r = await Tenant.updateMany({ serviceUsage: String(serviceId) }, { $pull: { serviceUsage: String(serviceId) } });
-    return { removedFromTenants: r.modifiedCount || 0 };
+    const r = await Tenant.updateMany({serviceUsage: String(serviceId)}, {$pull: {serviceUsage: String(serviceId)}});
+    return {removedFromTenants: r.modifiedCount || 0};
 };

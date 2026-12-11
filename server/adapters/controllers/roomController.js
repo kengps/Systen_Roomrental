@@ -426,6 +426,7 @@ const updateServiceItem = handleRequestError(async (c) => {
     const {serviceId} = c.req.param()
     const {effective, ...body} = await c.req.json()
     const data = await updateServiceInApartment(await ownerOfMe(c), serviceId, body, effective || 'next', c.get('user')?.id)
+
     await SubmitLogs({ipAddress: '', action: 'updateService', actor: c.get('user')?.id || '', details: {serviceId, ...body, effectiveFrom: data.effectiveFrom}})
     return sendResponseHono(c, 200, 'update service successfully', data)
 })
