@@ -82,7 +82,8 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
     const unitsOf = (p) => {
         const it = billItems.find((x) => (p.itemId && x.itemId === p.itemId)) || billItems.find((x) => x.categoryName === p.categoryName);
         const prev = it?.previousUnit ?? p.previousUnit, cur = it?.currentUnit ?? p.currentUnit;
-        return prev !== undefined && prev !== null && cur !== undefined && cur !== null ? { prev: Number(prev), cur: Number(cur) } : null;
+        const price = Number(it?.unitPrice ?? p.unitPrice) || 0;
+        return prev !== undefined && prev !== null && cur !== undefined && cur !== null ? { prev: Number(prev), cur: Number(cur), price } : null;
     };
     const rows = (bill.paidItems || []).length
         ? bill.paidItems.map((p) => ({ name: p.categoryName || p.description || "-", amount: Number(p.paidAmount ?? p.amount) || 0, units: unitsOf(p) }))
@@ -127,6 +128,7 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
                                     {r.units && (
                                         <span className="unit">
                                             หน่วยก่อนหน้า: {r.units.prev} → ปัจจุบัน: {r.units.cur} = {r.units.cur - r.units.prev} หน่วย
+                                            {r.units.price > 0 && <> × {r.units.price.toLocaleString("th-TH")} บาท</>}
                                         </span>
                                     )}
                                 </td>
