@@ -1,13 +1,7 @@
 import React, {Suspense} from 'react';
 import {Navigate, Route, Routes} from 'react-router-dom';
-import {Skeleton} from 'antd';
 import routes from '../routes';
-
-const PageSkeleton = () => (
-    <div style={{padding: 24}}>
-        <Skeleton active title paragraph={{rows: 6}}/>
-    </div>
-);
+import PageSkeleton from '../components/common/PageSkeleton';
 
 // ครอบแต่ละหน้า (ระดับ child ลงไป) ด้วย Suspense ของตัวเอง
 // → ตอนหน้าใหม่กำลังโหลด จะมี fallback แค่ในพื้นที่เนื้อหา (ตรง <Outlet />)

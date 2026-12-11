@@ -14,62 +14,79 @@ export const ROUTES = {
 };
 
 // Lazy load all components for better performance
-const HomePage = React.lazy(() => import("./pages/HomePage"));
-const PageNotFound = React.lazy(() => import("./pages/404/PageNotFound"));
-const AdminPages = React.lazy(() => import("./pages/admin/Admin"));
-const MemberPage = React.lazy(() => import('./pages/member/Member'));
+// เก็บตัวโหลดของทุกหน้าไว้ → prefetchPages() โหลดไฟล์หน้าที่เหลือตอนเครื่องว่าง
+// กดเมนูครั้งแรกจึงขึ้นทันที ไม่ต้องรอโหลดไฟล์
+const pageLoaders = [];
+const lazyPage = (load) => { pageLoaders.push(load); return React.lazy(load); };
+let prefetched = false;
+export const prefetchPages = () => {
+    if (prefetched) return;
+    prefetched = true;
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    const queue = [...pageLoaders];
+    const next = () => {
+        const load = queue.shift();
+        if (!load) return;
+        load().catch(() => {}).finally(() => idle(next));
+    };
+    idle(next);
+};
+const HomePage = lazyPage(() => import("./pages/HomePage"));
+const PageNotFound = lazyPage(() => import("./pages/404/PageNotFound"));
+const AdminPages = lazyPage(() => import("./pages/admin/Admin"));
+const MemberPage = lazyPage(() => import('./pages/member/Member'));
 
 // Auth components
-const IndexForm = React.lazy(() => import("./pages/login/Index"));
+const IndexForm = lazyPage(() => import("./pages/login/Index"));
 
 // Admin components
-const BankAccountPage = React.lazy(() => import("./pages/admin/apartment/BankAccountPage"));
-const MetersPages = React.lazy(() => import("./pages/admin/apartment/Meters"));
-const MeterImportPage = React.lazy(() => import("./pages/admin/apartment/MeterImportPage"));
-const SignupPage = React.lazy(() => import("./pages/signup/SignupPage"));
-const TrialsPage = React.lazy(() => import("./pages/admin/system/TrialsPage"));
-const NotificationsPage = React.lazy(() => import("./pages/admin/apartment/NotificationsPage"));
-const AnnouncementsPage = React.lazy(() => import("./pages/admin/apartment/AnnouncementsPage"));
-const MemberAnnouncements = React.lazy(() => import("./pages/member/announcements/MemberAnnouncements"));
-const BillIntegrityPage = React.lazy(() => import("./pages/admin/system/BillIntegrityPage"));
-const RepairsPage = React.lazy(() => import("./pages/admin/apartment/RepairsPage"));
-const RoomHistoryPage = React.lazy(() => import("./pages/admin/apartment/RoomHistoryPage"));
-const SubscriptionPage = React.lazy(() => import("./pages/admin/apartment/SubscriptionPage"));
-const SubscriptionsAdminPage = React.lazy(() => import("./pages/admin/system/SubscriptionsAdminPage"));
-const PaymentMethodsPage = React.lazy(() => import("./pages/admin/apartment/PaymentMethodsPage"));
-const MemberRepairs = React.lazy(() => import("./pages/member/repairs/MemberRepairs"));
-const SettingApartment = React.lazy(() => import("./pages/admin/apartment/SettingApartment"));
-const ManageServicesPage = React.lazy(() => import("./pages/admin/apartment/SevicesPage"));
-const TenantManagementPage = React.lazy(() => import("./pages/admin/apartment/TenantManagementPage"));
-const BillingSystem = React.lazy(() => import("./pages/admin/bill/BillingPage"));
-const PaymentsPage = React.lazy(() => import("./pages/admin/bill/PaymentsPage"));
-const CreateRoom = React.lazy(() => import("./pages/admin/CreateRoom"));
-const ListRoom = React.lazy(() => import("./pages/admin/ListRoom"));
-const StepperForm = React.lazy(() => import("./pages/admin/StepperForm/StepperForm"));
-const AddUserPage = React.lazy(() => import("./pages/admin/setting/AddUser"));
-const ListRoomChangeUnitPage = React.lazy(() => import("./pages/admin/setting/ListRoomChangeUnit"));
-const ManageUserPage = React.lazy(() => import("./pages/admin/setting/ManageUser"));
-const RentalContractPage = React.lazy(() => import("./pages/admin/apartment/RentalContractPage"));
+const BankAccountPage = lazyPage(() => import("./pages/admin/apartment/BankAccountPage"));
+const MetersPages = lazyPage(() => import("./pages/admin/apartment/Meters"));
+const MeterImportPage = lazyPage(() => import("./pages/admin/apartment/MeterImportPage"));
+const SignupPage = lazyPage(() => import("./pages/signup/SignupPage"));
+const TrialsPage = lazyPage(() => import("./pages/admin/system/TrialsPage"));
+const NotificationsPage = lazyPage(() => import("./pages/admin/apartment/NotificationsPage"));
+const AnnouncementsPage = lazyPage(() => import("./pages/admin/apartment/AnnouncementsPage"));
+const MemberAnnouncements = lazyPage(() => import("./pages/member/announcements/MemberAnnouncements"));
+const BillIntegrityPage = lazyPage(() => import("./pages/admin/system/BillIntegrityPage"));
+const RepairsPage = lazyPage(() => import("./pages/admin/apartment/RepairsPage"));
+const RoomHistoryPage = lazyPage(() => import("./pages/admin/apartment/RoomHistoryPage"));
+const SubscriptionPage = lazyPage(() => import("./pages/admin/apartment/SubscriptionPage"));
+const SubscriptionsAdminPage = lazyPage(() => import("./pages/admin/system/SubscriptionsAdminPage"));
+const PaymentMethodsPage = lazyPage(() => import("./pages/admin/apartment/PaymentMethodsPage"));
+const MemberRepairs = lazyPage(() => import("./pages/member/repairs/MemberRepairs"));
+const SettingApartment = lazyPage(() => import("./pages/admin/apartment/SettingApartment"));
+const ManageServicesPage = lazyPage(() => import("./pages/admin/apartment/SevicesPage"));
+const TenantManagementPage = lazyPage(() => import("./pages/admin/apartment/TenantManagementPage"));
+const BillingSystem = lazyPage(() => import("./pages/admin/bill/BillingPage"));
+const PaymentsPage = lazyPage(() => import("./pages/admin/bill/PaymentsPage"));
+const CreateRoom = lazyPage(() => import("./pages/admin/CreateRoom"));
+const ListRoom = lazyPage(() => import("./pages/admin/ListRoom"));
+const StepperForm = lazyPage(() => import("./pages/admin/StepperForm/StepperForm"));
+const AddUserPage = lazyPage(() => import("./pages/admin/setting/AddUser"));
+const ListRoomChangeUnitPage = lazyPage(() => import("./pages/admin/setting/ListRoomChangeUnit"));
+const ManageUserPage = lazyPage(() => import("./pages/admin/setting/ManageUser"));
+const RentalContractPage = lazyPage(() => import("./pages/admin/apartment/RentalContractPage"));
 
 // Member components
-const History = React.lazy(() => import("./pages/member/history/History"));
-const ApartmentInformations = React.lazy(() => import("./pages/member/informations/InformationsPage"));
-const PayMent = React.lazy(() => import("./pages/member/payments/PayMent"));
+const History = lazyPage(() => import("./pages/member/history/History"));
+const ApartmentInformations = lazyPage(() => import("./pages/member/informations/InformationsPage"));
+const PayMent = lazyPage(() => import("./pages/member/payments/PayMent"));
 
 // Utility components
-const LoadingSpinner = React.lazy(() => import("./components/LoadingSpinner/LoadingSpinner"));
-const ProtectedRoutes = React.lazy(() => import("./routes/ProtectedRoutes"));
-const AdminRoutes = React.lazy(() => import("./routes/AdminRoutes"));
-const MemberRoutes = React.lazy(() => import("./routes/MemberRoutes"));
-const NavigateToDb = React.lazy(() => import("./utilities/Navigate/NavigateToDb"));
-const Dashboard = React.lazy(() => import("./pages/admin/Dashboard"));
+const LoadingSpinner = lazyPage(() => import("./components/LoadingSpinner/LoadingSpinner"));
+const ProtectedRoutes = lazyPage(() => import("./routes/ProtectedRoutes"));
+const AdminRoutes = lazyPage(() => import("./routes/AdminRoutes"));
+const MemberRoutes = lazyPage(() => import("./routes/MemberRoutes"));
+const NavigateToDb = lazyPage(() => import("./utilities/Navigate/NavigateToDb"));
+const Dashboard = lazyPage(() => import("./pages/admin/Dashboard"));
 // const RedirectToDashboard = () => {
 //     return <Navigate to="/admin/dashboard" replace />;
 // };
 
-const BotTelegram = React.lazy(() => import("./pages/admin/apartment/BotTelegram"));
+const BotTelegram = lazyPage(() => import("./pages/admin/apartment/BotTelegram"));
 
-const GetUpdateLog = React.lazy(() => import("./pages/admin/setting/GetUpdateLog"));
+const GetUpdateLog = lazyPage(() => import("./pages/admin/setting/GetUpdateLog"));
 
 
 // Route configuration objects

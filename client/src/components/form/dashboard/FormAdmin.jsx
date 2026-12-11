@@ -5,7 +5,7 @@ import {useLocation, useNavigate} from 'react-router-dom';
 import {useMobile} from '../../../contexts/MobileContext';
 
 
-import routes from '../../../routes';
+import routes, {prefetchPages} from '../../../routes';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import AppContent from './elements/antd/AppContent';
 import AppFooter from './elements/antd/AppFooter';
@@ -43,6 +43,9 @@ const FormAdmin = () => {
         return keep(allMenuItems)
     }, [allMenuItems, perms]) // eslint-disable-line react-hooks/exhaustive-deps
 
+
+    // โหลดไฟล์หน้าอื่น ๆ ล่วงหน้าตอนเครื่องว่าง → กดเมนูครั้งแรกขึ้นทันที
+    useEffect(() => { const t = setTimeout(prefetchPages, 1500); return () => clearTimeout(t); }, []);
 
     // ตรวจสอบและนำทางไปยัง /admin/home เมื่ออยู่ที่ /admin
     useEffect(() => {
