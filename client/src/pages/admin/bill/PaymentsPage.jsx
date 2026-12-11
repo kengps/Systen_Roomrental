@@ -561,11 +561,11 @@ export default function PaymentsPage() {
     const openPrintWindow = (content) => {
         const styles = `<style>
       @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
-      @page { size: A4 portrait; margin: 1cm; }
+      @page { size: A4 portrait; margin: 0; }
       html, body { height: 100%; margin: 0; padding: 0; }
       body { font-family: 'Sarabun', sans-serif; }
       .page-layout { display: flex; flex-direction: column; height: 100vh; width: 100%; box-sizing: border-box; }
-      @media print { .page-layout { height: 277mm; } }
+      @media print { .page-layout { height: 297mm; padding: 10mm 12mm; } }
       .receipt-half { flex: 1 1 0; min-height: 0; overflow: hidden; }
       .cut-line { flex-shrink: 0; border: none; border-top: 2px dashed #999; text-align: center; margin: 1mm 0; }
       .cut-line::after { content: '✂'; font-size: 16px; position: relative; top: -12px; background: white; padding: 0 10px; }
@@ -573,7 +573,7 @@ export default function PaymentsPage() {
   </style>`;
 
         const printWindow = window.open("", "_blank", "width=800,height=600");
-        printWindow.document.write(`<html><head><title>ใบเสร็จรับเงิน</title>${styles}</head><body><div id="print-root"></div></body></html>`);
+        printWindow.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบเสร็จรับเงิน</title>${styles}</head><body><div id="print-root"></div></body></html>`);
         printWindow.document.close();
 
         // render React component ลงใน popup

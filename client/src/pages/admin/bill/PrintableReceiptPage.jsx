@@ -6,39 +6,48 @@ import React from "react";
  * bill มาจาก PaymentsPage (lineItems = ยอดสรุป, paidItems = รายการในบิล)
  */
 const css = `
-.prc { font-family: 'Sarabun','Noto Sans Thai',sans-serif; color: #0F172A; font-size: 11.5px; line-height: 1.45; height: 100%;
+.prc { font-family: 'Sarabun','Noto Sans Thai',sans-serif; color: #0F172A; font-size: 13px; line-height: 1.45; height: 100%;
   display: flex; flex-direction: column; box-sizing: border-box; padding: 2mm 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .prc * { box-sizing: border-box; }
+.prc table, .prc td, .prc th { font-family: inherit; }
 .prc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #4F46E5; }
 .prc-apt { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .prc-apt img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; }
-.prc-apt-name { font-size: 15px; font-weight: 700; color: #4F46E5; }
-.prc-apt-sub { font-size: 10.5px; color: #64748B; }
+.prc-apt-name { font-size: 17px; font-weight: 700; color: #4F46E5; }
+.prc-apt-sub { font-size: 11.5px; color: #64748B; }
 .prc-title { text-align: right; flex: none; }
-.prc-title h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.prc-title h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .prc-title .en { font-size: 9.5px; letter-spacing: .2em; color: #64748B; }
 .prc-copy { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: #EEF0FF; color: #3730A3; font-size: 10px; font-weight: 700; }
-.prc-info { display: grid; grid-template-columns: 0.7fr 1.6fr 1fr 1.3fr 1fr; gap: 6px; margin: 8px 0; }
-.prc-box { border: 1px solid #E6E8F0; border-radius: 7px; padding: 4px 8px; background: #F8F9FC; min-width: 0; }
-.prc-box small { display: block; font-size: 9.5px; color: #64748B; }
-.prc-box b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-info { display: grid; grid-template-columns: 0.6fr 1.4fr 0.9fr 1.7fr 0.9fr; gap: 8px; margin: 12px 0; }
+.prc-box { border: 1px solid #E6E8F0; border-radius: 8px; padding: 6px 10px; background: #F8F9FC; min-width: 0; }
+.prc-box small { display: block; font-size: 10.5px; color: #64748B; }
+.prc-box b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prc-box.room { background: #EEF0FF; border-color: #C7CCF5; }
-.prc-box.room b { color: #4F46E5; font-size: 15px; }
-.prc-main { display: grid; grid-template-columns: 1fr 230px; gap: 12px; align-items: start; }
+.prc-box.room b { color: #4F46E5; font-size: 17px; }
+.prc-main { display: grid; grid-template-columns: 1fr 250px; gap: 14px; align-items: start; }
 .prc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.prc-table th { font-size: 10px; font-weight: 600; color: #64748B; text-align: left; padding: 4px 6px; border-bottom: 1.5px solid #E2E8F0; }
-.prc-table td { padding: 3px 6px; border-bottom: 1px solid #F1F3F8; }
-.prc-table .num { text-align: right; width: 100px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prc-table th { font-size: 11px; font-weight: 600; color: #64748B; text-align: left; padding: 4px 6px; border-bottom: 1.5px solid #E2E8F0; }
+.prc-table td { padding: 6px 8px; font-size: 13.5px; border-bottom: 1px solid #EEF0F5; }
+.prc-table tbody tr:nth-child(even) td { background: #FAFBFD; }
+.prc-table tfoot td { font-weight: 700; border-top: 1.5px solid #E2E8F0; border-bottom: none; }
+.prc-table .num { text-align: right; width: 130px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prc-table .neg { color: #BE123C; }
-.prc-sum { border: 1px solid #E6E8F0; border-radius: 8px; padding: 6px 10px; }
-.prc-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
-.prc-sum .grand { margin: 4px -4px; padding: 5px 6px; background: #4F46E5; color: #fff; border-radius: 6px; font-weight: 700; font-size: 13px; }
+.prc-sum { border: 1px solid #E6E8F0; border-radius: 10px; padding: 8px 12px; }
+.prc-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+.prc-sum .grand { margin: 5px -5px; padding: 7px 8px; background: #4F46E5; color: #fff; border-radius: 8px; font-weight: 700; font-size: 15px; }
+.prc-pay { margin-top: 8px; border: 1px dashed #CBD5E1; border-radius: 10px; padding: 6px 12px; font-size: 12px; }
+.prc-pay div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.prc-pay span:first-child { color: #64748B; }
+.prc-note { margin-top: 10px; font-size: 12px; color: #64748B; }
+.prc-note .ln { border-bottom: 1px dotted #CBD5E1; height: 22px; }
 .prc-sum .ok { color: #15803D; font-weight: 600; }
 .prc-sum .bad { color: #BE123C; font-weight: 600; }
 .prc-sum .muted { color: #64748B; }
-.prc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding-top: 8px; font-size: 10.5px; color: #64748B; }
+.prc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding-top: 10px; font-size: 11px; color: #64748B; }
+.prc-signs { display: flex; gap: 28px; }
 .prc-sign { text-align: center; color: #0F172A; }
-.prc-sign .line { width: 150px; border-bottom: 1px dotted #94A3B8; height: 22px; margin-bottom: 2px; }
+.prc-sign .line { width: 160px; border-bottom: 1px dotted #94A3B8; height: 22px; margin-bottom: 2px; }
 `;
 
 const money = (n) => (Number(n) || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,7 +60,11 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
 
     const billDoc = bill.billId || {};
     const no = String(billDoc.billId || bill.paymentId || "").replace("BILL", "RCPT").replace("PAY", "RCPT");
-    const period = `${bill.billingPeriod?.month || "-"} ${bill.billingPeriod?.year ? Number(bill.billingPeriod.year) + 543 : ""}`;
+    const TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    const bp = billDoc.billingPeriod?.month ? { month: TH[billDoc.billingPeriod.month - 1], year: billDoc.billingPeriod.year } : bill.billingPeriod;
+    const bpMonth = bp?.month && bp.month !== "ไม่ระบุ" ? bp.month : "";
+    const bpYear = Number(bp?.year) ? (Number(bp.year) < 2400 ? Number(bp.year) + 543 : Number(bp.year)) : "";
+    const period = `${bpMonth} ${bpYear}`.trim() || "-";
 
     // ยอดสรุป (มาจาก lineItems ที่หน้า PaymentsPage เตรียมไว้)
     const items = bill.lineItems || [];
@@ -106,6 +119,9 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
                             </tr>
                         ))}
                     </tbody>
+                    <tfoot>
+                        <tr><td>รวม {rows.length} รายการ</td><td className="num">{money(rows.reduce((s, r) => s + r.amount, 0))}</td></tr>
+                    </tfoot>
                 </table>
 
                 <div className="prc-sum">
@@ -116,12 +132,28 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
                     {paidSoFar > 0 && <div className="muted"><span>ชำระสะสมของบิล</span><span>{money(paidSoFar)}</span></div>}
                     {excess > 0 && <div className="ok"><span>ชำระเกิน</span><span>{money(excess)}</span></div>}
                     {excess <= 0 && remaining > 0 && <div className="bad"><span>ค้างชำระ</span><span>{money(remaining)}</span></div>}
+                    {excess <= 0 && remaining <= 0 && paidSoFar > 0 && <div className="ok"><span>สถานะ</span><span>ชำระครบแล้ว</span></div>}
+                </div>
+            </div>
+
+            <div className="prc-main" style={{ marginTop: 4 }}>
+                <div className="prc-note">
+                    หมายเหตุ
+                    <div className="ln" /><div className="ln" />
+                </div>
+                <div className="prc-pay">
+                    <div><span>ช่องทางชำระ</span><span>{bill.paymentMethod || "-"}</span></div>
+                    {bill.confirmedBy?.name && <div><span>ยืนยันโดย</span><span>{bill.confirmedBy.auto ? "ระบบตรวจสลิป" : bill.confirmedBy.name}</span></div>}
+                    {bill.confirmedBy?.at && <div><span>ยืนยันเมื่อ</span><span>{dayjs(bill.confirmedBy.at).format("DD/MM/BBBB HH:mm")}</span></div>}
                 </div>
             </div>
 
             <div className="prc-foot">
-                <div>ชำระโดย: {bill.paymentMethod || "-"}<br />พิมพ์เมื่อ {dayjs().format("DD/MM/BBBB HH:mm")}</div>
-                <div className="prc-sign"><div className="line" />ผู้รับเงิน</div>
+                <div>พิมพ์เมื่อ {dayjs().format("DD/MM/BBBB HH:mm")}</div>
+                <div className="prc-signs">
+                    <div className="prc-sign"><div className="line" />ผู้จ่ายเงิน</div>
+                    <div className="prc-sign"><div className="line" />ผู้รับเงิน</div>
+                </div>
             </div>
         </div>
     );
