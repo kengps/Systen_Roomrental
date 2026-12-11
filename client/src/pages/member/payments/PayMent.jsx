@@ -109,9 +109,12 @@ const lateFeeOf = (bill) => Math.max(0, Number(bill?.lateFee?.amount) || 0);
 const hasMeter = (it) => it?.previousUnit !== undefined && it?.previousUnit !== null && it?.currentUnit !== undefined && it?.currentUnit !== null;
 
 // ฟังก์ชันสำหรับพิมพ์ใบเสร็จ
-const printReceipt = (bill) => {
+const printReceipt = (bill, info) => {
     const printWindow = window.open('', '_blank');
-    const receiptHtml = generateReceiptHtml(bill);
+    const receiptHtml = generateReceiptHtml(bill, {
+        roomNumber: bill?.roomNumber || bill?.tenant?.room?.roomNumber || info?.room?.roomNumber,
+        apartment: info?.apartment,
+    });
 
     printWindow.document.write(receiptHtml);
     printWindow.document.close();
@@ -600,7 +603,7 @@ export const PayMent = () => {
                             block
                             size="large"
                             icon={<PrinterOutlined />}
-                            onClick={() => printReceipt(selectedBill)}
+                            onClick={() => printReceipt(selectedBill, infoData?.data?.informations)}
                             style={{ fontWeight: 600 }}
                         >
                             พิมพ์ใบเสร็จ
@@ -622,7 +625,7 @@ export const PayMent = () => {
                                 </div>
                             </div>
                             {isPaid && (
-                                <button type="button" className="pd-chipbtn" onClick={() => printReceipt(selectedBill)}>
+                                <button type="button" className="pd-chipbtn" onClick={() => printReceipt(selectedBill, infoData?.data?.informations)}>
                                     <PrinterOutlined />ใบเสร็จ
                                 </button>
                             )}

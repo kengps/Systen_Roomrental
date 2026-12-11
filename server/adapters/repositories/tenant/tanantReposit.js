@@ -363,8 +363,13 @@ exports.ListBillingTenant = async (accountId) => {
     const bill = await Bill.find({tenant: tenantId._id})
         .populate([
             {path: 'apartment', select: 'billingSettings -_id'},
-            {path: 'tenant', select: 'firstName lastName'}
+            {path: 'tenant', select: 'firstName lastName room', populate: {path: 'room', select: 'roomNumber'}}
         ]);
+
+    // บิลเก่าบางใบไม่ได้บันทึกเลขห้องไว้ → ใช้ห้องของผู้เช่าแทน (ใบเสร็จจะได้ไม่ขึ้น N/A)
+    bill.forEach((b) => {
+        if (!b.roomNumber && b.tenant?.room?.roomNumber) b.roomNumber = b.tenant.room.roomNumber;
+    });
 
 
     return bill

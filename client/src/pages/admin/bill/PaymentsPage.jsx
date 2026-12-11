@@ -17,7 +17,6 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/th';
 import buddhistEra from 'dayjs/plugin/buddhistEra';
 import {useEffect, useMemo, useRef, useState} from 'react';
-import ReactDOMServer from 'react-dom/server';
 import ReactDOM from "react-dom/client";
 import {matchPath, useLocation, useNavigate} from 'react-router-dom';
 import {canclePayment, confirmPayment, getListPayments} from '../../../service/api/bill';
@@ -565,11 +564,12 @@ export default function PaymentsPage() {
       @page { size: A4 portrait; margin: 1cm; }
       html, body { height: 100%; margin: 0; padding: 0; }
       body { font-family: 'Sarabun', sans-serif; }
-      .page-layout { display: flex; flex-direction: column; height: 100%; width: 100%; box-sizing: border-box; }
+      .page-layout { display: flex; flex-direction: column; height: 100vh; width: 100%; box-sizing: border-box; }
+      @media print { .page-layout { height: 277mm; } }
       .receipt-half { flex: 1 1 0; min-height: 0; overflow: hidden; }
       .cut-line { flex-shrink: 0; border: none; border-top: 2px dashed #999; text-align: center; margin: 1mm 0; }
       .cut-line::after { content: '✂'; font-size: 16px; position: relative; top: -12px; background: white; padding: 0 10px; }
-      .page-break { page-break-after: always; }
+      .page-break { page-break-after: always; break-after: page; }
   </style>`;
 
         const printWindow = window.open("", "_blank", "width=800,height=600");
@@ -618,27 +618,24 @@ export default function PaymentsPage() {
         const billsToPrint = filteredData.filter(bill => bill.status === 'unprinted');
         if (billsToPrint.length === 0) return;
 
-        let allReceiptsHtml = '';
-        billsToPrint.forEach((bill, index) => {
-            const customerCopy = ReactDOMServer.renderToString(<PrintableReceiptPage bill={bill}
-                                                                                     apartmentData={apartmentData}
-                                                                                     copyTitle="ฉบับสำหรับลูกค้า "/>);
-            const officeCopy = ReactDOMServer.renderToString(<PrintableReceiptPage bill={bill}
-                                                                                   apartmentData={apartmentData}
-                                                                                   copyTitle="ฉบับสำหรับผู้ประกอบการ"/>);
+        const allReceipts = (
+            <>
+                {billsToPrint.map((bill, index) => (
+                    <div key={bill.billId?._id || bill.paymentId || index}
+                         className={`page-layout${index < billsToPrint.length - 1 ? ' page-break' : ''}`}>
+                        <div className="receipt-half">
+                            <PrintableReceiptPage bill={bill} apartmentData={apartmentData} copyTitle="ฉบับสำหรับลูกค้า"/>
+                        </div>
+                        <hr className="cut-line"/>
+                        <div className="receipt-half">
+                            <PrintableReceiptPage bill={bill} apartmentData={apartmentData} copyTitle="ฉบับสำหรับผู้ประกอบการ"/>
+                        </div>
+                    </div>
+                ))}
+            </>
+        );
 
-            allReceiptsHtml += `<div class="page-layout">
-                <div class="receipt-half">${customerCopy}</div>
-                <hr class="cut-line" />
-                <div class="receipt-half">${officeCopy}</div>
-            </div>`;
-
-            if (index < billsToPrint.length - 1) {
-                allReceiptsHtml += '<div class="page-break"></div>';
-            }
-        });
-
-        openPrintWindow(allReceiptsHtml);
+        openPrintWindow(allReceipts);
 
         const printedBillIds = billsToPrint.map(b => b.billId);
         setPaidBills(currentBills => currentBills.map(b => printedBillIds.includes(b.billId) ? {
