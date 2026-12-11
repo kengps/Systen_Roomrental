@@ -543,6 +543,7 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
         svc.name = name;
     }
     if (body.enabled !== undefined) svc.enabled = !!body.enabled;
+    if (body.applyToAll !== undefined) svc.applyToAll = !!body.applyToAll;
     if (body.description !== undefined) svc.description = body.description;
     if (body.unit !== undefined && ['monthly', 'daily', 'onetime'].includes(body.unit)) svc.unit = body.unit;
 

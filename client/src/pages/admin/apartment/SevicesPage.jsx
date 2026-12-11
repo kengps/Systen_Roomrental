@@ -301,6 +301,7 @@ export default function ManageServicesPage() {
             unit: 'monthly',
             price: 0,
             status: true,
+            applyToAll: false,
             description: '',
         },
     });
@@ -326,6 +327,7 @@ export default function ManageServicesPage() {
                 unit: item.unit,
                 price: item.price,
                 status: item.enabled,
+                applyToAll: !!item.applyToAll,
                 description: item.description,
             }));
             setServices(mappedData);
@@ -371,6 +373,7 @@ export default function ManageServicesPage() {
             unit: 'monthly',
             price: 0,
             status: true,
+            applyToAll: false,
             description: '',
         });
         setIsModalOpen(true);
@@ -383,6 +386,7 @@ export default function ManageServicesPage() {
             unit: service.unit,
             price: service.price,
             status: service.status,
+            applyToAll: !!service.applyToAll,
             description: service.description,
         });
         setIsModalOpen(true);
@@ -471,6 +475,9 @@ export default function ManageServicesPage() {
                                 <span className="ms-name">{trimmedName}</span>
                             ) : (
                                 <span className="ms-name-empty">(ยังไม่ระบุชื่อบริการ)</span>
+                            )}
+                            {record.applyToAll && (
+                                <Tag color="purple" style={{ marginLeft: 6, fontSize: 11, lineHeight: '18px', borderRadius: 99 }}>ทุกห้อง</Tag>
                             )}
                             {record.description && (
                                 <span className="ms-desc">{record.description}</span>
@@ -832,6 +839,22 @@ export default function ManageServicesPage() {
                             control={control}
                             render={({ field }) => (
                                 <Switch checked={field.value} onChange={field.onChange} />
+                            )}
+                        />
+                    </div>
+
+                    <div className="ms-status-box" style={{ marginTop: 12 }}>
+                        <div>
+                            <div style={{ fontWeight: 600, fontSize: 14 }}>ใช้กับทุกห้อง</div>
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                ทุกห้องที่มีผู้เช่าจะได้ค่าบริการนี้ในบิลอัตโนมัติ ไม่ต้องเพิ่มทีละห้อง (รวมผู้เช่าที่เข้าใหม่)
+                            </Text>
+                        </div>
+                        <Controller
+                            name="applyToAll"
+                            control={control}
+                            render={({ field }) => (
+                                <Switch checked={!!field.value} onChange={field.onChange} />
                             )}
                         />
                     </div>

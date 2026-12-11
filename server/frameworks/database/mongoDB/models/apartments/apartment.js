@@ -117,6 +117,11 @@ const ApartmentSchema = new Schema(
                     type: Boolean,
                     default: true,
                 },
+                // ใช้กับทุกห้อง: ทุกผู้เช่าที่กำลังเช่าได้บริการนี้ในบิลอัตโนมัติ (ไม่ต้องเพิ่มทีละห้อง)
+                applyToAll: {
+                    type: Boolean,
+                    default: false,
+                },
                 price: {
                     type: Number,
                     default: 0,

@@ -36,10 +36,17 @@ exports.getDataBilling = handleRequestError(async (c) => {
     if (resultBill?.apartment) {
         resultBill.apartment.meters = (resultBill.apartment.meters || []).map((m) => resolveMeter(m, key))
         const svc = new Map((resultBill.apartment.services || []).map((s) => [String(s._id), s]))
-        resultBill.tenants = (resultBill.tenants || []).map((t) => ({
-            ...t,
-            serviceUsage: (t.serviceUsage || []).map((u) => ({ ...u, price: resolveServicePrice(svc.get(String(u._id)) || u, key) })),
-        }))
+        // บริการที่ตั้ง "ใช้กับทุกห้อง" (และเปิดใช้งาน) → ใส่ให้ทุกผู้เช่าที่ยังไม่มี
+        const forAll = (resultBill.apartment.services || []).filter((s) => s && s._id && s.applyToAll && s.enabled !== false)
+        resultBill.tenants = (resultBill.tenants || []).map((t) => {
+            const own = (t.serviceUsage || []).map((u) => ({ ...u, price: resolveServicePrice(svc.get(String(u._id)) || u, key) }))
+            const have = new Set(own.map((u) => String(u._id)))
+            const extra = forAll.filter((s) => !have.has(String(s._id))).map((s) => ({
+                _id: s._id, name: s.name, unit: s.unit, description: s.description, applyToAll: true,
+                price: resolveServicePrice(s, key),
+            }))
+            return { ...t, serviceUsage: [...own, ...extra] }
+        })
         resultBill.period = { key, label: periodLabel(key) }
 
         // เลขมิเตอร์ที่นำเข้าไว้แล้วของรอบนี้ → หน้าออกบิลเติมให้เอง

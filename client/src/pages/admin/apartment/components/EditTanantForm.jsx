@@ -205,11 +205,16 @@ const EditTenantForm = ({
         onUpdateServices(tenant._id, serviceId, action);
     };
 
-    const tenantServices = tenant?.serviceUsage
-        .map((id) => servicesData.find((s) => s._id === id))
-        .filter(Boolean);
+    // บริการ "ใช้กับทุกห้อง" ได้อัตโนมัติ (ลบรายห้องไม่ได้ ต้องไปปิดที่หน้าค่าบริการ)
+    const forAll = servicesData.filter((s) => s.applyToAll && s.enabled !== false);
+    const tenantServices = [
+        ...forAll.map((s) => ({ ...s, _forAll: true })),
+        ...(tenant?.serviceUsage || [])
+            .map((id) => servicesData.find((s) => s._id === id))
+            .filter((s) => s && !(s.applyToAll && s.enabled !== false)),
+    ];
 
-    const availableServicesToAdd = servicesData.filter((s) => !tenant?.serviceUsage.includes(s._id));
+    const availableServicesToAdd = servicesData.filter((s) => !s.applyToAll && !tenant?.serviceUsage.includes(s._id));
 
     const getRemainingContract = () => {
         if (!tenant || tenant.tenancyStatus !== "renting") return null;
@@ -623,7 +628,7 @@ const EditTenantForm = ({
             <List
                 dataSource={tenantServices}
                 renderItem={(item) => (<List.Item
-                    actions={[<Button
+                    actions={item._forAll ? [] : [<Button
                         type="text"
                         danger
                         icon={<DeleteOutlined/>}
@@ -632,7 +637,7 @@ const EditTenantForm = ({
                     />,]}
                 >
                     <List.Item.Meta
-                        title={<span style={{fontSize: isMobile ? '12px' : '14px'}}>{item.name}</span>}
+                        title={<span style={{fontSize: isMobile ? '12px' : '14px'}}>{item.name}{item._forAll && <span style={{marginLeft: 6, padding: '0 8px', borderRadius: 99, background: '#F3E8FF', color: '#7E22CE', fontSize: 11}}>ทุกห้อง</span>}</span>}
                         description={<span
                             style={{fontSize: isMobile ? '11px' : '12px'}}>{`${item.price.toLocaleString()} บาท / ${item.type === "monthly" ? "เดือน" : "ครั้ง"}`}</span>}
                     />
