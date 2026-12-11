@@ -1,6 +1,6 @@
-import { BankOutlined, CheckCircleFilled, ClockCircleFilled, CloseCircleOutlined, CloseOutlined, CopyOutlined, DollarCircleOutlined, DownloadOutlined, FileTextOutlined, PrinterOutlined, RightOutlined, StopOutlined, UploadOutlined, WalletOutlined, WarningFilled } from '@ant-design/icons';
+import { BankOutlined, CheckCircleFilled, CheckOutlined, ClockCircleFilled, CloseCircleOutlined, CloseOutlined, CopyOutlined, DollarCircleOutlined, DownloadOutlined, FileDoneOutlined, FileTextOutlined, HomeOutlined, PrinterOutlined, RightOutlined, StopOutlined, ThunderboltOutlined, UploadOutlined, WalletOutlined, WarningFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, ConfigProvider, Divider, Drawer, Flex, Grid, Image, message, Modal, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Drawer, message, Modal, Segmented, Spin, Typography } from 'antd';
 import ChangeTag from '../../../components/common/ChangeTag';
 import { itemUsage, previousBill } from '../../../utilities/change';
 import dayjs from 'dayjs';
@@ -95,20 +95,34 @@ const formatDate = (dateString) => {
     });
 };
 
+// วันที่แบบสั้นสำหรับ timeline เช่น "19 พ.ย."
+const formatShortDate = (dateString) => {
+    if (!dateString) return '-';
+    return new Date(dateString).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+};
+
 // ค่าปรับคิดที่ server (bill.lateFee) จากวันครบกำหนดของบิลและเงื่อนไขที่ล็อกไว้ในบิล
 // เดิมหน้าเว็บคิดเองจาก "วันนี้" เทียบรอบของเดือนปัจจุบัน → บิลเก่าไม่โดนปรับ และตัวเลขไม่ตรงกับ server
 const lateFeeOf = (bill) => Math.max(0, Number(bill?.lateFee?.amount) || 0);
+
+// รายการที่มีมิเตอร์ (ค่าน้ำ/ค่าไฟ) → แสดงเป็นการ์ดคู่ใน Bento grid
+const hasMeter = (it) => it?.previousUnit !== undefined && it?.previousUnit !== null && it?.currentUnit !== undefined && it?.currentUnit !== null;
 
 // ฟังก์ชันสำหรับพิมพ์ใบเสร็จ
 const printReceipt = (bill) => {
     const printWindow = window.open('', '_blank');
     const receiptHtml = generateReceiptHtml(bill);
-    
+
     printWindow.document.write(receiptHtml);
     printWindow.document.close();
 };
 
-
+// ไอคอนหยดน้ำ (antd ไม่มีให้)
+const DropIcon = () => (
+    <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 2.7s6 6.1 6 10.6a6 6 0 0 1-12 0c0-4.5 6-10.6 6-10.6z" />
+    </svg>
+);
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (ตาม STYLE_GUIDE.md)                                  */
@@ -131,36 +145,68 @@ const PM_CSS = `
 .pm-bill { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; background: #fff; border: 1px solid ${PM.line};
   border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s ease; }
 .pm-bill:hover { border-color: ${PM.primary}; }
-.pm-bill:focus-visible, .pm-wrap button:focus-visible { outline: 3px solid ${PM.softLine}; outline-offset: 2px; }
+.pm-bill:focus-visible, .pm-wrap button:focus-visible, .pm-drawer button:focus-visible { outline: 3px solid ${PM.softLine}; outline-offset: 2px; }
 .pm-bill-top, .pm-bill-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
 .pm-bill-bottom { align-items: flex-end; }
 .pm-card { background: #fff; border: 1px solid ${PM.line}; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .pm-h { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.pm-items { display: flex; flex-direction: column; }
-.pm-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF0F5; }
-.pm-item:last-child { border-bottom: 0; }
-.pm-item-name { font-weight: 600; font-size: 15px; }
-.pm-item-sub { font-size: 13px; color: #64748B; margin-top: 2px; line-height: 1.5; }
-.pm-item-amt { font-weight: 700; font-size: 15px; white-space: nowrap; }
-.pm-dhead { background: ${PM.ink}; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
-.pm-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.pm-date { background: ${PM.raised}; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
-.pm-date span { font-size: 12px; color: ${PM.muted2}; } .pm-date strong { font-size: 14px; color: #fff; font-weight: 600; }
-.pm-dbody { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-.pm-dark-btn { background: ${PM.raised} !important; border-color: ${PM.raised} !important; color: #C7D2FE !important; }
+.pm-dbody { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .pm-soft-btn { background: ${PM.soft} !important; border-color: ${PM.softLine} !important; color: ${PM.softText} !important; }
 .pm-fine { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: #FFE4E9; color: #9F1239; border-radius: 12px; padding: 12px 14px; }
-.pm-sum { border-top: 1px dashed ${PM.line}; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: ${PM.muted}; }
-.pm-sum > div { display: flex; justify-content: space-between; }
-.pm-total { background: ${PM.soft}; border: 1px solid ${PM.softLine}; color: ${PM.softText}; border-radius: 16px; padding: 14px 16px;
-  display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
-.pm-total--ok { background: #DCFCE7; border-color: #BBF7D0; color: #166534; }
 .pm-note { background: #E6EEFF; color: #1E40AF; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
 .pm-bank { border: 1px solid ${PM.line}; background: ${PM.sunken}; border-radius: 16px; padding: 14px; display: flex; align-items: center; gap: 12px; }
 .pm-footer { display: flex; align-items: center; gap: 12px; }
 .pm-drawer .ant-drawer-footer { background: ${PM.ink}; padding: 14px 16px; border-top: 0; }
 .pm-drawer .ant-drawer-footer .ant-btn:disabled { background: ${PM.raised}; border-color: ${PM.raised}; color: ${PM.muted2}; }
 .pm-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* ---- Bill detail drawer: แบบที่ 2 (Top timeline + Bento grid) ---- */
+.pd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; background: ${PM.ink}; }
+.pd-top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pd-top-title { font-size: 18px; font-weight: 700; line-height: 1.3; color: #fff; }
+.pd-top-sub { font-size: 13px; color: ${PM.muted2}; }
+.pd-iconbtn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid ${PM.raised}; background: ${PM.raised}; color: #C7D2FE; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.pd-chipbtn { height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid ${PM.raised}; background: ${PM.raised}; color: #C7D2FE; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pd-steps { background: #fff; border-top: 1px solid ${PM.line}; border-bottom: 1px solid ${PM.line}; padding: 14px 12px 12px; }
+.pd-steps-row { position: relative; display: flex; justify-content: space-between; }
+.pd-track { position: absolute; left: 40px; right: 40px; top: 12px; height: 2px; background: ${PM.line}; }
+.pd-track-fill { height: 100%; background: #10B981; transition: width .3s ease; }
+.pd-step { position: relative; z-index: 1; width: 80px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pd-dot { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #E2E8F0; color: #94A3B8; }
+.pd-dot--done { background: #10B981; color: #fff; }
+.pd-dot--wait { background: #FBBF24; color: ${PM.ink}; box-shadow: 0 0 0 4px #FEF3C7; }
+.pd-dot--final { background: ${PM.primary}; color: #fff; }
+.pd-step-name { margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.pd-step-sub { font-size: 11px; color: #94A3B8; line-height: 1.3; }
+.pd-hero { background: ${PM.ink}; color: #fff; border-radius: 18px; padding: 16px; }
+.pd-hero-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pd-hero-label { font-size: 13px; color: ${PM.muted2}; }
+.pd-hero-amt { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.5px; }
+.pd-hero-side { font-size: 13px; color: ${PM.muted2}; text-align: right; }
+.pd-bar { height: 6px; background: rgba(255,255,255,.12); border-radius: 999px; margin-top: 12px; overflow: hidden; }
+.pd-bar > div { height: 100%; background: #34D399; border-radius: 999px; transition: width .3s ease; }
+.pd-row { background: #fff; border: 1px solid ${PM.line}; border-radius: 16px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pd-row-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pd-ico { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; background: ${PM.soft}; color: ${PM.primary}; }
+.pd-ico--amber { background: #FFF7E0; color: #D97706; }
+.pd-ico--sky { background: #E8F6FF; color: #0284C7; }
+.pd-name { font-size: 14px; font-weight: 700; }
+.pd-sub { font-size: 12px; color: #64748B; margin-top: 2px; line-height: 1.5; }
+.pd-amt { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.pd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pd-meter { background: #fff; border: 1px solid ${PM.line}; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pd-meter-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.pd-meter-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid #EEF0F5; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: ${PM.muted}; }
+.pd-chip { background: #F1F3F9; color: ${PM.ink}; border-radius: 6px; padding: 2px 8px; font-weight: 600; white-space: nowrap; }
+.pd-tabs-card { background: #fff; border: 1px solid ${PM.line}; border-radius: 16px; overflow: hidden; }
+.pd-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: ${PM.sunken}; border-bottom: 1px solid #EEF0F5; }
+.pd-tab { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: ${PM.muted}; padding: 8px 4px; border-radius: 12px; cursor: pointer; }
+.pd-tab[aria-selected="true"] { background: #fff; color: ${PM.primary}; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+.pd-tab-body { padding: 12px 14px; }
+.pd-scroll { max-height: 240px; overflow-y: auto; }
+.pd-kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; padding: 6px 0; }
+.pd-kv > span:first-child { color: ${PM.muted}; }
+.pd-kv > span:last-child { font-weight: 600; text-align: right; }
 @media (max-width: 640px) { .pm-banner { padding: 20px; } .pm-banner-title { font-size: 22px; } .pm-banner-stat { width: 100%; } }
 `;
 
@@ -172,6 +218,14 @@ const PILL_COLORS = {
     error: { bg: '#FFE4E9', fg: '#9F1239' },
     default: { bg: '#F1F3F9', fg: '#5B6478' },
 };
+// สีป้ายสถานะบนพื้นเข้ม (การ์ดยอดสุทธิ)
+const HERO_PILL_COLORS = {
+    success: { bg: 'rgba(16,185,129,.2)', fg: '#6EE7B7' },
+    warning: { bg: 'rgba(245,158,11,.2)', fg: '#FCD34D' },
+    info: { bg: 'rgba(96,165,250,.2)', fg: '#93C5FD' },
+    error: { bg: 'rgba(251,113,133,.2)', fg: '#FDA4AF' },
+    default: { bg: 'rgba(203,213,225,.18)', fg: '#CBD5E1' },
+};
 const StatusPill = ({ info }) => {
     const c = PILL_COLORS[info.color] || PILL_COLORS.default;
     return <span className="pm-pill" style={{ background: c.bg, color: c.fg }}>{info.icon}{info.text}</span>;
@@ -182,10 +236,7 @@ export const PayMent = () => {
     const [open, setOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [selectedBill, setSelectedBill] = useState(null);
-
-
-
-
+    const [drawerTab, setDrawerTab] = useState('history'); // 'history' | 'info'
 
     const [fileList, setFileList] = useState([]);
 
@@ -243,6 +294,11 @@ export const PayMent = () => {
     useEffect(() => {
         previousPathRef.prev = location.pathname;
     }, []);
+
+    // เปิดบิลใหม่ → กลับไปแท็บ "ประวัติการชำระ" เสมอ
+    useEffect(() => {
+        setDrawerTab('history');
+    }, [selectedBill?._id]);
 
     // 🔥 MOVE useMemo TO TOP LEVEL - ALWAYS CALLED
     const fineAmount = useMemo(() => lateFeeOf(selectedBill), [selectedBill]);
@@ -305,7 +361,7 @@ export const PayMent = () => {
             attachments: previewUrl,
             createdBy: user?.userPayLoad?.user?.id
         };
-       
+
 
 
         // ถ้าหอเปิดตรวจสลิปอัตโนมัติ server จะตรวจกับธนาคารก่อนตอบ (อาจใช้เวลาหลายวินาที)
@@ -351,8 +407,6 @@ export const PayMent = () => {
         }
     };
 
-    // มือถือ: แสดงรายการค่าใช้จ่ายเป็นรายการ (ชื่อซ้าย ยอดขวา) แทนตารางที่ต้องเลื่อนซ้ายขวา
-    const isNarrow = !Grid.useBreakpoint().md;
     // เทียบกับบิลเดือนก่อน: หน่วยน้ำ/ไฟ และยอดรวม
     const prevBill = selectedBill ? previousBill(selectedBill, data || []) : null;
     const prevUsageOf = (it) => {
@@ -366,76 +420,29 @@ export const PayMent = () => {
         if (cur === null || prev === null) return null;
         return <ChangeTag cur={cur} prev={prev} unit="หน่วย" label="ใช้เดือนก่อน" />;
     };
+    // คำอธิบายใต้ชื่อรายการที่ไม่มีมิเตอร์ (ค่าเช่า ฯลฯ)
     const itemSubText = (it) => {
-        const hasMeter = it.previousUnit !== undefined && it.previousUnit !== null && it.currentUnit !== undefined && it.currentUnit !== null;
-        if (hasMeter) {
-            const used = Number(it.currentUnit) - Number(it.previousUnit);
-            const price = Number(it.unitPrice);
-            return `${used.toLocaleString('th-TH')} หน่วย${Number.isFinite(price) && price ? ` × ${price.toLocaleString('th-TH')} บาท` : ''} · มิเตอร์ ${Number(it.previousUnit).toLocaleString('th-TH')} → ${Number(it.currentUnit).toLocaleString('th-TH')}`;
-        }
         const qty = Number(it.quantity);
         const price = Number(it.unitPrice);
         const desc = it.description && it.description !== it.categoryName ? it.description : '';
         const calc = qty > 1 && Number.isFinite(price) ? `${qty.toLocaleString('th-TH')} × ${formatCurrency(price)}` : '';
         return [desc, calc].filter(Boolean).join(' · ');
     };
+    // คำอธิบายใต้ชื่อรายการมิเตอร์ เช่น "2 หน่วย × 7 บาท"
+    const meterSubText = (it) => {
+        const used = Number(it.currentUnit) - Number(it.previousUnit);
+        const price = Number(it.unitPrice);
+        return `${used.toLocaleString('th-TH')} หน่วย${Number.isFinite(price) && price ? ` × ${price.toLocaleString('th-TH')} บาท` : ''}`;
+    };
+    // ไอคอนตามชนิดรายการ
+    const iconOf = (it) => {
+        const n = String(it?.categoryName || '');
+        if (/ไฟ/.test(n)) return { node: <ThunderboltOutlined />, cls: 'pd-ico--amber' };
+        if (/น้ำ/.test(n)) return { node: <DropIcon />, cls: 'pd-ico--sky' };
+        if (/เช่า/.test(n)) return { node: <HomeOutlined />, cls: '' };
+        return { node: <FileTextOutlined />, cls: '' };
+    };
 
-    // Table columns for bill items
-    const itemColumns = [
-        {
-            title: 'รายการ',
-            dataIndex: 'categoryName',
-            key: 'categoryName',
-            width: '25%'
-        },
-        {
-            title: 'รายละเอียด',
-            dataIndex: 'description',
-            key: 'description',
-            width: '25%',
-            render: (description, record) => {
-                if (record.previousUnit && record.currentUnit) {
-                    return (
-                        <div>
-                            <div>{description}</div>
-                            <Text type="secondary" style={{ fontSize: '12px' }}>
-                                หน่วยก่อนหน้า: {record.previousUnit} → ปัจจุบัน: {record.currentUnit} = {record.currentUnit - record.previousUnit} หน่วย
-                            </Text>
-                            {usageChange(record) && <div style={{ marginTop: 2 }}>{usageChange(record)}</div>}
-                        </div>
-                    );
-                }
-                return description;
-            }
-        },
-        {
-            title: 'ราคา/หน่วย',
-            dataIndex: 'unitPrice',
-            key: 'unitPrice',
-            width: '25%',
-            align: 'right',
-            // เดิมแสดง ฿NaN เมื่อรายการไม่มีราคาต่อหน่วย (เช่น ค่าเช่า)
-            render: (price) => (price === undefined || price === null || Number.isNaN(Number(price))) ? '-' : (
-                <Text style={{ color: price < 0 ? '#15803D' : 'inherit' }}>
-                    {formatCurrency(price)}
-                </Text>
-            )
-        },
-        {
-            title: 'จำนวนเงิน',
-            dataIndex: 'amount',
-            key: 'amount',
-            width: '25%',
-            align: 'right',
-            render: (amount) => (
-                <Text style={{ color: amount < 0 ? '#52c41a' : 'inherit' }}>
-                    {formatCurrency(amount)}
-                </Text>
-            )
-        }
-    ];
-
-    const todays = dayjs().format('D')
     const paymentDueDate = selectedBill?.apartment?.billingSettings?.paymentDueDate
 
     const UNPAID = ['pending', 'waiting', 'outstanding', 'rejected', 'partial', 'overdue', 'unpaid'];
@@ -458,6 +465,27 @@ export const PayMent = () => {
     });
 
     const banks = infoData?.data?.informations?.bank || [];
+
+    // ---- ข้อมูลสำหรับ drawer แบบที่ 2 ----
+    const items = selectedBill?.items || [];
+    const meterItems = items.filter(hasMeter);
+    const otherItems = items.filter((it) => !hasMeter(it));
+    const paidNow = Number(selectedBill?.paidAmount) || 0;
+    const progressPct = totalWithFine > 0 ? Math.min(100, Math.max(0, (paidNow / totalWithFine) * 100)) : 0;
+    const dueDay = selectedBill?.dueDate ? dayjs(selectedBill.dueDate) : null;
+    const duePassed = !!dueDay && dayjs().isAfter(dueDay, 'day');
+    const statusInfo = getStatusInfo(st);
+    const heroPill = HERO_PILL_COLORS[statusInfo.color] || HERO_PILL_COLORS.default;
+    const historyList = selectedBill?.paymentHistory || [];
+    const overpaid = isPaid ? paidNow - totalWithFine : 0;
+
+    const step3 = isPaid
+        ? { cls: 'pd-dot--done', node: <CheckOutlined />, name: 'ชำระแล้ว', sub: 'ครบถ้วน' }
+        : { cls: 'pd-dot--wait', node: '3', name: st === 'waiting' ? 'รอตรวจสอบ' : 'รอชำระ', sub: formatCurrency(Math.max(0, remaining)) };
+    const trackPct = isPaid ? 1 : duePassed ? 0.66 : 0.35;
+
+    const payFooter = selectedBill && CAN_PAY.includes(st) && selectedBill?.totalAmount > 0;
+    const paidFooter = selectedBill && isPaid;
 
     return (
         <ConfigProvider theme={PM_THEME}>
@@ -535,8 +563,12 @@ export const PayMent = () => {
                 open={!!billId && !!selectedBill}
                 onClose={onClose}
                 closable={false}
-                styles={{ header: { display: 'none' }, body: { padding: 0, background: PM.page } }}
-                footer={selectedBill && CAN_PAY.includes(st) && selectedBill?.totalAmount > 0 ? (
+                styles={{
+                    header: { display: 'none' },
+                    body: { padding: 0, background: PM.page },
+                    footer: paidFooter ? { background: '#fff', borderTop: `1px solid ${PM.line}` } : undefined,
+                }}
+                footer={payFooter ? (
                     <div className="pm-footer">
                         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                             <span style={{ fontSize: 12, color: PM.muted2 }}>ยอดที่ต้องโอน</span>
@@ -554,41 +586,78 @@ export const PayMent = () => {
                             ยืนยันการชำระ
                         </Button>
                     </div>
+                ) : paidFooter ? (
+                    <div className="pm-footer">
+                        <Button
+                            size="large"
+                            aria-label="ดาวน์โหลดใบเสร็จ"
+                            icon={<DownloadOutlined />}
+                            onClick={() => downloadReceipt(selectedBill)}
+                            style={{ width: 48, flex: 'none' }}
+                        />
+                        <Button
+                            type="primary"
+                            block
+                            size="large"
+                            icon={<PrinterOutlined />}
+                            onClick={() => printReceipt(selectedBill)}
+                            style={{ fontWeight: 600 }}
+                        >
+                            พิมพ์ใบเสร็จ
+                        </Button>
+                    </div>
                 ) : null}
             >
                 {selectedBill ? (
                     <div>
-                        {/* Drawer heading */}
-                        <div className="pm-dhead">
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                                <Button
-                                    type="text"
-                                    aria-label="ปิด"
-                                    icon={<CloseOutlined />}
-                                    onClick={onClose}
-                                    style={{ width: 44, height: 44, borderRadius: 12, background: PM.raised, color: '#C7D2FE' }}
-                                />
-                                {isPaid && (
-                                    <Space wrap>
-                                        <Button icon={<PrinterOutlined />} onClick={() => printReceipt(selectedBill)} className="pm-dark-btn">พิมพ์</Button>
-                                        <Button icon={<DownloadOutlined />} onClick={() => downloadReceipt(selectedBill)} className="pm-dark-btn">ดาวน์โหลด</Button>
-                                    </Space>
-                                )}
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                        {/* Top bar */}
+                        <div className="pd-top">
+                            <div className="pd-top-left">
+                                <button type="button" className="pd-iconbtn" aria-label="ปิด" onClick={onClose}><CloseOutlined /></button>
                                 <div style={{ minWidth: 0 }}>
-                                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#fff' }}>
+                                    <div className="pd-top-title">
                                         บิลเดือน {getThaiMonthName(selectedBill?.billingPeriod?.month)} {selectedBill?.billingPeriod?.year}
-                                    </h2>
-                                    <span style={{ fontSize: 13, color: PM.muted2 }}>เลขที่บิล {selectedBill.billNumber || '-'}</span>
+                                    </div>
+                                    <div className="pd-top-sub">เลขที่บิล {selectedBill.billNumber || '-'}</div>
                                 </div>
-                                <StatusPill info={getStatusInfo(st)} />
                             </div>
-                            <div className="pm-dates">
-                                <div className="pm-date"><span>วันที่ออกบิล</span><strong>{selectedBill?.billDate ? formatDate(selectedBill.billDate) : '-'}</strong></div>
-                                <div className="pm-date"><span>ครบกำหนดชำระ</span><strong>{selectedBill?.dueDate ? formatDate(selectedBill.dueDate) : '-'}</strong></div>
-                            </div>
+                            {isPaid && (
+                                <button type="button" className="pd-chipbtn" onClick={() => printReceipt(selectedBill)}>
+                                    <PrinterOutlined />ใบเสร็จ
+                                </button>
+                            )}
                         </div>
+
+                        {/* Horizontal timeline */}
+                        {!isRecalled(selectedBill) && (
+                            <div className="pd-steps">
+                                <div className="pd-steps-row">
+                                    <div className="pd-track">
+                                        <div className="pd-track-fill" style={{ width: `${trackPct * 100}%` }} />
+                                    </div>
+                                    <div className="pd-step">
+                                        <span className="pd-dot pd-dot--done"><CheckOutlined /></span>
+                                        <span className="pd-step-name">ออกบิล</span>
+                                        <span className="pd-step-sub">{formatShortDate(selectedBill?.billDate)}</span>
+                                    </div>
+                                    <div className="pd-step">
+                                        <span className={`pd-dot ${isPaid || duePassed ? 'pd-dot--done' : ''}`}>{isPaid || duePassed ? <CheckOutlined /> : '2'}</span>
+                                        <span className="pd-step-name">กำหนดชำระ</span>
+                                        <span className="pd-step-sub">{formatShortDate(selectedBill?.dueDate)}</span>
+                                    </div>
+                                    <div className="pd-step">
+                                        <span className={`pd-dot ${step3.cls}`}>{step3.node}</span>
+                                        <span className="pd-step-name" style={!isPaid ? { color: '#B45309' } : undefined}>{step3.name}</span>
+                                        <span className="pd-step-sub">{step3.sub}</span>
+                                    </div>
+                                    <div className="pd-step">
+                                        <span className={`pd-dot ${isPaid ? 'pd-dot--final' : ''}`}>{isPaid ? <FileDoneOutlined /> : '4'}</span>
+                                        <span className="pd-step-name" style={isPaid ? { color: PM.primary } : { color: '#94A3B8' }}>ใบเสร็จ</span>
+                                        <span className="pd-step-sub">{isPaid ? 'พร้อมใช้' : '-'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="pm-dbody">
                             {isRecalled(selectedBill) && (
@@ -616,97 +685,94 @@ export const PayMent = () => {
                                 </div>
                             )}
 
-                            {/* Items */}
                             {!isRecalled(selectedBill) && (
-                            <section className="pm-card">
-                                <h3 className="pm-h">รายการค่าใช้จ่าย</h3>
-                                {isNarrow ? (
-                                    <div className="pm-items">
-                                        {(selectedBill.items || []).map((it, i) => {
-                                            const sub = itemSubText(it);
-                                            const neg = Number(it.amount) < 0;
-                                            return (
-                                                <div className="pm-item" key={it._id || it.itemId || i}>
-                                                    <div style={{ minWidth: 0 }}>
-                                                        <div className="pm-item-name">{it.categoryName}</div>
-                                                        {sub && <div className="pm-item-sub">{sub}</div>}
-                                                        {usageChange(it) && <div style={{ marginTop: 4 }}>{usageChange(it)}</div>}
-                                                    </div>
-                                                    <div className="pm-item-amt" style={neg ? { color: '#15803D' } : undefined}>{formatCurrency(it.amount)}</div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                ) : (
-                                    <Table
-                                        dataSource={selectedBill.items}
-                                        columns={itemColumns}
-                                        rowKey={(r, i) => r._id || r.itemId || i}
-                                        pagination={false}
-                                        size="small"
-                                        scroll={{ x: 520 }}
-                                    />
-                                )}
-
-                                {fineAmount === 0 && selectedBill?.lateFee?.overridden && !['paid', 'cancelled'].includes(st) && (
-                                    <div className="pm-note">
-                                        เจ้าของหอยกเว้นค่าปรับให้แล้ว{selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}
-                                    </div>
-                                )}
-                                {fineAmount > 0 && !['paid', 'outstanding', 'waiting'].includes(st) && (
-                                    <div className="pm-fine">
-                                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                            <strong>ค่าปรับชำระล่าช้า</strong>
-                                            <span style={{ fontSize: 12 }}>
-                                                {selectedBill?.lateFee?.overridden
-                                                    ? `เจ้าของหอปรับค่าปรับให้แล้ว (เดิม ${formatCurrency(selectedBill.lateFee.original || 0)})${selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}`
-                                                    : `เลยวันครบกำหนด ${selectedBill?.lateFee?.daysLate || 0} วัน × ${formatCurrency(selectedBill?.lateFee?.perDay || 0)} ต่อวัน${selectedBill?.lateFee?.capped ? ` (ไม่เกิน ${formatCurrency(selectedBill.lateFee.cap)})` : ''}`}
+                                <>
+                                    {/* Hero: ยอดสุทธิ */}
+                                    <section className="pd-hero">
+                                        <div className="pd-hero-row">
+                                            <span className="pd-hero-label">ยอดชำระสุทธิประจำเดือน</span>
+                                            <span className="pm-pill" style={{ background: heroPill.bg, color: heroPill.fg }}>● {statusInfo.text}</span>
+                                        </div>
+                                        <div className="pd-hero-row" style={{ alignItems: 'baseline', marginTop: 6 }}>
+                                            <span className="pd-hero-amt">{formatCurrency(totalWithFine)}</span>
+                                            <span className="pd-hero-side">
+                                                {isPaid || remaining <= 0 ? 'ชำระแล้ว ' : 'ค้างชำระ '}
+                                                <strong style={{ color: isPaid || remaining <= 0 ? '#34D399' : '#FCD34D', fontWeight: 600 }}>
+                                                    {formatCurrency(isPaid || remaining <= 0 ? paidNow : remaining)}
+                                                </strong>
                                             </span>
                                         </div>
-                                        <strong style={{ whiteSpace: 'nowrap' }}>{formatCurrency(fineAmount)}</strong>
-                                    </div>
-                                )}
+                                        <div className="pd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPct)} aria-label="สัดส่วนที่ชำระแล้ว">
+                                            <div style={{ width: `${progressPct}%` }} />
+                                        </div>
+                                    </section>
 
-                                <div className="pm-sum">
-                                    <div><span>รวมทั้งหมด</span><span>{formatCurrency(totalWithFine)}</span></div>
-                                    {prevBill && (
-                                        <div style={{ alignItems: 'center' }}>
-                                            <span>เทียบบิลเดือนก่อน ({formatCurrency(prevBill.totalAmount)})</span>
-                                            <ChangeTag cur={Number(selectedBill.totalAmount) || 0} prev={Number(prevBill.totalAmount) || 0} unit="บาท" label="บิลเดือนก่อน" />
+                                    {/* Bento: รายการทั่วไป (ค่าเช่า ฯลฯ) */}
+                                    {otherItems.map((it, i) => {
+                                        const ic = iconOf(it);
+                                        const sub = itemSubText(it);
+                                        const neg = Number(it.amount) < 0;
+                                        return (
+                                            <div className="pd-row" key={it._id || it.itemId || `o${i}`}>
+                                                <div className="pd-row-main">
+                                                    <span className={`pd-ico ${ic.cls}`}>{ic.node}</span>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div className="pd-name">{it.categoryName}</div>
+                                                        {sub && <div className="pd-sub">{sub}</div>}
+                                                    </div>
+                                                </div>
+                                                <div className="pd-amt" style={neg ? { color: PM.okNum } : undefined}>{formatCurrency(it.amount)}</div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    {/* Bento: การ์ดมิเตอร์ (ค่าน้ำ/ค่าไฟ) 2 คอลัมน์ */}
+                                    {meterItems.length > 0 && (
+                                        <div className="pd-grid">
+                                            {meterItems.map((it, i) => {
+                                                const ic = iconOf(it);
+                                                const neg = Number(it.amount) < 0;
+                                                return (
+                                                    <div className="pd-meter" key={it._id || it.itemId || `m${i}`}>
+                                                        <div className="pd-meter-top">
+                                                            <span className={`pd-ico ${ic.cls}`} style={{ width: 32, height: 32, fontSize: 16, borderRadius: 10 }}>{ic.node}</span>
+                                                            <span className="pd-amt" style={neg ? { color: PM.okNum } : undefined}>{formatCurrency(it.amount)}</span>
+                                                        </div>
+                                                        <div className="pd-name">{it.categoryName}</div>
+                                                        <div className="pd-sub">{meterSubText(it)}</div>
+                                                        {usageChange(it) && <div style={{ marginTop: 4 }}>{usageChange(it)}</div>}
+                                                        <div className="pd-meter-foot">
+                                                            <span>มิเตอร์</span>
+                                                            <span className="pd-chip">{Number(it.previousUnit).toLocaleString('th-TH')} → {Number(it.currentUnit).toLocaleString('th-TH')}</span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     )}
-                                    <div><span>ชำระมาแล้ว</span><span style={{ color: PM.okNum }}>{formatCurrency(selectedBill.paidAmount)}</span></div>
-                                </div>
 
-                                {UNPAID.includes(st) && (
-                                    <div className="pm-total">
-                                        <span>ค้างชำระ</span>
-                                        <span style={{ fontSize: 24 }}>{formatCurrency(remaining)}</span>
-                                    </div>
-                                )}
-                                {isPaid && selectedBill.paidAmount - totalWithFine > 0 && (
-                                    <div className="pm-total pm-total--ok">
-                                        <span>ชำระเกิน</span>
-                                        <span style={{ fontSize: 24 }}>{formatCurrency(selectedBill.paidAmount - totalWithFine)}</span>
-                                    </div>
-                                )}
-                                {isPaid && (
-                                    <Button
-                                        type="primary"
-                                        block
-                                        size="large"
-                                        icon={<PrinterOutlined />}
-                                        onClick={() => printReceipt(selectedBill)}
-                                        style={{ fontWeight: 600, marginTop: 4 }}
-                                    >
-                                        พิมพ์ใบเสร็จ
-                                    </Button>
-                                )}
-                                {st === 'waiting' && (
-                                    <div className="pm-note">ส่งสลิปแล้ว กำลังรอผู้ดูแลตรวจสอบ</div>
-                                )}
-                            </section>
-
+                                    {fineAmount === 0 && selectedBill?.lateFee?.overridden && !['paid', 'cancelled'].includes(st) && (
+                                        <div className="pm-note">
+                                            เจ้าของหอยกเว้นค่าปรับให้แล้ว{selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}
+                                        </div>
+                                    )}
+                                    {fineAmount > 0 && !['paid', 'outstanding', 'waiting'].includes(st) && (
+                                        <div className="pm-fine">
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <strong>ค่าปรับชำระล่าช้า</strong>
+                                                <span style={{ fontSize: 12 }}>
+                                                    {selectedBill?.lateFee?.overridden
+                                                        ? `เจ้าของหอปรับค่าปรับให้แล้ว (เดิม ${formatCurrency(selectedBill.lateFee.original || 0)})${selectedBill.lateFee.overrideReason ? ` · ${selectedBill.lateFee.overrideReason}` : ''}`
+                                                        : `เลยวันครบกำหนด ${selectedBill?.lateFee?.daysLate || 0} วัน × ${formatCurrency(selectedBill?.lateFee?.perDay || 0)} ต่อวัน${selectedBill?.lateFee?.capped ? ` (ไม่เกิน ${formatCurrency(selectedBill.lateFee.cap)})` : ''}`}
+                                                </span>
+                                            </div>
+                                            <strong style={{ whiteSpace: 'nowrap' }}>{formatCurrency(fineAmount)}</strong>
+                                        </div>
+                                    )}
+                                    {st === 'waiting' && (
+                                        <div className="pm-note">ส่งสลิปแล้ว กำลังรอผู้ดูแลตรวจสอบ</div>
+                                    )}
+                                </>
                             )}
 
                             {/* Bank accounts + slip upload (เฉพาะบิลที่ต้องชำระ) */}
@@ -749,12 +815,49 @@ export const PayMent = () => {
                                 </>
                             )}
 
-                            {selectedBill?.paymentHistory?.length > 0 && (
-                                <section className="pm-card">
-                                    <h3 className="pm-h">ประวัติการชำระของบิลนี้</h3>
-                                    <PaymentHistory paymentHistory={selectedBill?.paymentHistory} />
-                                </section>
-                            )}
+                            {/* Tabs: ประวัติการชำระ / ข้อมูลรอบบิล */}
+                            <section className="pd-tabs-card">
+                                <div className="pd-tabs" role="tablist">
+                                    <button type="button" role="tab" className="pd-tab" aria-selected={drawerTab === 'history'} onClick={() => setDrawerTab('history')}>
+                                        ประวัติการชำระ ({historyList.length})
+                                    </button>
+                                    <button type="button" role="tab" className="pd-tab" aria-selected={drawerTab === 'info'} onClick={() => setDrawerTab('info')}>
+                                        ข้อมูลรอบบิล
+                                    </button>
+                                </div>
+                                <div className="pd-tab-body">
+                                    {drawerTab === 'history' ? (
+                                        historyList.length > 0 ? (
+                                            <div className="pd-scroll">
+                                                <PaymentHistory paymentHistory={historyList} />
+                                            </div>
+                                        ) : (
+                                            <div style={{ textAlign: 'center', color: PM.muted, fontSize: 13, padding: '8px 0' }}>ยังไม่มีประวัติการชำระ</div>
+                                        )
+                                    ) : (
+                                        <div>
+                                            <div className="pd-kv"><span>เลขที่บิล</span><span>{selectedBill.billNumber || '-'}</span></div>
+                                            <div className="pd-kv"><span>วันที่ออกบิล</span><span>{selectedBill?.billDate ? formatDate(selectedBill.billDate) : '-'}</span></div>
+                                            <div className="pd-kv"><span>ครบกำหนดชำระ</span><span>{selectedBill?.dueDate ? formatDate(selectedBill.dueDate) : '-'}</span></div>
+                                            {!isRecalled(selectedBill) && (
+                                                <>
+                                                    <div className="pd-kv"><span>รวมทั้งหมด</span><span>{formatCurrency(totalWithFine)}</span></div>
+                                                    {prevBill && (
+                                                        <div className="pd-kv">
+                                                            <span>เทียบบิลเดือนก่อน ({formatCurrency(prevBill.totalAmount)})</span>
+                                                            <ChangeTag cur={Number(selectedBill.totalAmount) || 0} prev={Number(prevBill.totalAmount) || 0} unit="บาท" label="บิลเดือนก่อน" />
+                                                        </div>
+                                                    )}
+                                                    <div className="pd-kv"><span>ชำระมาแล้ว</span><span style={{ color: PM.okNum }}>{formatCurrency(selectedBill.paidAmount)}</span></div>
+                                                    {overpaid > 0 && (
+                                                        <div className="pd-kv"><span>ชำระเกิน</span><span style={{ color: PM.okNum }}>{formatCurrency(overpaid)}</span></div>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
                         </div>
                     </div>
                 ) : (
