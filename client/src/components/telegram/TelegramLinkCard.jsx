@@ -174,7 +174,18 @@ export default function TelegramLinkContent({
     }
 
     const info = ch.pick(data);
+    const enabled = channel === 'line' ? data?.channels?.line !== false : data?.channels?.telegram !== false;
     const ready = channel === 'line' ? info?.hasChannel : info?.hasBot;
+    if (!enabled) {
+        return (
+            <Alert
+                type="info"
+                showIcon
+                message={`${ch.name} ถูกปิดใช้งานโดยเจ้าของหอ`}
+                description="เจ้าของหอปิดช่องทางนี้ไว้ในหน้าแจ้งเตือน ผู้เช่าจะยังไม่ได้รับข้อความทางช่องทางนี้"
+            />
+        );
+    }
     if (!ready) {
         return (
             <Alert

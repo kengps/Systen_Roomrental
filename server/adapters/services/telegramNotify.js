@@ -30,8 +30,7 @@ const DEFAULT_SETTINGS = {
     ownerAutoConfirmed: true,  // แจ้งเจ้าของหอเมื่อระบบยืนยันสลิปให้อัตโนมัติ
     ownerRepair: true,         // แจ้งเจ้าของหอเมื่อมีแจ้งซ่อมใหม่ / ผู้เช่าตอบ
     repairUpdates: true,       // แจ้งผู้เช่าเมื่อเรื่องแจ้งซ่อมคืบหน้า / เจ้าของหอตอบ
-    linePreferTelegram: true,  // ผูกไว้ทั้ง Telegram และ LINE → ส่งทาง Telegram อย่างเดียว (ประหยัดโควตา LINE)
-    lineAnnouncements: true,   // ส่งประกาศทาง LINE ด้วย (ใช้โควตา LINE ตามจำนวนผู้รับ)
+    channels: { line: true, telegram: true }, // ช่องทางที่หอเปิดใช้ (อย่างน้อย 1 ช่องทาง)
 }
 
 const clampInt = (v, min, max, d) => {
@@ -43,6 +42,10 @@ function normalizeSettings(s = {}) {
     const o = { ...DEFAULT_SETTINGS, ...(s || {}) }
     const bool = (k) => (typeof o[k] === 'boolean' ? o[k] : DEFAULT_SETTINGS[k])
     const days = Array.isArray(o.remindBeforeDays) ? o.remindBeforeDays : DEFAULT_SETTINGS.remindBeforeDays
+    const channels = (o.channels && typeof o.channels === 'object')
+        ? { line: o.channels.line !== false, telegram: o.channels.telegram !== false }
+        : { line: true, telegram: true }
+    if (!channels.line && !channels.telegram) channels.telegram = true // อย่างน้อย 1 ช่องทาง
     return {
         billIssued: bool('billIssued'),
         paymentResult: bool('paymentResult'),
@@ -57,8 +60,7 @@ function normalizeSettings(s = {}) {
         ownerAutoConfirmed: bool('ownerAutoConfirmed'),
         ownerRepair: bool('ownerRepair'),
         repairUpdates: bool('repairUpdates'),
-        linePreferTelegram: bool('linePreferTelegram'),
-        lineAnnouncements: bool('lineAnnouncements'),
+        channels,
     }
 }
 
@@ -190,19 +192,18 @@ async function deliver(conn, social, text, button, logBase) {
 
 /**
  * เลือกช่องทางที่จะส่งของผู้รับหนึ่งคน จาก socials ที่ผูกไว้ → [{ conn, social }]
- *  - ผูกไว้ทั้งสองทาง + linePreferTelegram → Telegram อย่างเดียว
- *  - ประกาศ + ปิด lineAnnouncements → ไม่ส่งทาง LINE
+ * ส่งเฉพาะช่องทางที่หอเปิดไว้ (settings.channels) และผู้รับเชื่อมไว้จริง (social active)
  */
-async function pickRoutes(apartmentId, socials, kind) {
+async function pickRoutes(apartmentId, socials) {
     const { settings } = await settingsFor(apartmentId)
+    const channels = settings.channels || { line: true, telegram: true }
     const tg = socials.find((x) => x.socialName === 'telegram')
     const ln = socials.find((x) => x.socialName === 'line')
-    const bot = tg ? await botFor(apartmentId) : null
-    const lc = ln ? await require('./lineService').channelFor(apartmentId) : null
+    const bot = tg && channels.telegram !== false ? await botFor(apartmentId) : null
+    const lc = ln && channels.line !== false ? await require('./lineService').channelFor(apartmentId) : null
     const routes = []
     if (bot && tg) routes.push({ conn: bot, social: tg })
-    const lineAllowed = lc && ln && !(kind === 'announcement' && !settings.lineAnnouncements)
-    if (lineAllowed && !(routes.length && settings.linePreferTelegram)) routes.push({ conn: lc, social: ln })
+    if (lc && ln) routes.push({ conn: lc, social: ln })
     return routes
 }
 
@@ -229,7 +230,7 @@ async function sendToTenant(tenantOrId, opts) {
     if (!apartmentId) return 'skipped'
     const socials = await SocialAccount.find({ tenantId: tenant._id, socialName: { $in: ['telegram', 'line'] }, active: { $ne: false } }).lean()
     if (!socials.length) return 'skipped'
-    const routes = await pickRoutes(apartmentId, socials, opts.kind)
+    const routes = await pickRoutes(apartmentId, socials)
     return deliverAll(routes, opts.text, opts.button, {
         apartmentId, kind: opts.kind, recipientType: 'tenant', tenantId: tenant._id,
         recipientName: [tenant.firstName, tenant.lastName].filter(Boolean).join(' '),
@@ -249,7 +250,7 @@ async function sendToStaff(apartmentId, opts) {
     }
     let sent = 0, failed = 0
     for (const list of byAccount.values()) {
-        const routes = await pickRoutes(apartmentId, list, opts.kind)
+        const routes = await pickRoutes(apartmentId, list)
         if (!routes.length) continue
         const s = list[0]
         const r = await deliverAll(routes, opts.text, opts.button, {

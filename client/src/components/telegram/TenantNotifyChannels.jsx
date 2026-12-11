@@ -10,8 +10,9 @@ export default function TenantNotifyChannels() {
     if (isLoading) return <Skeleton active paragraph={{ rows: 3 }} />;
     if (error) return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'} />;
 
-    const hasTelegram = !!data?.hasBot;
-    const hasLine = !!data?.line?.hasChannel;
+    const channels = data?.channels || {};
+    const hasTelegram = !!data?.hasBot && channels.telegram !== false;
+    const hasLine = !!data?.line?.hasChannel && channels.line !== false;
     if (!hasTelegram && !hasLine) return <Alert type="info" showIcon message="หอพักยังไม่เปิดใช้การแจ้งเตือนทาง LINE หรือ Telegram" />;
 
     const card = (channel) => (

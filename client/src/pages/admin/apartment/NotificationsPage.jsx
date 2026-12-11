@@ -82,6 +82,15 @@ function SettingsTab({ apartmentId }) {
     const [form, setForm] = useState(null);
     useEffect(() => { if (data?.settings) setForm(data.settings); }, [data]);
     const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
+    const setChannel = (k) => (v) => setForm((f) => {
+        const cur = f?.channels || {};
+        const next = { ...cur, [k]: !!v };
+        if (!next.line && !next.telegram) {
+            message.warning('ต้องเปิดใช้งานอย่างน้อย 1 ช่องทาง');
+            return f;
+        }
+        return { ...f, channels: next };
+    });
 
     const save = useMutation({
         mutationFn: () => updateNotifySettings(apartmentId, form),
@@ -156,11 +165,14 @@ function SettingsTab({ apartmentId }) {
                             title="แจ้งซ่อม" desc="มีแจ้งซ่อมใหม่ ผู้เช่าตอบข้อความ หรือแจ้งว่ายังซ่อมไม่เรียบร้อย" />
                     </Card>
 
-                    <Card size="small" title="ช่องทาง LINE (ประหยัดโควตา)">
-                        <SwitchRow checked={form.linePreferTelegram} onChange={set('linePreferTelegram')}
-                            title="คนที่เชื่อมทั้ง Telegram และ LINE ส่งทาง Telegram อย่างเดียว" desc="Telegram ส่งฟรีไม่จำกัด ส่วน LINE OA แพ็กเกจฟรีส่งได้ 300 ข้อความต่อเดือน" />
-                        <SwitchRow checked={form.lineAnnouncements} onChange={set('lineAnnouncements')}
-                            title="ส่งประกาศทาง LINE ด้วย" desc="ประกาศ 1 ครั้งใช้โควตาเท่ากับจำนวนผู้เช่าที่เชื่อม LINE" />
+                    <Card size="small" title="ช่องทางที่เปิดใช้ (เลือกอย่างน้อย 1 ช่องทาง)">
+                        <SwitchRow checked={form.channels?.line !== false} onChange={setChannel('line')}
+                            title="LINE" desc="หอส่วนใหญ่ใช้ LINE เป็นหลัก แจ้งเตือนผ่าน LINE Official Account" />
+                        <SwitchRow checked={form.channels?.telegram !== false} onChange={setChannel('telegram')}
+                            title="Telegram" desc="ตัวเลือกเสริม เช่น ผู้เช่าต่างชาติ หรือเจ้าของหอที่ใช้ Telegram เอง" />
+                        <Text type="secondary" style={{ fontSize: 13 }}>
+                            ผู้เช่าเลือกได้ว่าจะรับช่องทางไหน ภายในช่องทางที่หอเปิดไว้
+                        </Text>
                     </Card>
 
                     <div>

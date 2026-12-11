@@ -213,6 +213,15 @@ async function tenantApartmentId(tenant) {
 }
 
 const lineService = () => require('./lineService')
+
+/** ช่องทางที่หอเปิดไว้ (settings.channels) → { line, telegram } */
+async function apartmentChannels(apartmentId) {
+    if (!apartmentId) return { line: true, telegram: true }
+    const Apartment = require('mongoose').model('Apartment')
+    const apt = await Apartment.findById(apartmentId).select('notifySettings').lean().catch(() => null)
+    return require('./telegramNotify').normalizeSettings(apt?.notifySettings).channels
+}
+
 const socialView = (social) => (social ? {
     username: social.socialUsername || null,
     displayName: social.socialDisplayName || null,
@@ -223,6 +232,7 @@ const socialView = (social) => (social ? {
 /** คืน { hasBot, botUsername, botName, link, signature, linked, account, line: {...} } */
 async function linkInfoForTenant(tenant, { refresh = false } = {}) {
     const apartmentId = await tenantApartmentId(tenant)
+    const channels = await apartmentChannels(apartmentId)
     const bot = apartmentId ? await botModel.findOne({ apartmantId: apartmentId }) : null
     if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
 
@@ -236,6 +246,7 @@ async function linkInfoForTenant(tenant, { refresh = false } = {}) {
         hasBot: !!bot,
         botName: bot?.botName || null,
         botUsername,
+        channels,
         signature: tenant.signature,
         link: botUsername && tenant.signature ? `https://t.me/${botUsername}?start=${encodeURIComponent(tenant.signature)}` : null,
         linked: !!account,
@@ -262,6 +273,7 @@ async function linkInfoByAccountId(accountId, opts) {
 
 // ---------- เจ้าของหอ/staff ----------
 async function staffLinkInfo(accountId, apartmentId, { refresh = false } = {}) {
+    const channels = await apartmentChannels(apartmentId)
     const bot = await botModel.findOne({ apartmantId: apartmentId })
     if (bot && refresh) await syncBot(bot, { minGapMs: 3000 })
     const social = await SocialAccounModel.findOne({ role: 'staff', accountId, apartmentId, socialName: 'telegram' }).lean()
@@ -272,6 +284,7 @@ async function staffLinkInfo(accountId, apartmentId, { refresh = false } = {}) {
         hasBot: !!bot,
         botName: bot?.botName || null,
         botUsername,
+        channels,
         link: botUsername ? `https://t.me/${botUsername}?start=${staffPayload(accountId, apartmentId)}` : null,
         linked: !!social,
         account: socialView(social),
