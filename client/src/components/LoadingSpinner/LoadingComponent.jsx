@@ -1,424 +1,58 @@
 import * as React from "react";
 
+/**
+ * หน้าจอโหลดเต็มจอ — โทนเดียวกับแอป (พื้นสว่าง การ์ดขาว สีหลักของธีม)
+ * props เดิมยังรับได้ (variant / theme ไม่มีผลแล้ว)
+ */
+const css = `
+.rr-load { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(1200px 600px at 50% -10%, #EEF0FF 0%, rgba(238,240,255,0) 60%), #F4F5F9;
+  font-family: 'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif; animation: rr-fade .25s ease both; }
+.rr-load-card { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 32px 40px;
+  background: #FFFFFF; border: 1px solid #E6E8F0; border-radius: 24px; box-shadow: 0 20px 50px -20px rgba(15,23,42,.18); }
+.rr-load-mark { position: relative; display: flex; align-items: center; justify-content: center; }
+.rr-load-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #EEF0FF; border-top-color: #4F46E5; border-right-color: #4F46E5;
+  animation: rr-spin .9s linear infinite; }
+.rr-load-logo { border-radius: 30%; background: #4F46E5; color: #fff; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 20px rgba(79,70,229,.35); animation: rr-pulse 1.6s ease-in-out infinite; }
+.rr-load-text { font-size: 15px; font-weight: 600; color: #0F172A; display: flex; align-items: baseline; gap: 2px; }
+.rr-load-dots span { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%; background: #4F46E5;
+  animation: rr-dot 1.2s ease-in-out infinite; }
+.rr-load-dots span:nth-child(2) { animation-delay: .15s; }
+.rr-load-dots span:nth-child(3) { animation-delay: .3s; }
+.rr-load-sub { margin-top: -10px; font-size: 12.5px; color: #94A3B8; }
+@keyframes rr-spin { to { transform: rotate(360deg); } }
+@keyframes rr-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(.92); } }
+@keyframes rr-dot { 0%,80%,100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@keyframes rr-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rr-load-ring, .rr-load-logo, .rr-load-dots span { animation-duration: 3s; } }
+`;
 
-const LoadingComponent = ({
-    text = "Loading",
-    className = "",
-    variant = "gradient",
-    size = "md",
-    theme = "minimal",
-}) => {
-    const sizeConfig = {
-        sm: { spinner: 40, text: "text-sm", gap: "gap-4" },
-        md: { spinner: 60, text: "text-base", gap: "gap-6" },
-        lg: { spinner: 80, text: "text-xl", gap: "gap-8" },
-    };
+const SIZES = { sm: 56, md: 72, lg: 92 };
 
-    const config = sizeConfig[size];
-
-    const themeStyles = {
-        neon: {
-            bg: "from-purple-900 via-blue-900 to-indigo-900",
-            text: "text-cyan-300",
-            accent1: "#00f0ff",
-            accent2: "#ff00ff",
-            accent3: "#00ff88",
-        },
-        glass: {
-            bg: "from-slate-900 via-purple-900 to-slate-900",
-            text: "text-white",
-            accent1: "#ffffff",
-            accent2: "#a78bfa",
-            accent3: "#60a5fa",
-        },
-        gradient: {
-            bg: "from-rose-900 via-purple-900 to-indigo-900",
-            text: "text-rose-200",
-            accent1: "#fb7185",
-            accent2: "#c084fc",
-            accent3: "#818cf8",
-        },
-        minimal: {
-            bg: "from-gray-950 via-gray-900 to-black",
-            text: "text-gray-300",
-            accent1: "#d4d4d8",
-            accent2: "#a1a1aa",
-            accent3: "#71717a",
-        },
-        cosmic: {
-            bg: "from-indigo-950 via-violet-950 to-purple-950",
-            text: "text-violet-200",
-            accent1: "#8b5cf6",
-            accent2: "#d946ef",
-            accent3: "#06b6d4",
-        },
-    };
-
-    const currentTheme = themeStyles[theme];
-
-    const renderGradientSpinner = () => (
-        <div
-            className="relative"
-            style={{ width: config.spinner, height: config.spinner }}
-        >
-            <svg
-                className="absolute inset-0 w-full h-full animate-spin"
-                style={{ animationDuration: "2s" }}
-                viewBox="0 0 100 100"
-            >
-                <defs>
-                    <linearGradient id="gradient1" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop
-                            offset="0%"
-                            stopColor={currentTheme.accent1}
-                            stopOpacity="1"
-                        />
-                        <stop
-                            offset="50%"
-                            stopColor={currentTheme.accent2}
-                            stopOpacity="1"
-                        />
-                        <stop
-                            offset="100%"
-                            stopColor={currentTheme.accent3}
-                            stopOpacity="1"
-                        />
-                    </linearGradient>
-                    <filter id="glow">
-                        <feGaussianBlur stdDeviation="4" result="coloredBlur" />
-                        <feMerge>
-                            <feMergeNode in="coloredBlur" />
-                            <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                    </filter>
-                </defs>
-                <circle
-                    cx="50"
-                    cy="50"
-                    r="45"
-                    fill="none"
-                    stroke="url(#gradient1)"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeDasharray="283"
-                    strokeDashoffset="75"
-                    filter="url(#glow)"
-                />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-                <div
-                    className="rounded-full animate-pulse"
-                    style={{
-                        width: config.spinner * 0.3,
-                        height: config.spinner * 0.3,
-                        background: `radial-gradient(circle, ${currentTheme.accent2}, transparent)`,
-                    }}
-                />
-            </div>
-        </div>
-    );
-
-    const renderDotsSpinner = () => (
-        <div className="flex items-center justify-center gap-2">
-            {[0, 1, 2, 3].map((i) => (
-                <div
-                    key={i}
-                    className="rounded-full"
-                    style={{
-                        width: size === "sm" ? 8 : size === "md" ? 12 : 16,
-                        height: size === "sm" ? 8 : size === "md" ? 12 : 16,
-                        background:
-                            i % 2 === 0 ? currentTheme.accent1 : currentTheme.accent2,
-                        animation: "dotPulse 1.4s ease-in-out infinite",
-                        animationDelay: `${i * 0.2}s`,
-                        boxShadow: `0 0 20px ${i % 2 === 0 ? currentTheme.accent1 : currentTheme.accent2
-                            }`,
-                    }}
-                />
-            ))}
-        </div>
-    );
-
-    const renderOrbitSpinner = () => (
-        <div
-            className="relative"
-            style={{ width: config.spinner, height: config.spinner }}
-        >
-            {[0, 1, 2].map((i) => (
-                <div
-                    key={i}
-                    className="absolute inset-0 animate-spin"
-                    style={{
-                        animationDuration: `${2 + i * 0.5}s`,
-                        animationDirection: i % 2 === 0 ? "normal" : "reverse",
-                    }}
-                >
-                    <div
-                        className="absolute rounded-full"
-                        style={{
-                            width: 12,
-                            height: 12,
-                            top: 0,
-                            left: "50%",
-                            transform: "translateX(-50%)",
-                            background: [
-                                currentTheme.accent1,
-                                currentTheme.accent2,
-                                currentTheme.accent3,
-                            ][i],
-                            boxShadow: `0 0 20px ${[
-                                    currentTheme.accent1,
-                                    currentTheme.accent2,
-                                    currentTheme.accent3,
-                                ][i]
-                                }`,
-                        }}
-                    />
-                </div>
-            ))}
-            <div className="absolute inset-0 flex items-center justify-center">
-                <div
-                    className="rounded-full animate-pulse"
-                    style={{
-                        width: 16,
-                        height: 16,
-                        background: currentTheme.accent2,
-                        boxShadow: `0 0 30px ${currentTheme.accent2}`,
-                    }}
-                />
-            </div>
-        </div>
-    );
-
-    const renderWaveSpinner = () => (
-        <div className="flex items-center justify-center gap-1">
-            {[0, 1, 2, 3, 4, 6, 7].map((i) => (
-                <div
-                    key={i}
-                    className="rounded-full"
-                    style={{
-                        width: size === "sm" ? 3 : size === "md" ? 4 : 5,
-                        height: size === "sm" ? 20 : size === "md" ? 30 : 40,
-                        background: `linear-gradient(to top, ${currentTheme.accent1}, ${currentTheme.accent2})`,
-                        animation: "waveMove 1.2s ease-in-out infinite",
-                        animationDelay: `${i * 0.1}s`,
-                        boxShadow: `0 0 10px ${currentTheme.accent1}`,
-                    }}
-                />
-            ))}
-        </div>
-    );
-
-    const renderMorphSpinner = () => (
-        <div
-            className="relative"
-            style={{ width: config.spinner, height: config.spinner }}
-        >
-            <div
-                className="absolute inset-0 rounded-full"
-                style={{
-                    background: `linear-gradient(135deg, ${currentTheme.accent1}, ${currentTheme.accent2}, ${currentTheme.accent3})`,
-                    animation: "morph 3s ease-in-out infinite",
-                    boxShadow: `0 0 40px ${currentTheme.accent2}`,
-                }}
-            />
-        </div>
-    );
-
-    const renderRingsSpinner = () => (
-        <div
-            className="relative"
-            style={{ width: config.spinner, height: config.spinner }}
-        >
-            {[0, 1, 2].map((i) => (
-                <div
-                    key={i}
-                    className="absolute animate-spin"
-                    style={{
-                        inset: i * 8,
-                        border: "3px solid transparent",
-                        borderTopColor: [
-                            currentTheme.accent1,
-                            currentTheme.accent2,
-                            currentTheme.accent3,
-                        ][i],
-                        borderRadius: "50%",
-                        animationDuration: `${1.5 - i * 0.3}s`,
-                        animationDirection: i % 2 === 0 ? "normal" : "reverse",
-                        boxShadow: `0 0 15px ${[
-                                currentTheme.accent1,
-                                currentTheme.accent2,
-                                currentTheme.accent3,
-                            ][i]
-                            }`,
-                    }}
-                />
-            ))}
-        </div>
-    );
-
-    const renderSpinner = () => {
-        switch (variant) {
-            case "dots":
-                return renderDotsSpinner();
-            case "orbit":
-                return renderOrbitSpinner();
-            case "wave":
-                return renderWaveSpinner();
-            case "morph":
-                return renderMorphSpinner();
-            case "rings":
-                return renderRingsSpinner();
-            default:
-                return renderGradientSpinner();
-        }
-    };
-
-    const renderText = () => {
-        return text.split("").map((char, i) => (
-            <span
-                key={i}
-                className="inline-block"
-                style={{
-                    animation: "textFloat 2s ease-in-out infinite",
-                    animationDelay: `${i * 0.1}s`,
-                }}
-            >
-                {char === " " ? "\u00A0" : char}
-            </span>
-        ));
-    };
-
+const LoadingComponent = ({ text = "กำลังโหลด", className = "", size = "md", sub = "ระบบจัดการหอพัก" }) => {
+    const s = SIZES[size] || SIZES.md;
+    const logo = Math.round(s * 0.56);
     return (
-        <>
-            <style>{`
-        @keyframes dotPulse {
-          0%, 100% { 
-            transform: scale(0.5); 
-            opacity: 0.5; 
-          }
-          50% { 
-            transform: scale(1.2); 
-            opacity: 1; 
-          }
-        }
-
-        @keyframes waveMove {
-          0%, 100% { 
-            transform: scaleY(0.4);
-            opacity: 0.4;
-          }
-          50% { 
-            transform: scaleY(1);
-            opacity: 1;
-          }
-        }
-
-        @keyframes morph {
-          0%, 100% { 
-            border-radius: 50% 50% 50% 50%;
-            transform: rotate(0deg) scale(1);
-          }
-          25% { 
-            border-radius: 60% 40% 60% 40%;
-            transform: rotate(90deg) scale(0.9);
-          }
-          50% { 
-            border-radius: 40% 60% 40% 60%;
-            transform: rotate(180deg) scale(1.1);
-          }
-          75% { 
-            border-radius: 50% 50% 40% 60%;
-            transform: rotate(270deg) scale(0.95);
-          }
-        }
-
-        @keyframes textFloat {
-          0%, 100% { 
-            transform: translateY(0px);
-            opacity: 0.7;
-          }
-          50% { 
-            transform: translateY(-5px);
-            opacity: 1;
-          }
-        }
-
-        @keyframes fadeIn {
-          from { 
-            opacity: 0;
-            transform: scale(0.95);
-          }
-          to { 
-            opacity: 1;
-            transform: scale(1);
-          }
-        }
-      `}</style>
-
-            <div
-                className={`fixed inset-0 bg-gradient-to-br ${currentTheme.bg} flex items-center justify-center z-50 ${className}`}
-                style={{ animation: "fadeIn 0.5s ease-out" }}
-            >
-                <div className={`flex flex-col items-center ${config.gap}`}>
-                    {renderSpinner()}
-
-                    <div
-                        className={`${config.text} ${currentTheme.text} font-semibold tracking-wider`}
-                    >
-                        {renderText()}
-                        <span
-                            className="inline-block"
-                            style={{ animation: "dotPulse 1.4s ease-in-out infinite" }}
-                        >
-                            .
-                        </span>
-                        <span
-                            className="inline-block"
-                            style={{
-                                animation: "dotPulse 1.4s ease-in-out infinite",
-                                animationDelay: "0.2s",
-                            }}
-                        >
-                            .
-                        </span>
-                        <span
-                            className="inline-block"
-                            style={{
-                                animation: "dotPulse 1.4s ease-in-out infinite",
-                                animationDelay: "0.4s",
-                            }}
-                        >
-                            .
-                        </span>
+        <div className={`rr-load ${className}`} role="status" aria-live="polite">
+            <style>{css}</style>
+            <div className="rr-load-card">
+                <div className="rr-load-mark" style={{ width: s, height: s }}>
+                    <div className="rr-load-ring" />
+                    <div className="rr-load-logo" style={{ width: logo, height: logo }}>
+                        <svg viewBox="0 0 24 24" width={logo * 0.55} height={logo * 0.55} fill="none" stroke="currentColor"
+                             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" />
+                        </svg>
                     </div>
                 </div>
-
-                {/* Ambient particles */}
-                <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30">
-                    {[...Array(20)].map((_, i) => (
-                        <div
-                            key={i}
-                            className="absolute rounded-full"
-                            style={{
-                                width: Math.random() * 4 + 2,
-                                height: Math.random() * 4 + 2,
-                                left: `${Math.random() * 100}%`,
-                                top: `${Math.random() * 100}%`,
-                                background: [
-                                    currentTheme.accent1,
-                                    currentTheme.accent2,
-                                    currentTheme.accent3,
-                                ][i % 3],
-                                animation: `dotPulse ${2 + Math.random() * 3
-                                    }s ease-in-out infinite`,
-                                animationDelay: `${Math.random() * 2}s`,
-                            }}
-                        />
-                    ))}
+                <div className="rr-load-text">
+                    {String(text).replace(/[.\s]+$/, "")}
+                    <span className="rr-load-dots" aria-hidden="true"><span /><span /><span /></span>
                 </div>
+                {sub && <div className="rr-load-sub">{sub}</div>}
             </div>
-        </>
+        </div>
     );
 };
 
