@@ -30,7 +30,7 @@ export const generateReceiptHtml = (bill = {}, extra = {}) => {
             <td>
                 <div class="it-name">${esc(it.categoryName || it.description || '-')}</div>
                 ${it.description && it.description !== it.categoryName ? `<div class="it-sub">${esc(it.description)}</div>` : ''}
-                ${hasUnits(it) ? `<div class="it-sub">มิเตอร์ ${esc(it.previousUnit)} → ${esc(it.currentUnit)} = <b>${esc(it.currentUnit - it.previousUnit)}</b> หน่วย</div>` : ''}
+                ${hasUnits(it) ? `<div class="it-sub">หน่วยก่อนหน้า: ${esc(it.previousUnit)} → ปัจจุบัน: ${esc(it.currentUnit)} = <b>${esc(it.currentUnit - it.previousUnit)}</b> หน่วย</div>` : ''}
             </td>
             <td class="num">${it.unitPrice ? money(it.unitPrice) : '-'}</td>
             <td class="num strong">${money(it.amount)}</td>

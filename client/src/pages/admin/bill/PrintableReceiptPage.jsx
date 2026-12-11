@@ -33,6 +33,7 @@ const css = `
 .prc-table tfoot td { font-weight: 700; border-top: 1.5px solid #E2E8F0; border-bottom: none; }
 .prc-table .num { text-align: right; width: 130px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prc-table .neg { color: #BE123C; }
+.prc-table .unit { display: block; font-size: 11px; color: #64748B; }
 .prc-sum { border: 1px solid #E6E8F0; border-radius: 10px; padding: 8px 12px; }
 .prc-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; }
 .prc-sum .grand { margin: 5px -5px; padding: 7px 8px; background: #4F46E5; color: #fff; border-radius: 8px; font-weight: 700; font-size: 15px; }
@@ -76,8 +77,15 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
     const excess = Number(pick(items, "ชำระเกิน")?.amount) || 0;
     const remaining = Math.max(0, Math.round((billTotal + penalty - paidSoFar) * 100) / 100);
 
+    // เลขมิเตอร์จากรายการในบิล (จับคู่ด้วย itemId หรือชื่อรายการ)
+    const billItems = billDoc.items || [];
+    const unitsOf = (p) => {
+        const it = billItems.find((x) => (p.itemId && x.itemId === p.itemId)) || billItems.find((x) => x.categoryName === p.categoryName);
+        const prev = it?.previousUnit ?? p.previousUnit, cur = it?.currentUnit ?? p.currentUnit;
+        return prev !== undefined && prev !== null && cur !== undefined && cur !== null ? { prev: Number(prev), cur: Number(cur) } : null;
+    };
     const rows = (bill.paidItems || []).length
-        ? bill.paidItems.map((p) => ({ name: p.categoryName || p.description || "-", amount: Number(p.paidAmount ?? p.amount) || 0 }))
+        ? bill.paidItems.map((p) => ({ name: p.categoryName || p.description || "-", amount: Number(p.paidAmount ?? p.amount) || 0, units: unitsOf(p) }))
         : [{ name: "ค่าบริการตามบิล", amount: thisPayment }];
 
     return (
@@ -114,7 +122,14 @@ const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
                     <tbody>
                         {rows.map((r, i) => (
                             <tr key={`${r.name}-${i}`}>
-                                <td>{r.name}</td>
+                                <td>
+                                    {r.name}
+                                    {r.units && (
+                                        <span className="unit">
+                                            หน่วยก่อนหน้า: {r.units.prev} → ปัจจุบัน: {r.units.cur} = {r.units.cur - r.units.prev} หน่วย
+                                        </span>
+                                    )}
+                                </td>
                                 <td className={`num${r.amount < 0 ? " neg" : ""}`}>{money(r.amount)}</td>
                             </tr>
                         ))}

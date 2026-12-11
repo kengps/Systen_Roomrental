@@ -425,7 +425,13 @@ exports.getListPayments = async (ownerId, page = 1, limit = 10, from, apartmentI
                             paidAmount: 1,
                             remainingAmount: 1,
                             paymentHistory: 1,
-                            status: 1
+                            status: 1,
+                            // เลขมิเตอร์ของแต่ละรายการ (ใบเสร็จแสดง หน่วยก่อนหน้า → ปัจจุบัน)
+                            'items.itemId': 1,
+                            'items.categoryName': 1,
+                            'items.previousUnit': 1,
+                            'items.currentUnit': 1,
+                            'items.unitPrice': 1
                         }
                     }
                 ]
