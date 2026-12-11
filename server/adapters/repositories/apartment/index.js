@@ -230,6 +230,10 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
             // throw error;
         }
 
+        const name = String(services?.name ?? '').trim();
+        if (!name) throw httpError(400, 'กรุณากรอกชื่อบริการ');
+        services = { ...services, name };
+
         // เช็คว่ามี name นี้อยู่แล้วหรือยัง
         const existServiceName = await data.services.some(s => s.name === services.name)
 
@@ -243,9 +247,14 @@ exports.addServicesInApartment = async (accountId, services, apartmentId = null)
         }
 
 
-        // ถ้าไม่มี ให้เพิ่ม
+        // ถ้าไม่มี ให้เพิ่ม — ตรวจเฉพาะรายการใหม่ แล้ว $push ตรง ๆ
+        // (ไม่ save ทั้งหอ: ถ้ามีข้อมูลเก่าที่ไม่ครบ เช่น บริการไม่มีชื่อ จะทำให้บันทึกไม่ได้ทั้งหมด)
         data.services.push(services);
-        return await data.save();
+        const added = data.services[data.services.length - 1];
+        const invalid = added.validateSync();
+        if (invalid) throw httpError(400, Object.values(invalid.errors || {})[0]?.message || 'ข้อมูลบริการไม่ถูกต้อง');
+        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $push: { services: added.toObject() } });
+        return data;
 
 
     } catch (error) {
@@ -542,7 +551,12 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
             effectiveFrom = null;
         }
     }
-    await apt.save();
+    // บันทึกเฉพาะบริการตัวนี้ (ไม่ save ทั้งหอ — ข้อมูลเก่าที่ไม่ครบในรายการอื่นจะไม่ทำให้แก้ไม่ได้)
+    if (!svc.name || !String(svc.name).trim()) throw httpError(400, 'กรุณากรอกชื่อบริการ');
+    await ApartmentSchemaModel.updateOne(
+        { _id: apt._id, 'services._id': svc._id },
+        { $set: { 'services.$': svc.toObject() } }
+    );
     return { service: svc, effectiveFrom, effectiveLabel: effectiveFrom != null ? periodLabel(effectiveFrom) : null };
 };
 
@@ -550,8 +564,8 @@ exports.updateServiceInApartment = async (ownerId, serviceId, body = {}, effecti
 exports.deleteServiceInApartment = async (ownerId, serviceId) => {
     const apt = await ApartmentSchemaModel.findOne({ owner: ownerId, 'services._id': serviceId });
     if (!apt) throw httpError(404, 'ไม่พบค่าบริการนี้');
-    apt.services.pull({ _id: serviceId });
-    await apt.save();
+    // ลบตรง ๆ (ลบรายการที่ข้อมูลไม่ครบได้ด้วย เช่น บริการที่ไม่มีชื่อ)
+    await ApartmentSchemaModel.updateOne({ _id: apt._id }, { $pull: { services: { _id: apt.services.id(serviceId)._id } } });
     const Tenant = mongoose.model('Tenant');
     const r = await Tenant.updateMany({ serviceUsage: String(serviceId) }, { $pull: { serviceUsage: String(serviceId) } });
     return { removedFromTenants: r.modifiedCount || 0 };
