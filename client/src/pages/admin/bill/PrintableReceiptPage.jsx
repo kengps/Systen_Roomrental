@@ -1,290 +1,127 @@
-import { Typography } from "antd";
 import dayjs from "dayjs";
 import React from "react";
-const { Title } = Typography;
+
+/**
+ * ใบเสร็จสำหรับพิมพ์ (ฝั่งเจ้าของ) — ครึ่งหน้า A4 ต่อหนึ่งฉบับ
+ * bill มาจาก PaymentsPage (lineItems = ยอดสรุป, paidItems = รายการในบิล)
+ */
+const css = `
+.prc { font-family: 'Sarabun','Noto Sans Thai',sans-serif; color: #0F172A; font-size: 11.5px; line-height: 1.45; height: 100%;
+  display: flex; flex-direction: column; box-sizing: border-box; padding: 2mm 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.prc * { box-sizing: border-box; }
+.prc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #4F46E5; }
+.prc-apt { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.prc-apt img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; }
+.prc-apt-name { font-size: 15px; font-weight: 700; color: #4F46E5; }
+.prc-apt-sub { font-size: 10.5px; color: #64748B; }
+.prc-title { text-align: right; flex: none; }
+.prc-title h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.prc-title .en { font-size: 9.5px; letter-spacing: .2em; color: #64748B; }
+.prc-copy { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: #EEF0FF; color: #3730A3; font-size: 10px; font-weight: 700; }
+.prc-info { display: grid; grid-template-columns: 0.7fr 1.6fr 1fr 1.3fr 1fr; gap: 6px; margin: 8px 0; }
+.prc-box { border: 1px solid #E6E8F0; border-radius: 7px; padding: 4px 8px; background: #F8F9FC; min-width: 0; }
+.prc-box small { display: block; font-size: 9.5px; color: #64748B; }
+.prc-box b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-box.room { background: #EEF0FF; border-color: #C7CCF5; }
+.prc-box.room b { color: #4F46E5; font-size: 15px; }
+.prc-main { display: grid; grid-template-columns: 1fr 230px; gap: 12px; align-items: start; }
+.prc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.prc-table th { font-size: 10px; font-weight: 600; color: #64748B; text-align: left; padding: 4px 6px; border-bottom: 1.5px solid #E2E8F0; }
+.prc-table td { padding: 3px 6px; border-bottom: 1px solid #F1F3F8; }
+.prc-table .num { text-align: right; width: 100px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prc-table .neg { color: #BE123C; }
+.prc-sum { border: 1px solid #E6E8F0; border-radius: 8px; padding: 6px 10px; }
+.prc-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.prc-sum .grand { margin: 4px -4px; padding: 5px 6px; background: #4F46E5; color: #fff; border-radius: 6px; font-weight: 700; font-size: 13px; }
+.prc-sum .ok { color: #15803D; font-weight: 600; }
+.prc-sum .bad { color: #BE123C; font-weight: 600; }
+.prc-sum .muted { color: #64748B; }
+.prc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding-top: 8px; font-size: 10.5px; color: #64748B; }
+.prc-sign { text-align: center; color: #0F172A; }
+.prc-sign .line { width: 150px; border-bottom: 1px dotted #94A3B8; height: 22px; margin-bottom: 2px; }
+`;
+
+const money = (n) => (Number(n) || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pick = (items, name) => (items || []).find((i) => i.description === name);
 
 const PrintableReceiptPage = ({ bill, apartmentData, copyTitle }) => {
+    const apt = apartmentData?.result || {};
+    const logo = apt.logo && !/placehold\.co/.test(apt.logo) ? apt.logo : null;
+    const phones = (apt.phones || []).map((p) => p.number).filter(Boolean).join(", ");
 
-    const apartmentInfo = {
-        name: apartmentData?.result?.apartmentName,
-        address: apartmentData?.result?.addressLine,
-        phones: apartmentData?.result?.phones,
-        logo:
-            apartmentData?.result?.logo ||
-            "https://placehold.co/80x40/6366f1/ffffff?text=Logo",
-    };
+    const billDoc = bill.billId || {};
+    const no = String(billDoc.billId || bill.paymentId || "").replace("BILL", "RCPT").replace("PAY", "RCPT");
+    const period = `${bill.billingPeriod?.month || "-"} ${bill.billingPeriod?.year ? Number(bill.billingPeriod.year) + 543 : ""}`;
 
-    const monthYearDisplay = `${bill.billingPeriod.month} ${dayjs()
-        .year(bill.billingPeriod.year)
-        .add(543, "year")
-        .format("BBBB")}`;
+    // ยอดสรุป (มาจาก lineItems ที่หน้า PaymentsPage เตรียมไว้)
+    const items = bill.lineItems || [];
+    const thisPayment = Number(pick(items, "ค่าบริการตามบิล")?.amount ?? bill.totalAmount) || 0;
+    const penalty = Number(pick(items, "ค่าปรับ")?.amount) || 0;
+    const received = Number(pick(items, "ยอดรวมทั้งหมด")?.amount ?? bill.totalAmount) || 0;
+    const billTotal = Number(billDoc.totalAmount) || 0;
+    const paidSoFar = Number(pick(items, "ยอดชำระแล้ว")?.amount ?? billDoc.paidAmount) || 0;
+    const excess = Number(pick(items, "ชำระเกิน")?.amount) || 0;
+    const remaining = Math.max(0, Math.round((billTotal + penalty - paidSoFar) * 100) / 100);
+
+    const rows = (bill.paidItems || []).length
+        ? bill.paidItems.map((p) => ({ name: p.categoryName || p.description || "-", amount: Number(p.paidAmount ?? p.amount) || 0 }))
+        : [{ name: "ค่าบริการตามบิล", amount: thisPayment }];
 
     return (
-        <div>
-            {/* --- Global CSS for print page --- */}
-            <style>{`
-        @page {
-          size: A4;
-          margin: 10mm;
-        }
+        <div className="prc">
+            <style>{css}</style>
 
-        @media print {
-          body {
-            margin: 0;
-            padding: 0;
-          }
-          .print-page {
-             page-break-inside: avoid; 
-             page-break-after: auto;
-          }
-        }
-
-        .receipt-container {
-          font-family: 'Sarabun', sans-serif;
-          font-size: 12px;
-          line-height: 1.5;
-          color: #333;
-          display: flex;
-          flex-direction: column;
-          min-height: 100%;
-        }
-
-        .receipt-table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-bottom: 0.5rem;
-        }
-
-        .receipt-table th, .receipt-table td {
-          border: 1px solid #ddd;
-          padding: 6px;
-          font-size: 12px;
-        }
-
-        .receipt-table th {
-          background: #eef2ff;
-          font-weight: bold;
-        }
-
-        .text-right { text-align: right; }
-        .text-center { text-align: center; }
-      `}</style>
-
-            <div className="print-page">
-                <div className="receipt-container">
-                    {copyTitle && (
-                        <h4
-                            style={{
-                                textAlign: "center",
-                                fontWeight: "bold",
-                                margin: "0 0 1rem 0",
-                                color: "#4338ca",
-                            }}
-                        >
-                            {copyTitle}
-                        </h4>
-                    )}
-
-                    {/* Header */}
-                    <table style={{ width: "100%", marginBottom: "0.5rem" }}>
-                        <tbody>
-                            <tr>
-                                <td style={{ width: "60%" }}>
-                                    <img
-                                        src={apartmentInfo.logo}
-                                        alt="logo"
-                                        style={{
-                                            width: "70px",
-                                            marginBottom: "5px",
-                                            borderRadius: "4px",
-                                        }}
-                                    />
-                                    <br />
-                                    <strong style={{ fontSize: "14px", color: "#4f46e5" }}>
-                                        {apartmentInfo.name}
-                                    </strong>
-                                    <br />
-                                    {apartmentInfo?.phones?.map((item, index) => (
-                                        <span key={item._id || index} style={{ fontSize: "11px" }}>
-                                            {item.type === "mobile" ? "มือถือ" : "สำนักงาน"}:{" "}
-                                            {item.number}{" "}
-                                        </span>
-                                    ))}
-                                    <br />
-                                    <span style={{ fontSize: "11px" }}>{apartmentInfo.address}</span>
-                                </td>
-                                {/* <td style={{ verticalAlign: "top", textAlign: "right" }}>
-                                    <h3
-                                        style={{
-                                            margin: "0",
-                                            fontWeight: "bold",
-                                            color: "#4f46e5",
-                                        }}
-                                    >
-                                        {bill.tenantInfo.roomNumber}
-                                    </h3>
-                                </td> */}
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    {/* Title */}
-                    <h4
-                        style={{
-                            textAlign: "center",
-                            margin: "0 0 0.5rem 0",
-                            fontWeight: "bold",
-                            fontSize: "16px",
-                        }}
-                    >
-                        ใบเสร็จรับเงิน / Receipt
-                    </h4>
-
-                    {/* Info box */}
-                    <div
-                        style={{
-                            border: "1px solid #ddd",
-                            borderRadius: "4px",
-                            padding: "8px",
-                            marginBottom: "0.5rem",
-
-                        }}
-                    >
-                        <table style={{ width: "100%" }}>
-                            <tbody>
-                                <tr>
-                                    <td
-                                        //style={{ width: "70%", verticalAlign: "top" }}
-                                        style={{
-                                            width: "60%",
-                                            verticalAlign: "top",
-                                           
-                                        }}
-
-                                    >
-                                        <strong>ผู้เช่า:</strong> {bill.tenantInfo.name}
-                                        <br />
-                                        <strong>ที่อยู่:</strong>{" "}ห้อง {bill.tenantInfo.roomNumber}
-                                    </td>
-                                    <td style={{ width: "30%", verticalAlign: "top" }}>
-                                        <strong>เลขที่ No.</strong>:{" "}
-                                        {String(bill.billId.billId)
-                                            .replace("BILL", "RCPT")
-                                            .replace("PAY", "RCPT")}
-                                        <br />
-                                        <strong>วันที่ Date</strong>:{" "}
-                                        {dayjs(bill.paymentDate).format("DD/MM/BBBB")}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+            <div className="prc-head">
+                <div className="prc-apt">
+                    {logo && <img src={logo} alt="" />}
+                    <div style={{ minWidth: 0 }}>
+                        <div className="prc-apt-name">{apt.apartmentName || "หอพัก"}</div>
+                        {apt.addressLine && <div className="prc-apt-sub">{apt.addressLine}</div>}
+                        {phones && <div className="prc-apt-sub">โทร {phones}</div>}
                     </div>
-
-                    {/* Items table */}
-                    <table className="receipt-table">
-                        <thead>
-                            <tr>
-                                {/* <th style={{ width: "50px" }}>ลำดับ</th> */}
-                                <th>รายการ</th>
-                                <th style={{ width: "120px" }} className="text-right">
-                                    จำนวนเงิน
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {bill.lineItems.map((item, index) => (
-                                <React.Fragment key={`line-${item.description}-${index}`}>
-                                    <tr
-                                        style={{
-                                            background: index % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                                        }}
-                                    >
-                                        {/* <td className="text-center" style={{ fontWeight: "bold" }}>
-                                            {index + 1}
-                                        </td> */}
-                                        <td>
-                                            <strong>{item.description}</strong>
-                                            {item.details && (
-                                                <span style={{ fontWeight: "normal" }}>
-                                                    {" "}
-                                                    {item.details}
-                                                </span>
-                                            )}
-
-                                            {/* รายละเอียดย่อย */}
-                                            {item.description === "ค่าบริการตามบิล" &&
-                                                bill.paidItems && (
-                                                    <div
-                                                        style={{
-                                                            marginTop: "4px",
-                                                            paddingLeft: "12px",
-                                                            fontSize: "11px",
-                                                            color: "#555",
-                                                        }}
-                                                    >
-                                                        {bill.paidItems?.map((paid, i) => (
-                                                            <div
-                                                                key={`paid-${paid.itemId}-${i}`}
-                                                                style={{
-                                                                    display: "flex",
-                                                                    justifyContent: "space-between",
-                                                                    borderBottom:
-                                                                        i < bill.paidItems.length - 1
-                                                                            ? "1px dotted #ccc"
-                                                                            : "none",
-                                                                    paddingBottom: "2px",
-                                                                    marginBottom: "2px",
-                                                                }}
-                                                            >
-                                                                <span>• {paid.categoryName}</span>
-                                                                <span>
-                                                                    {paid.paidAmount.toLocaleString("th-TH", {
-                                                                        minimumFractionDigits: 2,
-                                                                    })}
-                                                                </span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                        </td>
-                                        <td
-                                            className="text-right"
-                                            style={{ fontWeight: "bold", verticalAlign: "top" }}
-                                        >
-                                            {item.amount.toLocaleString("th-TH", {
-                                                minimumFractionDigits: 2,
-                                            })}
-                                        </td>
-                                    </tr>
-                                </React.Fragment>
-                            ))}
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colSpan="2" className="text-right" style={{ fontWeight: "bold" }}>
-                                    รวมเป็นเงินทั้งสิ้น
-                                </td>
-                                <td
-                                    className="text-right"
-                                    style={{ fontWeight: "bold", background: "#eef2ff" }}
-                                >
-                                    {bill.totalAmount.toLocaleString("en-US", {
-                                        minimumFractionDigits: 2,
-                                    })}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
-
-                    {/* Footer */}
-                    {/* <div style={{ marginTop: "auto" }}>
-                        <span>ชำระโดย: {bill.paymentMethod}</span>
-                        <div style={{ marginTop: "2rem", textAlign: "right" }}>
-                            <p style={{ margin: 0 }}>.................................................</p>
-                            <p style={{ margin: 0 }}>(ผู้รับเงิน)</p>
-                        </div>
-                    </div> */}
                 </div>
+                <div className="prc-title">
+                    <h2>ใบเสร็จรับเงิน</h2>
+                    <div className="en">RECEIPT</div>
+                    {copyTitle && <div className="prc-copy">{copyTitle.trim()}</div>}
+                </div>
+            </div>
+
+            <div className="prc-info">
+                <div className="prc-box room"><small>ห้อง</small><b>{bill.tenantInfo?.roomNumber || "-"}</b></div>
+                <div className="prc-box"><small>ผู้เช่า</small><b>{bill.tenantInfo?.name || "-"}</b></div>
+                <div className="prc-box"><small>รอบบิล</small><b>{period}</b></div>
+                <div className="prc-box"><small>เลขที่</small><b>{no || "-"}</b></div>
+                <div className="prc-box"><small>วันที่ชำระ</small><b>{bill.paymentDate ? dayjs(bill.paymentDate).format("DD/MM/BBBB") : "-"}</b></div>
+            </div>
+
+            <div className="prc-main">
+                <table className="prc-table">
+                    <thead><tr><th>รายการ</th><th className="num">จำนวนเงิน (บาท)</th></tr></thead>
+                    <tbody>
+                        {rows.map((r, i) => (
+                            <tr key={`${r.name}-${i}`}>
+                                <td>{r.name}</td>
+                                <td className={`num${r.amount < 0 ? " neg" : ""}`}>{money(r.amount)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+
+                <div className="prc-sum">
+                    {billTotal > 0 && <div className="muted"><span>ยอดบิล</span><span>{money(billTotal)}</span></div>}
+                    <div><span>ชำระครั้งนี้</span><span>{money(thisPayment)}</span></div>
+                    {penalty > 0 && <div><span>ค่าปรับ</span><span>{money(penalty)}</span></div>}
+                    <div className="grand"><span>รับเงินทั้งสิ้น</span><span>{money(received)}</span></div>
+                    {paidSoFar > 0 && <div className="muted"><span>ชำระสะสมของบิล</span><span>{money(paidSoFar)}</span></div>}
+                    {excess > 0 && <div className="ok"><span>ชำระเกิน</span><span>{money(excess)}</span></div>}
+                    {excess <= 0 && remaining > 0 && <div className="bad"><span>ค้างชำระ</span><span>{money(remaining)}</span></div>}
+                </div>
+            </div>
+
+            <div className="prc-foot">
+                <div>ชำระโดย: {bill.paymentMethod || "-"}<br />พิมพ์เมื่อ {dayjs().format("DD/MM/BBBB HH:mm")}</div>
+                <div className="prc-sign"><div className="line" />ผู้รับเงิน</div>
             </div>
         </div>
     );

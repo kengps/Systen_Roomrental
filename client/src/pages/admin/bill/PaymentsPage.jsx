@@ -560,7 +560,7 @@ export default function PaymentsPage() {
     // --- Print functions ---
     const openPrintWindow = (content) => {
         const styles = `<style>
-      @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
       @page { size: A4 portrait; margin: 1cm; }
       html, body { height: 100%; margin: 0; padding: 0; }
       body { font-family: 'Sarabun', sans-serif; }
@@ -582,10 +582,10 @@ export default function PaymentsPage() {
                 .render(content);
 
             // สั่ง print หลังจาก render เสร็จ
-            setTimeout(() => {
-                printWindow.print();
-                printWindow.close();
-            }, 500);
+            // รอฟอนต์ไทยโหลดก่อน ไม่งั้นพิมพ์ออกมาเป็นฟอนต์สำรอง
+            const go = () => setTimeout(() => { printWindow.print(); printWindow.close(); }, 300);
+            const fonts = printWindow.document.fonts;
+            if (fonts?.ready) fonts.ready.then(go); else go();
         };
     };
 
