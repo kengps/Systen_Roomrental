@@ -6,7 +6,7 @@
  *
  * เมื่อแก้ไฟล์นี้ ให้เปลี่ยน VERSION เพื่อให้เครื่องผู้ใช้ล้างแคชเก่า
  */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL_CACHE = `shell-${VERSION}`;
 const ASSET_CACHE = `assets-${VERSION}`;
 const FONT_CACHE = `fonts-${VERSION}`;
@@ -107,6 +107,8 @@ async function cacheFirst(req, cacheName) {
     const cached = await cache.match(req, MATCH);
     if (cached) return cached;
     const res = await fetch(req);
-    if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+    // ไฟล์ที่ไม่มีแล้ว server จะส่ง index.html กลับมาแทน → อย่าเก็บลงแคชเป็นไฟล์ JS/CSS
+    const isHtml = (res.headers.get('content-type') || '').includes('text/html');
+    if ((res.ok && !isHtml) || res.type === 'opaque') cache.put(req, res.clone());
     return res;
 }

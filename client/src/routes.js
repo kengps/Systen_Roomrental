@@ -1,5 +1,6 @@
 import React from "react";
 import { withHub } from "./components/common/HubTabs.jsx";
+import { isChunkError, reloadOnceForNewVersion } from "./utilities/chunkReload";
 
 
 
@@ -17,7 +18,14 @@ export const ROUTES = {
 // เก็บตัวโหลดของทุกหน้าไว้ → prefetchPages() โหลดไฟล์หน้าที่เหลือตอนเครื่องว่าง
 // กดเมนูครั้งแรกจึงขึ้นทันที ไม่ต้องรอโหลดไฟล์
 const pageLoaders = [];
-const lazyPage = (load) => { pageLoaders.push(load); return React.lazy(load); };
+const lazyPage = (load) => {
+    pageLoaders.push(load);
+    // ไฟล์หน้าหาย (เพิ่ง deploy เวอร์ชันใหม่) → รีโหลดให้เอง แทนที่จะค้างเป็นจอขาว
+    return React.lazy(() => load().catch((err) => {
+        if (isChunkError(err) && reloadOnceForNewVersion()) return new Promise(() => {});
+        throw err;
+    }));
+};
 let prefetched = false;
 export const prefetchPages = () => {
     if (prefetched) return;
