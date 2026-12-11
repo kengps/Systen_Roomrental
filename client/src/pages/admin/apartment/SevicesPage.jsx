@@ -284,6 +284,8 @@ export default function ManageServicesPage() {
     const [services, setServices] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingService, setEditingService] = useState(null);
+    // เปลี่ยนราคา: มีผลตั้งแต่บิลเดือนนี้ หรือบิลเดือนหน้า (บิลที่ออกไปแล้วไม่เปลี่ยน)
+    const [effective, setEffective] = useState('current');
 
     // Filter states
     const [searchText, setSearchText] = useState('');
@@ -294,6 +296,7 @@ export default function ManageServicesPage() {
         control,
         handleSubmit,
         reset,
+        watch,
         formState: { errors },
     } = useForm({
         defaultValues: {
@@ -328,6 +331,7 @@ export default function ManageServicesPage() {
                 price: item.price,
                 status: item.enabled,
                 applyToAll: !!item.applyToAll,
+                upcoming: item.upcoming || [],
                 description: item.description,
             }));
             setServices(mappedData);
@@ -389,6 +393,7 @@ export default function ManageServicesPage() {
             applyToAll: !!service.applyToAll,
             description: service.description,
         });
+        setEffective('current');
         setIsModalOpen(true);
     };
 
@@ -400,13 +405,20 @@ export default function ManageServicesPage() {
     const handleSave = async (data) => {
         try {
             if (editingService) {
+                const { upcoming: _u, ...rest } = editingService;
                 const updatedService = {
-                    ...editingService,
+                    ...rest,
                     ...data,
                     enabled: data.status,
+                    effective,
                 };
-                await updateService(editingService.id, updatedService);
-                message.success(`แก้ไขบริการ "${data.name}" เรียบร้อยแล้ว`);
+                // ราคาไม่ได้เปลี่ยน → ไม่ส่งราคา (กันไปยกเลิกราคาที่ตั้งเปลี่ยนไว้ล่วงหน้า)
+                if (Number(data.price) === Number(editingService.price)) delete updatedService.price;
+                const res = await updateService(editingService.id, updatedService);
+                const when = res?.effectiveLabel || res?.data?.effectiveLabel || res?.result?.effectiveLabel;
+                message.success(when
+                    ? `แก้ไขบริการ "${data.name}" แล้ว — ราคาใหม่มีผลตั้งแต่บิล ${when}`
+                    : `แก้ไขบริการ "${data.name}" เรียบร้อยแล้ว`);
             } else {
                 const newService = {
                     accountId: accountId,
@@ -437,11 +449,8 @@ export default function ManageServicesPage() {
 
     const handleStatusChange = async (checked, record) => {
         try {
-            const updatedService = {
-                ...record,
-                enabled: checked,
-            };
-            await updateService(record.id, updatedService);
+            // ส่งเฉพาะสถานะ (ไม่ส่งราคา → ไม่ไปกระทบราคาที่ตั้งเปลี่ยนไว้)
+            await updateService(record.id, { enabled: checked });
             await refetchServices();
             message.info(
                 `เปลี่ยนสถานะของ "${record.name || 'รายการบริการ'}" เป็น ${checked ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}`
@@ -511,6 +520,11 @@ export default function ManageServicesPage() {
                     <span className="ms-price-unit">
                         {record.unit === 'monthly' ? '/ เดือน' : '/ ครั้ง'}
                     </span>
+                    {(record.upcoming || []).map((u) => (
+                        <div key={u.effectiveFrom} style={{ fontSize: 11, color: '#B45309', fontWeight: 600 }}>
+                            → ฿{Number(u.price || 0).toLocaleString('en-US')} ตั้งแต่บิล {u.effectiveLabel}
+                        </div>
+                    ))}
                     <div>
                         <Tag className="ms-mobile-only" style={unitTagStyle(record.unit)}>
                             {record.unit === 'monthly' ? 'รายเดือน' : 'ครั้งเดียว'}
@@ -812,6 +826,23 @@ export default function ManageServicesPage() {
                             />
                         </Form.Item>
                     </div>
+
+                    {editingService && Number(watch('price')) !== Number(editingService.price) && (
+                        <Form.Item label="ราคาใหม่มีผลตั้งแต่">
+                            <Segmented
+                                block
+                                value={effective}
+                                onChange={setEffective}
+                                options={[
+                                    { value: 'current', label: 'บิลเดือนนี้' },
+                                    { value: 'next', label: 'บิลเดือนหน้า' },
+                                ]}
+                            />
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                บิลที่ออกไปแล้วไม่เปลี่ยนตาม
+                            </Text>
+                        </Form.Item>
+                    )}
 
                     <Form.Item label="คำอธิบาย (ถ้ามี)">
                         <Controller
