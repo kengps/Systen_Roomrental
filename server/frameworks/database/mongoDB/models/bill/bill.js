@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
-const { boolean } = require('zod');
-const { Schema } = mongoose;
+const {boolean} = require('zod');
+const {Schema} = mongoose;
 
 
 // ========== BILL CATEGORY SCHEMA ==========
@@ -219,12 +219,12 @@ const BillSchema = new Schema({
     recall: {
         at: Date,
         by: String,
-        reason: { type: String, trim: true },
+        reason: {type: String, trim: true},
     },
     // ฉบับที่เคยส่งให้ผู้เช่า (เก็บตอนดึงกลับ)
     revisions: [{
         revision: Number,
-        items: { type: Array, default: [] },
+        items: {type: Array, default: []},
         totalAmount: Number,
         dueDate: Date,
         notes: String,
@@ -244,7 +244,7 @@ const BillSchema = new Schema({
     lateFeeOverride: {
         amount: Number,
         original: Number,   // ค่าปรับตามสูตร ณ ตอนแก้
-        reason: { type: String, trim: true },
+        reason: {type: String, trim: true},
         by: String,
         at: Date,
     },
@@ -252,7 +252,7 @@ const BillSchema = new Schema({
     cancel: {
         at: Date,
         by: String,
-        reason: { type: String, trim: true },
+        reason: {type: String, trim: true},
         writtenOff: Number,
     },
     isCheckPayment: {
@@ -363,11 +363,11 @@ const PaymentSchema = new Schema({
     confirmedAuto: Boolean,
     // บัญชีของหอที่รับเงินรายการนี้ (ใช้ทำรายงานรายรับแยกบัญชี)
     receivedTo: {
-        bankId: { type: Schema.Types.ObjectId, ref: 'bank' },
+        bankId: {type: Schema.Types.ObjectId, ref: 'bank'},
         bankKey: String,
         accountNumber: String,
         accountName: String,
-        source: { type: String, enum: ['manual', 'auto'] },
+        source: {type: String, enum: ['manual', 'auto']},
     },
     // ยกเลิกการยืนยัน (ย้อนบิล)
     reversal: {
@@ -420,7 +420,7 @@ const PaymentSchema = new Schema({
     // ผลการตรวจสลิปอัตโนมัติ (ถ้าหอเปิดใช้) — passed = ระบบยืนยันให้แล้ว, review = ส่งให้เจ้าของหอตรวจ,
     // rejected = ระบบปฏิเสธให้แล้ว (ไม่ใช่บัญชีของหอ / สลิปซ้ำ ฯลฯ)
     slipCheck: {
-        status: { type: String, enum: ['passed', 'review', 'rejected'] },
+        status: {type: String, enum: ['passed', 'review', 'rejected']},
         reasons: [String],
         checkedAt: Date,
         transRef: String,
@@ -535,7 +535,7 @@ const SystemSettingSchema = new Schema({
         required: true
     }
 }, {
-    timestamps: { createdAt: false, updatedAt: true }
+    timestamps: {createdAt: false, updatedAt: true}
 });
 
 // ========== SEQUENCE SCHEMA ==========
@@ -563,7 +563,7 @@ const SequenceSchema = new Schema({
         required: true
     }
 }, {
-    timestamps: { createdAt: false, updatedAt: true }
+    timestamps: {createdAt: false, updatedAt: true}
 });
 
 // ========== INDEXES ==========
@@ -576,47 +576,45 @@ const SequenceSchema = new Schema({
 
 // Bill Category indexes
 
-BillCategorySchema.index({ isActive: 1, sortOrder: 1 });
-BillCategorySchema.index({ owner: 1, categoryName: 1 }, { unique: true });
+BillCategorySchema.index({isActive: 1, sortOrder: 1});
+BillCategorySchema.index({owner: 1, categoryName: 1}, {unique: true});
 
 // Bill indexes
-BillSchema.index({ billId: 1 });
-BillSchema.index({ user: 1, fiscalYear: 1 });
-BillSchema.index({ billDate: 1 });
-BillSchema.index({ dueDate: 1 });
-BillSchema.index({ status: 1 });
-BillSchema.index({ fiscalYear: 1, status: 1 });
-BillSchema.index({ apartment: 1, 'billingPeriod.year': 1, 'billingPeriod.month': 1 });
+BillSchema.index({billId: 1});
+BillSchema.index({user: 1, fiscalYear: 1});
+BillSchema.index({billDate: 1});
+BillSchema.index({dueDate: 1});
+BillSchema.index({status: 1});
+BillSchema.index({fiscalYear: 1, status: 1});
+BillSchema.index({apartment: 1, 'billingPeriod.year': 1, 'billingPeriod.month': 1});
 
 // Payment indexes
-PaymentSchema.index({ paymentId: 1 });
-PaymentSchema.index({ receiptCode: 1 });
-PaymentSchema.index({ bill: 1 });
-PaymentSchema.index({ user: 1, paymentDate: 1 });
-PaymentSchema.index({ paymentDate: 1 });
-PaymentSchema.index({ paymentStatus: 1 });
+PaymentSchema.index({paymentId: 1});
+PaymentSchema.index({receiptCode: 1});
+PaymentSchema.index({bill: 1});
+PaymentSchema.index({user: 1, paymentDate: 1});
+PaymentSchema.index({paymentDate: 1});
+PaymentSchema.index({paymentStatus: 1});
 
 // Payment Installment indexes
-PaymentInstallmentSchema.index({ installmentId: 1 });
-PaymentInstallmentSchema.index({ bill: 1, installmentNumber: 1 });
-PaymentInstallmentSchema.index({ user: 1, dueDate: 1 });
-PaymentInstallmentSchema.index({ status: 1, dueDate: 1 });
+PaymentInstallmentSchema.index({installmentId: 1});
+PaymentInstallmentSchema.index({bill: 1, installmentNumber: 1});
+PaymentInstallmentSchema.index({user: 1, dueDate: 1});
+PaymentInstallmentSchema.index({status: 1, dueDate: 1});
 
 // System Setting indexes
-SystemSettingSchema.index({ settingKey: 1 });
-SystemSettingSchema.index({ isActive: 1 });
+SystemSettingSchema.index({settingKey: 1});
+SystemSettingSchema.index({isActive: 1});
 
 // Sequence indexes
-SequenceSchema.index({ sequenceType: 1, year: 1 });
+SequenceSchema.index({sequenceType: 1, year: 1});
 
 // ========== MIDDLEWARE ==========
 
 // Pre-save middleware สำหรับ Bill
-BillSchema.pre('save', function (next) {
-    // คำนวณ remainingAmount
+BillSchema.pre('save', function () {
     this.remainingAmount = (this.totalAmount + this.penaltyAmount) - this.paidAmount;
 
-    // อัพเดท status ตามยอดเงิน
     const totalDue = this.totalAmount + this.penaltyAmount;
 
     if (this.paidAmount === 0) {
@@ -627,14 +625,11 @@ BillSchema.pre('save', function (next) {
         this.status = 'paid';
     }
 
-    // ตรวจสอบ overdue
     if (this.status !== 'paid' && new Date() > this.dueDate) {
         this.status = 'overdue';
     }
-
-    next();
 });
-// BillSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function (next) {
+// BillSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], async function () {
 //     const update = this.getUpdate();
 
 //     // ถ้าไม่ใช่ pipeline (ยังเป็น {} อยู่)
@@ -663,49 +658,37 @@ BillSchema.pre('save', function (next) {
 //         }
 //     }
 
-//     next();
 // });
 
-BillSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], async function (next) {
+BillSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], async function () {
     const update = this.getUpdate();
-    if (Array.isArray(update)) return next(); // pipeline → ข้าม
+    if (Array.isArray(update)) return; // pipeline → ข้าม
 
     const $set = update.$set || {};
-    const query = this.getQuery();
-    const bill = await this.model.findOne(query);
+    const bill = await this.model.findOne(this.getQuery());
+    if (!bill) return; // กัน bill เป็น null
 
     const totalAmount = $set.totalAmount ?? bill.totalAmount ?? 0;
     const penaltyAmount = $set.penaltyAmount ?? bill.penaltyAmount ?? 0;
     const paidAmount = $set.paidAmount ?? bill.paidAmount ?? 0;
 
-    const remainingAmount = totalAmount + penaltyAmount - paidAmount;
-
     this.setUpdate({
         ...update,
         $set: {
             ...$set,
-            remainingAmount
+            remainingAmount: totalAmount + penaltyAmount - paidAmount
         }
     });
-
-    next();
 });
-
 // Pre-save middleware สำหรับ Payment
-PaymentSchema.pre('save', function (next) {
-    // สร้าง paymentId อัตโนมัติถ้าไม่มี
+PaymentSchema.pre('save', function () {
     if (!this.paymentId) {
         this.paymentId = `PAY - ${new Date().getFullYear()} -${Date.now()}`;
     }
-
-    // สร้าง receiptCode อัตโนมัติถ้าไม่มี
     if (!this.receiptCode) {
         this.receiptCode = `REC - ${Date.now()}`;
     }
-
-    next();
 });
-
 // ========== VIRTUAL FIELDS ==========
 
 // Virtual สำหรับ Bill
@@ -738,13 +721,13 @@ BillSchema.methods.getUnpaidAmount = function () {
 // Static methods สำหรับ Bill
 BillSchema.statics.findOverdue = function () {
     return this.find({
-        status: { $in: ['pending', 'partial'] },
-        dueDate: { $lt: new Date() }
+        status: {$in: ['pending', 'partial']},
+        dueDate: {$lt: new Date()}
     });
 };
 
 BillSchema.statics.findByFiscalYear = function (year) {
-    return this.find({ fiscalYear: year });
+    return this.find({fiscalYear: year});
 };
 
 // ========== MODELS ==========
@@ -771,9 +754,9 @@ module.exports = {
 // ฟังก์ชันสำหรับสร้าง sequence number
 async function getNextSequence(sequenceType, year = new Date().getFullYear()) {
     const sequence = await Sequence.findOneAndUpdate(
-        { sequenceType, year },
-        { $inc: { currentValue: 1 } },
-        { new: true, upsert: true }
+        {sequenceType, year},
+        {$inc: {currentValue: 1}},
+        {new: true, upsert: true}
     );
 
     return `${sequence.prefix}${year} -${sequence.currentValue.toString().padStart(3, '0')}${sequence.suffix}`;

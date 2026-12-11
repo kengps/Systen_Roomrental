@@ -7,12 +7,12 @@ import {
     ReloadOutlined,
     SendOutlined,
 } from '@ant-design/icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, ConfigProvider, Popconfirm, QRCode, Skeleton, Space, Tag, Typography, message } from 'antd';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {Alert, Button, ConfigProvider, message, Popconfirm, QRCode, Skeleton, Space, Tag, Typography} from 'antd';
 import dayjs from 'dayjs';
-import { useRef } from 'react';
+import {useRef} from 'react';
 
-const { Text } = Typography;
+const {Text} = Typography;
 
 const C = {
     ink: '#0F172A',
@@ -125,7 +125,7 @@ export default function TelegramLinkContent({
     const qrRef = useRef(null);
     const ch = CH[channel] || CH.telegram;
 
-    const { data, isLoading, error } = useQuery({
+    const {data, isLoading, error} = useQuery({
         queryKey,
         queryFn: () => fetcher(false),
         refetchInterval: (q) => {
@@ -135,14 +135,20 @@ export default function TelegramLinkContent({
         },
     });
 
+
     const refresh = useMutation({
         mutationFn: () => fetcher(true),
-        onSuccess: (d) => qc.setQueryData(queryKey, d),
+        onSuccess: (d) => {
+            qc.setQueryData(queryKey, d);
+            message.success(
+                "ตรวจสอบสถานะสำเร็จ"
+            );
+        },
     });
 
     const action = useMutation({
-        mutationFn: ({ fn }) => fn(),
-        onSuccess: (d, { kind }) => {
+        mutationFn: ({fn}) => fn(),
+        onSuccess: (d, {kind}) => {
             qc.setQueryData(queryKey, d);
             message.success(
                 kind === 'reset'
@@ -162,9 +168,9 @@ export default function TelegramLinkContent({
         a.click();
     };
 
-    if (isLoading) return <Skeleton active paragraph={{ rows: 3 }} />;
+    if (isLoading) return <Skeleton active paragraph={{rows: 3}}/>;
     if (error) {
-        return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'} />;
+        return <Alert type="error" showIcon message={error.message || 'โหลดข้อมูลไม่สำเร็จ'}/>;
     }
 
     const info = ch.pick(data);
@@ -183,16 +189,16 @@ export default function TelegramLinkContent({
         );
     }
     if (!info.link) {
-        return <Alert type="warning" showIcon message={ch.brokenLink} />;
+        return <Alert type="warning" showIcon message={ch.brokenLink}/>;
     }
 
     const isActiveAccount = !!info.account?.active;
 
     const statusNode = info.linked ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
             <Space wrap align="center">
                 <Tag
-                    icon={<CheckCircleFilled />}
+                    icon={<CheckCircleFilled/>}
                     style={{
                         marginInlineEnd: 0,
                         borderRadius: 999,
@@ -208,10 +214,10 @@ export default function TelegramLinkContent({
                         : `เชื่อมแล้ว แต่${variant === 'staff' ? '' : 'ผู้เช่า'}${ch.blocked}`}
                 </Tag>
                 {(info.account?.displayName || info.account?.username) && (
-                    <Text strong style={{ fontSize: 13.5 }}>
+                    <Text strong style={{fontSize: 13.5}}>
                         {info.account.displayName}
                         {info.account.username ? (
-                            <Text type="secondary" style={{ fontWeight: 400, marginLeft: 4 }}>
+                            <Text type="secondary" style={{fontWeight: 400, marginLeft: 4}}>
                                 (@{info.account.username})
                             </Text>
                         ) : null}
@@ -219,14 +225,14 @@ export default function TelegramLinkContent({
                 )}
             </Space>
             {info.account?.linkedAt && (
-                <Text type="secondary" style={{ fontSize: 12 }}>
+                <Text type="secondary" style={{fontSize: 12}}>
                     เชื่อมเมื่อ {dayjs(info.account.linkedAt).format('DD/MM/YYYY HH:mm')}
                 </Text>
             )}
         </div>
     ) : (
         <Tag
-            icon={<LinkOutlined />}
+            icon={<LinkOutlined/>}
             style={{
                 marginInlineEnd: 0,
                 borderRadius: 999,
@@ -243,8 +249,8 @@ export default function TelegramLinkContent({
 
     const showQr = !info.linked || variant === 'owner';
     const btnStyle = ch.color
-        ? { background: ch.color, borderColor: ch.color, fontWeight: 600 }
-        : { fontWeight: 600 };
+        ? {background: ch.color, borderColor: ch.color, fontWeight: 600}
+        : {fontWeight: 600};
 
     return (
         <ConfigProvider theme={theme}>
@@ -255,7 +261,7 @@ export default function TelegramLinkContent({
                     <Space wrap size={6}>
                         <Button
                             size="small"
-                            icon={<ReloadOutlined />}
+                            icon={<ReloadOutlined/>}
                             loading={refresh.isPending}
                             onClick={() => refresh.mutate()}
                         >
@@ -267,15 +273,15 @@ export default function TelegramLinkContent({
                                 description={`จะไม่ได้รับแจ้งเตือนทาง ${ch.name} จนกว่าจะเชื่อมใหม่`}
                                 okText="ยกเลิกการเชื่อม"
                                 cancelText="ไม่"
-                                okButtonProps={{ danger: true }}
+                                okButtonProps={{danger: true}}
                                 onConfirm={() =>
-                                    action.mutateAsync({ fn: onUnlink, kind: 'unlink' })
+                                    action.mutateAsync({fn: onUnlink, kind: 'unlink'})
                                 }
                             >
                                 <Button
                                     size="small"
                                     danger
-                                    icon={<DisconnectOutlined />}
+                                    icon={<DisconnectOutlined/>}
                                     loading={
                                         action.isPending && action.variables?.kind === 'unlink'
                                     }
@@ -291,12 +297,12 @@ export default function TelegramLinkContent({
                                 okText="สร้างรหัสใหม่"
                                 cancelText="ไม่"
                                 onConfirm={() =>
-                                    action.mutateAsync({ fn: onReset, kind: 'reset' })
+                                    action.mutateAsync({fn: onReset, kind: 'reset'})
                                 }
                             >
                                 <Button
                                     size="small"
-                                    icon={<KeyOutlined />}
+                                    icon={<KeyOutlined/>}
                                     loading={
                                         action.isPending && action.variables?.kind === 'reset'
                                     }
@@ -331,7 +337,7 @@ export default function TelegramLinkContent({
                                 {variant !== 'owner' && (
                                     <Button
                                         type="primary"
-                                        icon={<SendOutlined />}
+                                        icon={<SendOutlined/>}
                                         href={info.link}
                                         target="_blank"
                                         rel="noopener noreferrer"
@@ -350,7 +356,7 @@ export default function TelegramLinkContent({
                                             text: info.link,
                                             tooltips: ['คัดลอกลิงก์', 'คัดลอกแล้ว'],
                                         }}
-                                        style={{ fontSize: 13 }}
+                                        style={{fontSize: 13}}
                                     >
                                         {info.link}
                                     </Text>
@@ -360,7 +366,7 @@ export default function TelegramLinkContent({
                                     <Space wrap>
                                         <Button
                                             size="middle"
-                                            icon={<DownloadOutlined />}
+                                            icon={<DownloadOutlined/>}
                                             onClick={downloadQr}
                                         >
                                             ดาวน์โหลด QR
@@ -368,7 +374,7 @@ export default function TelegramLinkContent({
                                         <Button
                                             type="primary"
                                             size="middle"
-                                            icon={<SendOutlined />}
+                                            icon={<SendOutlined/>}
                                             href={info.link}
                                             target="_blank"
                                             rel="noopener noreferrer"

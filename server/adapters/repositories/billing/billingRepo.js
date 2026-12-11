@@ -964,6 +964,7 @@ exports.BillSave = async (
         throw error;
     }
 };
+
 exports.updateMeter = async (accountId, tenantId, billingPeriod, utilityCharges) => {
     const roomData = await Tenant.findOne({ _id: tenantId }).select('room -_id').exec();
     if (!roomData) throw new Error("ไม่พบ tenant");
