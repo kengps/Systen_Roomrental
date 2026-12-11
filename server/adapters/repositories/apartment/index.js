@@ -266,8 +266,18 @@ exports.getServicesInApartment = async (accountId, apartmentId = null) => {
     const data = await ApartmentSchemaModel.findOne(apartmentId
         ? { _id: apartmentId, owner: accountId }
         : { owner: accountId }
-    ).sort({ createdAt: 1 }).select('services -_id').lean();
+    ).sort({ createdAt: 1 }).select('services').lean();
     if (!data) sendError('ไม่พบข้อมูล', 'Your Apartment');
+
+    // ข้อมูลเก่าบางหอมีช่องว่าง (null / {} ไม่มี _id) ปนอยู่ในรายการบริการ
+    // → ไม่ส่งออกไป และล้างทิ้งใน DB (ตัวนี้ทำให้ "services.N.name is required" ตอนแก้/ลบ)
+    const junk = (data.services || []).filter((x) => !x || !x._id);
+    if (junk.length) {
+        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $pull: { services: { $in: [null, {}] } } }).catch(() => {});
+        await ApartmentSchemaModel.updateOne({ _id: data._id }, { $pull: { services: { _id: { $exists: false } } } }).catch(() => {});
+    }
+    delete data._id;
+    data.services = (data.services || []).filter((x) => x && x._id);
 
     // ราคาที่ใช้กับบิลเดือนนี้ + ราคาที่รอมีผล
     const nowKey = currentPeriodKey();
