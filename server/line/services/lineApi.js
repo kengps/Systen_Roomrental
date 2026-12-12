@@ -44,6 +44,29 @@ async function verifyIdToken(idToken, channelId) {
     }
 }
 
+/** token ของ LINE Login channel (แบบ stateless อายุ 15 นาที) — ใช้กับ LIFF Server API */
+async function loginChannelToken(channelId, channelSecret) {
+    try {
+        const res = await fetch(`${API}/oauth2/v3/token`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type: 'client_credentials', client_id: String(channelId), client_secret: String(channelSecret) }).toString(),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.access_token) return { ok: false, error: data.error_description || data.message || 'Channel ID หรือ Channel secret ไม่ถูกต้อง' };
+        return { ok: true, token: data.access_token };
+    } catch (e) {
+        return { ok: false, error: e.message };
+    }
+}
+
+// LIFF Server API (ใช้ token ของ LINE Login channel)
+const liffApps = {
+    list: (token) => call(API, token, 'GET', '/liff/v1/apps'),
+    add: (token, body) => call(API, token, 'POST', '/liff/v1/apps', body),
+    update: (token, liffId, body) => call(API, token, 'PUT', `/liff/v1/apps/${encodeURIComponent(liffId)}`, body),
+};
+
 const richMenu = {
     validate: (token, obj) => call(API, token, 'POST', '/v2/bot/richmenu/validate', obj),
     create: (token, obj) => call(API, token, 'POST', '/v2/bot/richmenu', obj),
@@ -53,4 +76,4 @@ const richMenu = {
     remove: (token, id) => call(API, token, 'DELETE', `/v2/bot/richmenu/${encodeURIComponent(id)}`),
 };
 
-module.exports = { verifyIdToken, richMenu, errText };
+module.exports = { verifyIdToken, richMenu, errText, loginChannelToken, liffApps };

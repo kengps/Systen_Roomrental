@@ -273,46 +273,86 @@ const Copy = ({ value }) => (
     </div>
 );
 
+const LIFF_SIZES = [
+    { value: 'full', label: 'เต็มจอ', hint: 'แนะนำ — เหมาะกับหน้าบิล จ่ายเงิน ส่งสลิป' },
+    { value: 'tall', label: 'สูง 80%', hint: 'ยังเห็นแชทด้านบนเล็กน้อย' },
+    { value: 'compact', label: 'ครึ่งจอ', hint: 'แคบ ต้องเลื่อนเยอะ ไม่แนะนำสำหรับหน้าบิล' },
+];
+
 function LiffSettings({ apartmentId, settings, refetch }) {
-    const [form, setForm] = useState({ loginChannelId: '', liffId: '' });
+    const [form, setForm] = useState({ loginChannelId: '', loginChannelSecret: '', liffId: '', liffSize: 'full' });
+    const [manual, setManual] = useState(false); // สร้าง LIFF เองใน Console (ไม่ใส่ secret)
     const [saving, setSaving] = useState(false);
-    useEffect(() => { if (settings) setForm({ loginChannelId: settings.loginChannelId || '', liffId: settings.liffId || '' }); }, [settings]);
+    useEffect(() => {
+        if (!settings) return;
+        setForm({ loginChannelId: settings.loginChannelId || '', loginChannelSecret: '', liffId: settings.liffId || '', liffSize: settings.liffSize || 'full' });
+        setManual(!!settings.liffId && !settings.hasSecret);
+    }, [settings]);
     if (!settings) return <div style={{ padding: 40, textAlign: 'center' }}><Spin /></div>;
 
+    const set = (k) => (e) => setForm((f) => ({ ...f, [k]: (e?.target ? e.target.value : e).trim?.() ?? e }));
+    const canSave = form.loginChannelId && (manual ? form.liffId : (form.loginChannelSecret || settings.hasSecret));
     const save = async () => {
         setSaving(true);
         try {
-            await saveLineSettings({ apartmentId, ...form });
-            message.success('บันทึกการตั้งค่า LIFF แล้ว');
+            const body = { apartmentId, loginChannelId: form.loginChannelId, liffSize: form.liffSize };
+            if (manual) body.liffId = form.liffId;
+            else if (form.loginChannelSecret) body.loginChannelSecret = form.loginChannelSecret;
+            await saveLineSettings(body);
+            message.success(manual ? 'บันทึกการตั้งค่า LIFF แล้ว' : 'ตั้งค่า LIFF บน LINE ให้แล้ว');
             refetch();
         } catch (e) { message.error(errMsg(e)); } finally { setSaving(false); }
     };
+
+    const autoSteps = [
+        { title: 'เปิด LINE Developers Console', description: <>เข้า <a href="https://developers.line.biz/console/" target="_blank" rel="noreferrer">developers.line.biz/console</a> แล้วเลือก <b>Provider เดียวกับ LINE OA ของหอ</b> ({settings.oaName || 'OA ที่เชื่อมไว้'}) — ถ้าคนละ Provider ระบบจะจำผู้เช่าไม่ได้</> },
+        { title: 'สร้าง LINE Login channel', description: <>กด Create a new channel → <b>LINE Login</b> → App types เลือก <b>Web app</b></> },
+        { title: 'คัดลอก Channel ID และ Channel secret', description: <>อยู่ในแท็บ <b>Basic settings</b> นำมาใส่ด้านขวา แล้วกดบันทึก — ระบบจะสร้าง LIFF app ให้เอง (endpoint, ขนาด, สิทธิ์ที่ต้องใช้ และชวนเพิ่มเพื่อน OA)</> },
+        { title: 'กด Publish ให้ channel', description: <>ที่หัวหน้า channel เปลี่ยนสถานะจาก <b>Developing</b> เป็น <b>Published</b> — ถ้ายังไม่ Publish จะมีแค่ผู้ดูแลที่ล็อกอินได้</> },
+    ];
+    const manualSteps = [
+        autoSteps[0], autoSteps[1],
+        { title: 'เพิ่ม LIFF app เอง', description: <>แท็บ <b>LIFF</b> → Add → Size ตามต้องการ · Scopes: ติ๊ก <b>openid</b> และ <b>profile</b> · Bot link feature: <b>On (Aggressive)</b> · Endpoint URL ใส่ค่านี้:<div style={{ marginTop: 6 }}><Copy value={settings.endpointUrl} /></div></> },
+        { title: 'คัดลอก Channel ID และ LIFF ID มาใส่ด้านขวา', description: <>Channel ID อยู่ในแท็บ Basic settings · LIFF ID อยู่ในแท็บ LIFF (รูปแบบ 1234567890-AbCdEfGh) — ขนาดหน้าจอแก้ได้ที่ Console</> },
+        autoSteps[3],
+    ];
 
     return (
         <div className="lm-grid">
             <div className="lm-card">
                 <div className="lm-h">วิธีตั้งค่า (ทำครั้งเดียว)</div>
-                <Steps direction="vertical" size="small" current={-1} items={[
-                    { title: 'เปิด LINE Developers Console', description: <>เข้า <a href="https://developers.line.biz/console/" target="_blank" rel="noreferrer">developers.line.biz/console</a> แล้วเลือก <b>Provider เดียวกับ LINE OA ของหอ</b> ({settings.oaName || 'OA ที่เชื่อมไว้'}) — ถ้าคนละ Provider ระบบจะจำผู้เช่าไม่ได้</> },
-                    { title: 'สร้าง LINE Login channel', description: <>กด Create a new channel → <b>LINE Login</b> → App types เลือก <b>Web app</b></> },
-                    { title: 'เพิ่ม LIFF app', description: <>แท็บ <b>LIFF</b> → Add → Size: <b>Full</b> · Scopes: ติ๊ก <b>openid</b> และ <b>profile</b> · Bot link feature: <b>On (Aggressive)</b> · Endpoint URL ใส่ค่านี้:<div style={{ marginTop: 6 }}><Copy value={settings.endpointUrl} /></div></> },
-                    { title: 'คัดลอก Channel ID และ LIFF ID มาใส่ด้านขวา', description: <>Channel ID อยู่ในแท็บ Basic settings · LIFF ID อยู่ในแท็บ LIFF (รูปแบบ 1234567890-AbCdEfGh)</> },
-                    { title: 'กด Publish ให้ channel', description: <>ที่หัวหน้า channel เปลี่ยนสถานะจาก <b>Developing</b> เป็น <b>Published</b> — ถ้ายังไม่ Publish จะมีแค่ผู้ดูแลที่ล็อกอินได้</> },
-                ]} />
+                <Steps direction="vertical" size="small" current={-1} items={manual ? manualSteps : autoSteps} />
             </div>
             <div className="lm-sticky">
                 <div className="lm-card">
                     <div className="lm-h">ค่าของหอนี้</div>
                     {!settings.oaConnected && <Alert style={{ marginBottom: 10 }} type="warning" showIcon message="ยังไม่ได้เชื่อม LINE OA ของหอ" description="เชื่อม OA ที่เมนู แจ้งเตือน → ตั้งค่าแจ้งเตือน ก่อน" />}
-                    <Space direction="vertical" style={{ width: '100%' }}>
-                        <Input addonBefore="Channel ID" value={form.loginChannelId} inputMode="numeric" placeholder="1234567890"
-                            onChange={(e) => setForm((f) => ({ ...f, loginChannelId: e.target.value.trim() }))} />
-                        <Input addonBefore="LIFF ID" value={form.liffId} placeholder="1234567890-AbCdEfGh"
-                            onChange={(e) => setForm((f) => ({ ...f, liffId: e.target.value.trim() }))} />
-                        <Button type="primary" block loading={saving} onClick={save} disabled={!form.loginChannelId || !form.liffId}>บันทึก</Button>
+                    <Space direction="vertical" style={{ width: '100%' }} size={10}>
+                        <Segmented block value={manual ? 'manual' : 'auto'} onChange={(v) => setManual(v === 'manual')}
+                            options={[{ value: 'auto', label: 'ให้ระบบตั้งค่าให้' }, { value: 'manual', label: 'ตั้งค่าเองใน Console' }]} />
+                        <Input addonBefore="Channel ID" value={form.loginChannelId} inputMode="numeric" placeholder="1234567890" onChange={set('loginChannelId')} />
+                        {manual ? (
+                            <Input addonBefore="LIFF ID" value={form.liffId} placeholder="1234567890-AbCdEfGh" onChange={set('liffId')} />
+                        ) : (
+                            <>
+                                <Input.Password addonBefore="Channel secret" value={form.loginChannelSecret} onChange={set('loginChannelSecret')}
+                                    placeholder={settings.hasSecret ? `ใช้ค่าเดิม (${settings.secretHint})` : 'ตัวอักษร 32 ตัว'} autoComplete="off" />
+                                <div>
+                                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>ขนาดหน้าจอเมื่อเปิดใน LINE</div>
+                                    <Segmented block value={form.liffSize} onChange={(v) => setForm((f) => ({ ...f, liffSize: v }))}
+                                        options={LIFF_SIZES.map((o) => ({ value: o.value, label: o.label }))} />
+                                    <Text type="secondary" style={{ fontSize: 12 }}>{LIFF_SIZES.find((o) => o.value === form.liffSize)?.hint}</Text>
+                                </div>
+                            </>
+                        )}
+                        <Button type="primary" block loading={saving} onClick={save} disabled={!canSave}>
+                            {manual ? 'บันทึก' : 'บันทึกและตั้งค่าบน LINE'}
+                        </Button>
                         {settings.liffUrl && (
                             <>
-                                <Text type="secondary" style={{ fontSize: 12 }}>ลิงก์เข้าระบบผ่าน LINE (เปิดในมือถือเพื่อทดสอบ)</Text>
+                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                    LIFF ID: {settings.liffId}{settings.hasSecret ? ` · ขนาด: ${LIFF_SIZES.find((o) => o.value === settings.liffSize)?.label}` : ''} — ลิงก์ทดสอบ (เปิดในมือถือ)
+                                </Text>
                                 <Copy value={settings.liffUrl} />
                             </>
                         )}

@@ -18,4 +18,5 @@ module.exports = {
     // ปุ่มต่อแถวไม่เกินนี้ (กว้างพอให้กดได้บนมือถือ)
     MAX_PER_ROW: 6,
     MAX_LABEL: 30,
+    LIFF_SIZES: ['full', 'tall', 'compact'],
 };

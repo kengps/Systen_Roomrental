@@ -4,8 +4,8 @@ const host = require('../host');
 const LiffConfig = require('../models/LiffConfig');
 const RichMenuDesign = require('../models/RichMenuDesign');
 const { normalizeDesign, toLineRichMenu } = require('../services/layout');
-const { richMenu, errText } = require('../services/lineApi');
-const { SIZES, MAX_AREAS, MAX_CHATBAR, MAX_PER_ROW, MAX_IMAGE_BYTES } = require('../config');
+const { richMenu, errText, loginChannelToken, liffApps } = require('../services/lineApi');
+const { SIZES, MAX_AREAS, MAX_CHATBAR, MAX_PER_ROW, MAX_IMAGE_BYTES, LIFF_SIZES } = require('../config');
 
 const aptOf = (c, body) => {
     const id = body?.apartmentId || c.req.query('apartmentId');
@@ -19,10 +19,7 @@ const pageUriFor = (cfg, apartmentId) => (page) => (cfg?.liffId
 
 const pagesList = () => Object.entries(host.PAGES).map(([key, v]) => ({ key, label: v.label }));
 
-// GET /line/settings?apartmentId=
-exports.getSettings = async (c) => {
-    const apartmentId = aptOf(c);
-    if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
+async function settingsView(c, apartmentId) {
     const [cfg, ch] = await Promise.all([LiffConfig.findOne({ apartmentId }).lean(), host.channelOf(apartmentId)]);
     return host.respond(c, 200, 'ok', {
         oaConnected: !!ch,
@@ -30,23 +27,74 @@ exports.getSettings = async (c) => {
         basicId: ch?.basicId || null,
         loginChannelId: cfg?.loginChannelId || '',
         liffId: cfg?.liffId || '',
+        hasSecret: !!cfg?.loginChannelSecret,
+        secretHint: cfg?.loginChannelSecret ? `••••${cfg.loginChannelSecret.slice(-4)}` : null,
+        liffSize: cfg?.liffSize || 'full',
         endpointUrl: liffEndpoint(apartmentId),
         liffUrl: cfg?.liffId ? `https://liff.line.me/${cfg.liffId}` : null,
     });
+}
+
+// GET /line/settings?apartmentId=
+exports.getSettings = async (c) => {
+    const apartmentId = aptOf(c);
+    if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
+    return settingsView(c, apartmentId);
 };
 
-// PUT /line/settings { apartmentId, loginChannelId, liffId }
+// PUT /line/settings { apartmentId, loginChannelId, loginChannelSecret?, liffId?, liffSize? }
+//  มี Channel secret → ระบบสร้าง/แก้ LIFF app ให้เอง (endpoint, ขนาด, scope openid+profile, ชวนเพิ่มเพื่อน OA)
+//  ไม่มี secret → ใช้ LIFF ID ที่เจ้าของหอสร้างเองใน Console (ขนาดตั้งที่ Console)
 exports.saveSettings = async (c) => {
     const body = await c.req.json().catch(() => ({}));
     const apartmentId = aptOf(c, body);
     if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
+    const existing = await LiffConfig.findOne({ apartmentId }).lean();
     const loginChannelId = String(body.loginChannelId || '').trim();
-    const liffId = String(body.liffId || '').trim();
+    let liffId = String(body.liffId || '').trim();
+    const liffSize = LIFF_SIZES.includes(body.liffSize) ? body.liffSize : (existing?.liffSize || 'full');
+    // ช่อง secret เว้นว่าง = ใช้ค่าเดิม (ถ้า Channel ID ยังเป็นตัวเดิม)
+    const secretIn = String(body.loginChannelSecret || '').trim();
+    const secret = secretIn || (existing?.loginChannelId === loginChannelId ? existing?.loginChannelSecret : '') || '';
+
     if (!/^\d{8,12}$/.test(loginChannelId)) return host.respond(c, 400, 'Channel ID ของ LINE Login เป็นตัวเลข 10 หลัก (ดูในแท็บ Basic settings)');
-    if (!/^\d{8,12}-[A-Za-z0-9]{6,12}$/.test(liffId)) return host.respond(c, 400, 'LIFF ID ไม่ถูกต้อง (รูปแบบ 1234567890-AbCdEfGh)');
-    if (!liffId.startsWith(`${loginChannelId}-`)) return host.respond(c, 400, 'LIFF ID นี้ไม่ได้อยู่ใน LINE Login channel ที่ระบุ (ตัวเลขหน้าขีดต้องตรงกับ Channel ID)');
-    await LiffConfig.findOneAndUpdate({ apartmentId }, { $set: { loginChannelId, liffId, updatedBy: me(c) } }, { upsert: true, setDefaultsOnInsert: true });
-    return exports.getSettings(c);
+    if (secretIn && !/^[0-9a-f]{32}$/i.test(secretIn)) return host.respond(c, 400, 'Channel secret เป็นตัวอักษร 0-9 a-f 32 ตัว (ดูในแท็บ Basic settings)');
+    if (liffId && !/^\d{8,12}-[A-Za-z0-9]{6,12}$/.test(liffId)) return host.respond(c, 400, 'LIFF ID ไม่ถูกต้อง (รูปแบบ 1234567890-AbCdEfGh)');
+    if (liffId && !liffId.startsWith(`${loginChannelId}-`)) return host.respond(c, 400, 'LIFF ID นี้ไม่ได้อยู่ใน LINE Login channel ที่ระบุ (ตัวเลขหน้าขีดต้องตรงกับ Channel ID)');
+
+    if (secret) {
+        const endpoint = liffEndpoint(apartmentId);
+        if (!/^https:\/\//.test(endpoint)) return host.respond(c, 400, 'ตั้งค่าอัตโนมัติไม่ได้: โดเมนหน้าเว็บ (MY_URL_FRONT) ต้องเป็น https');
+        const tk = await loginChannelToken(loginChannelId, secret);
+        if (!tk.ok) return host.respond(c, 400, `เชื่อม LINE Login ไม่สำเร็จ: ${tk.error}`);
+        const view = { type: liffSize, url: endpoint };
+        const settingsBody = { view, scope: ['openid', 'profile'], botPrompt: 'aggressive' };
+        if (!liffId) {
+            // ใช้ LIFF app เดิมที่ชี้มาที่หอนี้ (ถ้ามี) ไม่สร้างซ้ำ
+            const list = await liffApps.list(tk.token);
+            liffId = (list.data?.apps || []).find((a) => a.view?.url === endpoint)?.liffId || existing?.liffId || '';
+            if (liffId && !liffId.startsWith(`${loginChannelId}-`)) liffId = '';
+        }
+        if (liffId) {
+            const up = await liffApps.update(tk.token, liffId, settingsBody);
+            if (!up.ok) return host.respond(c, 400, `แก้ LIFF app ไม่สำเร็จ: ${errText(up)}`);
+        } else {
+            const add = await liffApps.add(tk.token, { ...settingsBody, description: 'เมนูหอพัก', features: { qrCode: false }, permanentLinkPattern: 'concat' });
+            if (!add.ok || !add.data?.liffId) return host.respond(c, 400, `สร้าง LIFF app ไม่สำเร็จ: ${errText(add)}`);
+            liffId = add.data.liffId;
+        }
+    } else if (!liffId) {
+        return host.respond(c, 400, 'ใส่ Channel secret (ให้ระบบสร้าง LIFF ให้) หรือใส่ LIFF ID ที่สร้างเองใน Console');
+    }
+
+    await LiffConfig.findOneAndUpdate(
+        { apartmentId },
+        secret
+            ? { $set: { loginChannelId, liffId, liffSize, loginChannelSecret: secret, updatedBy: me(c) } }
+            : { $set: { loginChannelId, liffId, liffSize, updatedBy: me(c) }, $unset: { loginChannelSecret: 1 } },
+        { upsert: true, setDefaultsOnInsert: true },
+    );
+    return settingsView(c, apartmentId);
 };
 
 // GET /line/richmenu?apartmentId=
