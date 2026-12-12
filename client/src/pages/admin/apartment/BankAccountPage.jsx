@@ -36,218 +36,22 @@ import {
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import ManageBanksPage from './ManageBanksPage';
 
-/* ---------- Design tokens ---------- */
-const C = {
-    ink: '#0F172A',
-    raised: '#1E2A4A',
-    page: '#F4F5F9',
-    card: '#FFFFFF',
-    line: '#E6E8F0',
-    muted: '#5B6478',
-    sunken: '#F7F8FC',
-    primary: '#4F46E5',
-    primaryDeep: '#4338CA',
-    primarySoft: '#EEF0FF',
-    primarySoftLine: '#C7CCF5',
-    primarySoftText: '#3730A3',
-    okBg: '#DCFCE7',
-    okFg: '#166534',
-    dangerBg: '#FEF2F2',
-    dangerLine: '#FECACA',
-    dangerFg: '#DC2626',
-    onDarkMuted: '#A5B0C6',
-    onDarkIcon: '#A5B4FC',
-};
-
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif";
 
 const theme = {
     token: {
-        colorPrimary: C.primary,
+        colorPrimary: '#4F46E5',
         borderRadius: 12,
         fontFamily: FONT,
-        controlHeight: 42,
+        controlHeight: 40,
     },
 };
 
-const css = `
-.bk-root {
-    min-height: 100vh; width: 100%; box-sizing: border-box;
-    padding: clamp(12px, 3vw, 32px) clamp(12px, 3vw, 32px) 56px; font-family: ${FONT}; color: ${C.ink}; background: ${C.page};
-}
-.bk-wrap { width: 100%; display: flex; flex-direction: column; gap: 20px; }
-
-/* Hero Banner */
-.bk-banner {
-    background: linear-gradient(135deg, ${C.ink} 0%, #192440 100%);
-    border-radius: 20px; padding: 24px 28px;
-    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.25);
-}
-.bk-banner-icon {
-    width: 52px; height: 52px; border-radius: 14px;
-    background: rgba(165, 180, 252, 0.14);
-    border: 1px solid rgba(165, 180, 252, 0.24);
-    color: ${C.onDarkIcon};
-    display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0;
-}
-.bk-banner-text { flex: 1 1 240px; min-width: 0; }
-.bk-banner h1 { margin: 0; font-size: 24px; font-weight: 700; color: #fff; line-height: 1.3; }
-.bk-banner p { margin: 4px 0 0; font-size: 14px; color: ${C.onDarkMuted}; }
-
-.bk-primary-btn.ant-btn {
-    background: ${C.primary}; color: #fff; font-weight: 600; border: none;
-    border-radius: 12px; height: 44px; padding: 0 22px;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
-}
-.bk-primary-btn.ant-btn:hover { background: ${C.primaryDeep} !important; color: #fff !important; }
-
-/* KPI Summary Cards */
-.bk-stats-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
-}
-.bk-stat-card {
-    background: ${C.card}; border: 1px solid ${C.line}; border-radius: 16px;
-    padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-}
-.bk-stat-label { font-size: 13px; color: ${C.muted}; font-weight: 500; margin-bottom: 4px; }
-.bk-stat-value { font-size: 24px; font-weight: 700; color: ${C.ink}; line-height: 1.1; }
-.bk-stat-icon {
-    width: 44px; height: 44px; border-radius: 12px;
-    display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none;
-}
-
-/* Main Section */
-.bk-section {
-    background: ${C.card}; border: 1px solid ${C.line}; border-radius: 20px; padding: 24px;
-}
-.bk-section-head {
-    display: flex; align-items: center; justify-content: space-between;
-    flex-wrap: wrap; gap: 14px; margin-bottom: 18px;
-}
-.bk-section-title-wrap { display: flex; align-items: center; gap: 12px; }
-.bk-section-icon {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: ${C.primarySoft}; color: ${C.primary};
-    display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none;
-}
-.bk-section-title { margin: 0; font-size: 17px; font-weight: 700; color: ${C.ink}; }
-.bk-section-sub { font-size: 12px; color: ${C.muted}; }
-.bk-search { width: 280px; max-width: 100%; }
-
-/* Bank Cards List */
-.bk-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.bk-row {
-    position: relative;
-    display: flex; align-items: center; gap: 16px;
-    background: ${C.sunken}; border: 1px solid ${C.line}; border-radius: 16px;
-    padding: 16px 20px; overflow: hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-.bk-row:hover {
-    background: ${C.card};
-    border-color: ${C.primarySoftLine};
-    box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.1);
-    transform: translateY(-1px);
-}
-.bk-accent {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-}
-.bk-logo.ant-avatar {
-    width: 48px !important; height: 48px !important; border-radius: 12px;
-    background: ${C.card}; border: 1px solid ${C.line}; flex-shrink: 0;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
-}
-.bk-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.bk-top-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bk-bank { font-size: 16px; font-weight: 700; color: ${C.ink}; }
-.bk-acc-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.bk-acc-num {
-    font-size: 15px; font-weight: 700; color: ${C.primaryDeep};
-    letter-spacing: 0.4px; font-variant-numeric: tabular-nums;
-    background: ${C.primarySoft}; padding: 2px 10px; border-radius: 8px;
-    border: 1px solid ${C.primarySoftLine};
-    white-space: nowrap;
-}
-.bk-acc-name { font-size: 14px; color: ${C.muted}; font-weight: 500; word-break: break-word; }
-
-/* Action Buttons */
-.bk-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.bk-copy-btn.ant-btn {
-    border-radius: 10px; font-weight: 600;
-    background: ${C.card}; border-color: ${C.line}; color: ${C.ink};
-}
-.bk-copy-btn.ant-btn:hover {
-    border-color: ${C.primarySoftLine} !important;
-    color: ${C.primary} !important;
-    background: ${C.primarySoft} !important;
-}
-.bk-copy-btn.copied.ant-btn {
-    background: ${C.okBg} !important;
-    border-color: #86EFAC !important;
-    color: ${C.okFg} !important;
-}
-.bk-edit-btn.ant-btn {
-    background: ${C.primarySoft}; border-color: ${C.primarySoftLine};
-    color: ${C.primarySoftText}; font-weight: 600; border-radius: 10px;
-}
-.bk-edit-btn.ant-btn:hover {
-    background: #E0E4FF !important; color: ${C.primarySoftText} !important;
-    border-color: ${C.primarySoftLine} !important;
-}
-.bk-del-btn.ant-btn {
-    background: ${C.dangerBg}; border-color: ${C.dangerLine};
-    color: ${C.dangerFg}; font-weight: 600; border-radius: 10px;
-}
-.bk-del-btn.ant-btn:hover {
-    background: #FEE2E2 !important; border-color: #FCA5A5 !important; color: #B91C1C !important;
-}
-
-/* Empty State */
-.bk-empty { text-align: center; padding: 48px 16px; }
-.bk-empty-icon {
-    width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 16px;
-    background: ${C.primarySoft}; color: ${C.primary};
-    display: flex; align-items: center; justify-content: center; font-size: 28px;
-}
-.bk-empty-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: ${C.ink}; }
-.bk-empty p { margin: 0 0 18px; font-size: 14px; color: ${C.muted}; }
-
-.bk-modal-title { font-size: 18px; font-weight: 700; color: ${C.ink}; font-family: ${FONT}; }
-
-.bk-root button:focus-visible, .bk-root .ant-btn:focus-visible {
-    outline: 3px solid ${C.primarySoftLine}; outline-offset: 2px;
-}
-
-@media (max-width: 768px) {
-    .bk-root { padding: 16px 12px 40px; }
-    .bk-banner { padding: 20px; border-radius: 16px; }
-    .bk-banner h1 { font-size: 20px; }
-    .bk-banner .bk-primary-btn { width: 100%; }
-    .bk-section { padding: 16px; border-radius: 16px; }
-    .bk-list { grid-template-columns: 1fr; }
-    .bk-row { flex-wrap: wrap; padding: 14px; gap: 12px; }
-    .bk-actions { width: 100%; justify-content: flex-end; border-top: 1px solid ${C.line}; padding-top: 10px; }
-    .bk-search { width: 100%; }
-}
-@media (max-width: 520px) {
-    .bk-hide-xs { display: none; }
-}
-@media (max-width: 420px) {
-    .bk-stats-grid { grid-template-columns: 1fr; }
-}
-`;
-
-// ฟังก์ชันแปลงข้อมูลธนาคารให้หาได้ง่าย
 const banksMap = new Map(allThaiBanks.map((bank) => [bank.key, bank]));
 
-// จัดรูปแบบเลขบัญชี 10 หลักให้อ่านง่าย (XXX-X-XXXXX-X)
 const formatAccountNumber = (num) => {
     const digits = String(num || '').replace(/\D/g, '');
-    if (digits.length === 10) {
-        return `${digits.slice(0, 3)}-${digits.slice(3, 4)}-${digits.slice(4, 9)}-${digits.slice(9)}`;
-    }
-    if (digits.length === 12) {
+    if (digits.length === 10 || digits.length === 12) {
         return `${digits.slice(0, 3)}-${digits.slice(3, 4)}-${digits.slice(4, 9)}-${digits.slice(9)}`;
     }
     return digits || '-';
@@ -374,78 +178,103 @@ const BankAccountForm = () => {
 
     return (
         <ConfigProvider theme={theme}>
-            <style>{css}</style>
-            <div className="bk-root">
-                <div className="bk-wrap">
+            <div
+                style={{ fontFamily: FONT }}
+                className="min-h-screen w-full overflow-x-hidden bg-[#F4F5F9] px-3 pt-3 pb-24 text-[#0F172A] sm:px-6 sm:pt-6 sm:pb-14 lg:px-8 lg:pt-8"
+            >
+                <div className="flex w-full flex-col gap-3.5 sm:gap-5">
                     {/* Hero Banner */}
-                    <header className="bk-banner">
-                        <div className="bk-banner-icon" aria-hidden="true">
-                            <BankOutlined />
+                    <header className="flex flex-col gap-3.5 rounded-2xl bg-gradient-to-br from-[#0F172A] to-[#192440] p-4 shadow-[0_10px_25px_-10px_rgba(15,23,42,0.25)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-[20px] sm:px-7 sm:py-6">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                            <div
+                                aria-hidden="true"
+                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-indigo-300/15 text-xl text-[#A5B4FC] sm:h-[52px] sm:w-[52px] sm:rounded-[14px] sm:text-2xl"
+                            >
+                                <BankOutlined />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <h1 className="m-0 text-lg font-bold leading-snug text-white sm:text-2xl">
+                                    บัญชีธนาคาร
+                                </h1>
+                                <p className="mt-0.5 mb-0 text-[13px] leading-snug text-[#A5B0C6] sm:mt-1 sm:text-sm">
+                                    จัดการบัญชีธนาคารสำหรับรับชำระเงินค่าเช่าและค่าบริการ
+                                </p>
+                            </div>
                         </div>
-                        <div className="bk-banner-text">
-                            <h1>บัญชีธนาคาร</h1>
-                            <p>จัดการบัญชีธนาคารสำหรับรับชำระเงินค่าเช่าและค่าบริการ</p>
-                        </div>
+
                         <Button
                             type="primary"
-                            className="bk-primary-btn"
                             icon={<PlusOutlined />}
                             onClick={handleShowAddModal}
+                            className="!h-10 !w-full !shrink-0 !rounded-xl !border-none !bg-[#4F46E5] !px-5 !text-sm !font-semibold !text-white !shadow-[0_4px_12px_rgba(79,70,229,0.3)] hover:!bg-[#4338CA] sm:!h-11 sm:!w-auto"
                         >
                             เพิ่มบัญชีใหม่
                         </Button>
                     </header>
 
                     {/* Summary Cards */}
-                    <div className="bk-stats-grid">
-                        <div className="bk-stat-card">
-                            <div>
-                                <div className="bk-stat-label">บัญชีธนาคารทั้งหมด</div>
-                                <div className="bk-stat-value">{stats.total}</div>
+                    {/* Summary Cards */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E6E8F0] bg-white px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4">
+                            <div className="min-w-0">
+                                <div className="truncate text-[11px] font-medium text-[#5B6478] sm:text-[13px]">
+                                    บัญชีทั้งหมด
+                                </div>
+                                <div className="mt-0.5 text-xl font-bold leading-tight text-[#0F172A] sm:text-[26px]">
+                                    {stats.total}
+                                </div>
                             </div>
-                            <div
-                                className="bk-stat-icon"
-                                style={{ background: C.primarySoft, color: C.primary }}
-                            >
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF0FF] text-base text-[#4F46E5] sm:h-11 sm:w-11 sm:text-xl">
                                 <CreditCardOutlined />
                             </div>
                         </div>
-                        <div className="bk-stat-card">
-                            <div>
-                                <div className="bk-stat-label">เชื่อมต่อระบบตรวจสลิป (API)</div>
-                                <div className="bk-stat-value" style={{ color: C.okFg }}>
+
+                        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E6E8F0] bg-white px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4">
+                            <div className="min-w-0">
+                                <div className="truncate text-[11px] font-medium text-[#5B6478] sm:text-[13px]">
+                                    ตรวจสลิป (API)
+                                </div>
+                                <div className="mt-0.5 text-xl font-bold leading-tight text-[#166534] sm:text-[26px]">
                                     {stats.apiConnected}
                                 </div>
                             </div>
-                            <div
-                                className="bk-stat-icon"
-                                style={{ background: C.okBg, color: C.okFg }}
-                            >
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#DCFCE7] text-base text-[#166534] sm:h-11 sm:w-11 sm:text-xl">
                                 <SafetyCertificateOutlined />
                             </div>
                         </div>
                     </div>
 
                     {/* Main Bank List Section */}
-                    <section className="bk-section">
-                        <div className="bk-section-head">
-                            <div className="bk-section-title-wrap">
-                                <div className="bk-section-icon" aria-hidden="true">
+                    {/* Main Bank List Section */}
+                    <section className="rounded-2xl border border-[#E6E8F0] bg-white p-3.5 sm:rounded-[20px] sm:p-6">
+                        <div className="mb-3.5 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                                <div
+                                    aria-hidden="true"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF0FF] text-base text-[#4F46E5] sm:h-[38px] sm:w-[38px] sm:rounded-[10px] sm:text-lg"
+                                >
                                     <BankOutlined />
                                 </div>
-                                <div>
-                                    <h2 className="bk-section-title">รายการบัญชีรับชำระเงิน</h2>
-                                    <span className="bk-section-sub">
-                                        แสดง {filteredBanks.length} จากทั้งหมด {bankList.length} บัญชี
-                                    </span>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <h2 className="m-0 truncate text-[15px] font-bold text-[#0F172A] sm:text-[17px]">
+                                            รายการบัญชีรับชำระเงิน
+                                        </h2>
+                                        <span className="shrink-0 rounded-full bg-[#F4F5F9] px-2 py-0.5 text-[11px] font-medium text-[#5B6478] sm:hidden">
+                        {filteredBanks.length}/{bankList.length}
+                    </span>
+                                    </div>
+                                    <span className="hidden text-xs text-[#5B6478] sm:block">
+                    แสดง {filteredBanks.length} จากทั้งหมด {bankList.length} บัญชี
+                </span>
                                 </div>
                             </div>
 
                             {bankList.length > 0 && (
                                 <Input
                                     allowClear
-                                    className="bk-search"
-                                    prefix={<SearchOutlined style={{ color: C.muted }} />}
+                                    className="!w-full sm:!w-64 lg:!w-80"
+                                    prefix={<SearchOutlined className="text-[#5B6478]" />}
                                     placeholder="ค้นหาธนาคาร, ชื่อบัญชี, เลขบัญชี..."
                                     value={searchText}
                                     onChange={(e) => setSearchText(e.target.value)}
@@ -454,128 +283,145 @@ const BankAccountForm = () => {
                         </div>
 
                         {isLoading ? (
-                            <div className="bk-list">
+                            <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2 xl:gap-3.5">
                                 {[1, 2].map((n) => (
-                                    <div className="bk-row" key={n}>
-                                        <Skeleton active avatar={{ size: 'large', shape: 'square' }} paragraph={{ rows: 1 }} />
+                                    <div
+                                        key={n}
+                                        className="rounded-2xl border border-[#E6E8F0] bg-[#F7F8FC] p-3.5 sm:p-4"
+                                    >
+                                        <Skeleton
+                                            active
+                                            avatar={{ size: 'large', shape: 'square' }}
+                                            paragraph={{ rows: 1 }}
+                                        />
                                     </div>
                                 ))}
                             </div>
                         ) : bankList.length === 0 ? (
-                            <div className="bk-empty">
-                                <div className="bk-empty-icon" aria-hidden="true">
+                            <div className="px-4 py-10 text-center sm:py-12">
+                                <div
+                                    aria-hidden="true"
+                                    className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF0FF] text-2xl text-[#4F46E5] sm:h-16 sm:w-16 sm:rounded-[18px] sm:text-[28px]"
+                                >
                                     <BankOutlined />
                                 </div>
-                                <h3 className="bk-empty-title">ยังไม่มีบัญชีธนาคาร</h3>
-                                <p>เพิ่มบัญชีธนาคารเพื่อให้ผู้เช่าสามารถโอนชำระค่าเช่าและแนบสลิปได้</p>
+                                <h3 className="m-0 mb-1 text-[15px] font-bold text-[#0F172A] sm:text-base">
+                                    ยังไม่มีบัญชีธนาคาร
+                                </h3>
+                                <p className="m-0 mb-4 text-[13px] text-[#5B6478] sm:text-sm">
+                                    เพิ่มบัญชีธนาคารเพื่อให้ผู้เช่าสามารถโอนชำระค่าเช่าและแนบสลิปได้
+                                </p>
                                 <Button
                                     type="primary"
-                                    className="bk-primary-btn"
                                     icon={<PlusOutlined />}
                                     onClick={handleShowAddModal}
+                                    className="!h-10 !rounded-xl !border-none !bg-[#4F46E5] !px-5 !text-sm !font-semibold !text-white !shadow-[0_4px_12px_rgba(79,70,229,0.28)] hover:!bg-[#4338CA] sm:!h-11"
                                 >
                                     เพิ่มบัญชีธนาคารแรก
                                 </Button>
                             </div>
                         ) : filteredBanks.length === 0 ? (
-                            <div className="bk-empty">
-                                <p style={{ marginBottom: 12 }}>ไม่พบบัญชีธนาคารที่ตรงกับคำค้นหา "{searchText}"</p>
+                            <div className="px-4 py-10 text-center sm:py-12">
+                                <p className="mb-3 text-[13px] text-[#5B6478] sm:text-sm">
+                                    ไม่พบบัญชีธนาคารที่ตรงกับคำค้นหา "{searchText}"
+                                </p>
                                 <Button onClick={() => setSearchText('')}>ล้างคำค้นหา</Button>
                             </div>
                         ) : (
-                            <div className="bk-list">
+                            <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2 xl:gap-3.5">
                                 {filteredBanks.map((item, index) => {
                                     const bankInfo = banksMap.get(item.bankKey);
                                     const rowId = item._id ?? item.id ?? index;
                                     const isCopied = copiedId === rowId;
                                     const bankName = bankInfo?.thai_name ?? item.bankKey;
-                                    const accentColor = bankInfo?.color || C.primary;
+                                    const accentColor = bankInfo?.color || '#4F46E5';
 
                                     return (
-                                        <div className="bk-row" key={rowId}>
+                                        <div
+                                            key={rowId}
+                                            className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-[#E6E8F0] bg-[#F8F9FC] p-3 pl-4 transition-all duration-150 hover:border-[#C7CCF5] hover:bg-white hover:shadow-[0_8px_20px_-8px_rgba(15,23,42,0.08)] sm:flex-row sm:items-center sm:gap-4 sm:p-4 sm:pl-5"
+                                        >
+                                            {/* Left Accent Bar */}
                                             <span
-                                                className="bk-accent"
+                                                className="absolute inset-y-0 left-0 w-1.5"
                                                 style={{ background: accentColor }}
                                             />
-                                            <Avatar
-                                                className="bk-logo"
-                                                shape="square"
-                                                src={
-                                                    bankInfo
-                                                        ? `/icons/banks/${bankInfo.key.toUpperCase()}.png`
-                                                        : undefined
-                                                }
-                                                icon={<BankOutlined style={{ color: accentColor }} />}
-                                            />
-                                            <div className="bk-info">
-                                                <div className="bk-top-line">
-                                                    <span className="bk-bank">{bankName}</span>
-                                                    {item.API_KEY && (
-                                                        <Tag
-                                                            icon={<CheckCircleOutlined />}
-                                                            style={{
-                                                                background: C.okBg,
-                                                                color: C.okFg,
-                                                                border: 'none',
-                                                                borderRadius: 999,
-                                                                fontWeight: 600,
-                                                                margin: 0,
-                                                            }}
-                                                        >
-                                                            เชื่อมต่อ API แล้ว
-                                                        </Tag>
-                                                    )}
-                                                    {item.BRANCH_ID && (
-                                                        <Tag
-                                                            icon={<ApiOutlined />}
-                                                            style={{
-                                                                background: C.card,
-                                                                color: C.muted,
-                                                                border: `1px solid ${C.line}`,
-                                                                borderRadius: 999,
-                                                                margin: 0,
-                                                            }}
-                                                        >
-                                                            สาขา: {item.BRANCH_ID}
-                                                        </Tag>
-                                                    )}
-                                                </div>
 
-                                                <div className="bk-acc-line">
-                                                    <span className="bk-acc-num">
-                                                        {formatAccountNumber(item.accountNumber)}
-                                                    </span>
-                                                    <span className="bk-acc-name">
-                                                        {item.accountName}
-                                                    </span>
+                                            {/* Bank Info */}
+                                            <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
+                                                <Avatar
+                                                    shape="square"
+                                                    className="!mt-0.5 !h-10 !w-10 !shrink-0 !rounded-xl !border !border-[#E6E8F0] !bg-white !shadow-[0_2px_6px_rgba(15,23,42,0.05)] sm:!mt-0 sm:!h-12 sm:!w-12"
+                                                    src={
+                                                        bankInfo
+                                                            ? `/icons/banks/${bankInfo.key.toUpperCase()}.png`
+                                                            : undefined
+                                                    }
+                                                    icon={<BankOutlined style={{ color: accentColor }} />}
+                                                />
+
+                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[15px] font-bold leading-snug text-[#0F172A] sm:text-base">
+                                        {bankName}
+                                    </span>
+                                                        {item.API_KEY && (
+                                                            <Tag
+                                                                icon={<CheckCircleOutlined />}
+                                                                className="!m-0 !rounded-full !border-none !bg-[#DCFCE7] !px-2 !py-0 !text-[11px] !font-semibold !text-[#166534]"
+                                                            >
+                                                                เชื่อมต่อ API แล้ว
+                                                            </Tag>
+                                                        )}
+                                                        {item.BRANCH_ID && (
+                                                            <Tag
+                                                                icon={<ApiOutlined />}
+                                                                className="!m-0 !rounded-full !border !border-[#E6E8F0] !bg-white !px-2 !py-0 !text-[11px] !text-[#5B6478]"
+                                                            >
+                                                                สาขา: {item.BRANCH_ID}
+                                                            </Tag>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex flex-col gap-1">
+                                                        <div>
+                                        <span className="inline-block whitespace-nowrap rounded-lg border border-[#C7CCF5] bg-[#EEF0FF] px-2.5 py-0.5 text-[13px] font-bold tracking-[0.4px] text-[#4338CA] tabular-nums sm:text-sm">
+                                            {formatAccountNumber(item.accountNumber)}
+                                        </span>
+                                                        </div>
+                                                        <span className="break-words text-[13px] font-medium leading-snug text-[#5B6478] sm:text-sm">
+                                        {item.accountName}
+                                    </span>
+                                                    </div>
                                                 </div>
                                             </div>
 
-                                            <div className="bk-actions">
+                                            {/* Action Buttons */}
+                                            <div className="flex w-full shrink-0 items-center gap-1.5 border-t border-[#E6E8F0]/90 pt-2 sm:w-auto sm:justify-end sm:gap-2 sm:border-t-0 sm:pt-0">
                                                 <Tooltip title={isCopied ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}>
                                                     <Button
                                                         size="middle"
-                                                        className={`bk-copy-btn${isCopied ? ' copied' : ''}`}
                                                         icon={isCopied ? <CheckOutlined /> : <CopyOutlined />}
                                                         aria-label={`คัดลอกเลขบัญชี ${bankName}`}
-                                                        onClick={() =>
-                                                            handleCopy(item.accountNumber, rowId)
-                                                        }
+                                                        onClick={() => handleCopy(item.accountNumber, rowId)}
+                                                        className={`!h-8.5 !flex-1 !rounded-lg !px-2.5 !text-xs !font-semibold sm:!h-9 sm:!flex-initial sm:!px-3 sm:!text-[13px] ${
+                                                            isCopied
+                                                                ? '!border-[#86EFAC] !bg-[#DCFCE7] !text-[#166534]'
+                                                                : '!border-[#E2E6F0] !bg-white !text-[#0F172A] hover:!border-[#C7CCF5] hover:!bg-[#EEF0FF] hover:!text-[#4F46E5]'
+                                                        }`}
                                                     >
-                                                        <span className="bk-hide-xs">
-                                                            {isCopied ? 'คัดลอกแล้ว' : 'คัดลอก'}
-                                                        </span>
+                                                        <span>{isCopied ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
                                                     </Button>
                                                 </Tooltip>
 
                                                 <Button
                                                     size="middle"
-                                                    className="bk-edit-btn"
                                                     icon={<EditOutlined />}
                                                     aria-label={`แก้ไขบัญชี ${bankName}`}
                                                     onClick={() => handleShowEditModal(item)}
+                                                    className="!h-8.5 !shrink-0 !rounded-lg !border-[#C7CCF5] !bg-[#EEF0FF] !px-2.5 !text-xs !font-semibold !text-[#3730A3] hover:!border-[#C7CCF5] hover:!bg-[#E0E4FF] hover:!text-[#3730A3] sm:!h-9 sm:!px-3 sm:!text-[13px]"
                                                 >
-                                                    <span className="bk-hide-xs">แก้ไข</span>
+                                                    <span>แก้ไข</span>
                                                 </Button>
 
                                                 <Popconfirm
@@ -588,11 +434,11 @@ const BankAccountForm = () => {
                                                 >
                                                     <Button
                                                         size="middle"
-                                                        className="bk-del-btn"
                                                         icon={<DeleteOutlined />}
                                                         aria-label={`ลบบัญชี ${bankName}`}
+                                                        className="!h-8.5 !shrink-0 !rounded-lg !border-[#FECACA] !bg-[#FEF2F2] !px-2.5 !text-xs !font-semibold !text-[#DC2626] hover:!border-[#FCA5A5] hover:!bg-[#FEE2E2] hover:!text-[#B91C1C] sm:!h-9 sm:!px-3 sm:!text-[13px]"
                                                     >
-                                                        <span className="bk-hide-xs">ลบ</span>
+                                                        <span>ลบ</span>
                                                     </Button>
                                                 </Popconfirm>
                                             </div>
@@ -606,7 +452,10 @@ const BankAccountForm = () => {
 
                 <Modal
                     title={
-                        <div className="bk-modal-title">
+                        <div
+                            style={{ fontFamily: FONT }}
+                            className="text-base font-bold text-[#0F172A] sm:text-lg"
+                        >
                             {isEditing ? 'แก้ไขบัญชีธนาคาร' : 'เพิ่มบัญชีธนาคารใหม่'}
                         </div>
                     }
@@ -615,8 +464,13 @@ const BankAccountForm = () => {
                     footer={null}
                     destroyOnHidden
                     centered
-                    width={540}
-                    styles={{ content: { borderRadius: 20, padding: 24 } }}
+                    width="min(540px, calc(100vw - 24px))"
+                    styles={{
+                        content: {
+                            borderRadius: 20,
+                            padding: 'clamp(16px, 3vw, 24px)',
+                        },
+                    }}
                 >
                     <ManageBanksPage
                         onFinish={handleSaveBank}
