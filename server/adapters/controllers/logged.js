@@ -109,6 +109,8 @@ exports.logged = async (c) => {
         const {username, password} = await c.req.json()
 
         const info = getClientIP(c) // info is `ConnInfo`
+        const limiter = require('../../utils/loginLimiter')
+        const ipKey = String(info || 'unknown')
 
         if (!username || !password) {
             return sendResponseHono(c, 400, "กรุณาระบุ username หรือ password", null);
@@ -119,6 +121,13 @@ exports.logged = async (c) => {
             return sendResponseHono(c, 400, "username/password ไม่ถูกต้อง");
         }
 
+        // BUG-007: ลองรหัสผิดหลายครั้ง → ล็อกชั่วคราว
+        const wait = limiter.retryAfter(ipKey, username)
+        if (wait > 0) {
+            c.header('Retry-After', String(wait))
+            return sendResponseHono(c, 429, `ลองเข้าสู่ระบบผิดหลายครั้ง กรุณารอ ${Math.ceil(wait / 60)} นาที แล้วลองใหม่`)
+        }
+
         // escape อักขระพิเศษของ regex ไม่งั้นใส่ '.*' แล้วจะไปเจอบัญชีของคนอื่น
         const safeUsername = username.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         let user = await Profile.findOne({username: {$regex: new RegExp(`^${safeUsername}$`, 'i')}}).populate('role', 'name');
@@ -126,6 +135,7 @@ exports.logged = async (c) => {
 
         if (!user) {
             // ถ้าไม่เจอในทั้งสอง ให้ส่ง response กลับว่าไม่พบ
+            limiter.fail(ipKey, username)
             return sendResponseHono(c, 400, "User not Found!!");
         }
 
@@ -137,8 +147,10 @@ exports.logged = async (c) => {
 
         const passIsMatch = await bcrypt.compare(password, user.password || '');
         if (!passIsMatch) {
+            limiter.fail(ipKey, username)
             return sendResponseHono(c, 401, "Password Invalid")
         }
+        limiter.success(ipKey, username)
 
         const roleName = user.role?.name?.trim();
 

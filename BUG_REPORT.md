@@ -182,11 +182,12 @@ Route มีแค่ `auth, adminCheck`; controller ตรวจ role hierarchy
 | Bug | Severity | Priority | สถานะ |
 |---|---|---|---|
 | BUG-001 reset-password escalation | Critical | P0 | แก้แล้ว (2026-12-12) — `assertManageableTarget` + `test/manageTarget.test.js` |
-| BUG-002 listUsers IDOR | High | P0 | เปิด |
-| BUG-003 user mgmt IDOR | High | P1 | เปิด |
-| BUG-004 ReDoS listUsers | Medium | P2 | เปิด |
-| BUG-005 file delete IDOR | Medium | P2 | เปิด |
-| BUG-006 MIME spoofing | Low | P3 | เปิด |
-| BUG-007 login brute-force | Low | P3 | เปิด |
+| BUG-002 listUsers IDOR | High | P0 | แก้แล้ว (2026-12-12) — กรองเฉพาะบัญชีในองค์กรของผู้เรียก (Developer เห็นทั้งหมด) |
+| BUG-003 user mgmt IDOR | High | P1 | แก้แล้ว (2026-12-12) — PUT/DELETE/PATCH toggle ใช้ `assertManageableTarget` (permissions มีตรวจอยู่แล้ว) |
+| BUG-004 ReDoS listUsers | Medium | P2 | แก้แล้ว (2026-12-12) — escape regex + จำกัด 64 ตัวอักษร |
+| BUG-005 file delete IDOR | Medium | P2 | แก้แล้ว (2026-12-12) — เก็บผู้อัปโหลดใน S3 metadata ตรวจก่อนลบ + ชื่อไฟล์สุ่ม 24 hex |
+| BUG-006 MIME spoofing | Low | P3 | แก้แล้ว (2026-12-12) — ตรวจ magic bytes (`utils/fileSignature.js`) ใช้ชนิดที่ตรวจได้เป็น ContentType |
+| BUG-007 login brute-force | Low | P3 | แก้แล้ว (2026-12-12) — ผิด 5 ครั้ง/IP+user หรือ 30 ครั้ง/IP ใน 15 นาที → ล็อก 15 นาที (429) |
 
-**ยังไม่แก้ไข Source Code** — รออนุมัติก่อน (ตาม Phase 8: แก้เมื่อได้รับอนุญาต)
+**แก้ครบทั้ง 7 รายการแล้ว (2026-12-12)** — test: `server/test/manageTarget.test.js`, `server/test/securityFixes.test.js` (รวมอยู่ใน `npm run test:unit`)
+ยังควรยืนยันด้วย API integration test บน test environment (ตาม FINAL_REPORT ข้อ 10.6)

@@ -249,6 +249,10 @@ const getCurrentProfile = async (c) => {
  *   หรือเป็นผู้เช่าของเจ้าของคนนั้น
  * ไม่ผ่าน → throw 403
  */
+const orgOwnerOf = (me) => (String(me?.role?.name || '').trim() === 'Owner'
+    ? String(me._id)
+    : String((me?.lineage || [])[0] || me?.parent || ''));
+
 const assertManageableTarget = async (me, target) => {
     const forbid = (msg = 'ไม่มีสิทธิ์จัดการบัญชีนี้') => Object.assign(new Error(msg), {status: 403});
     const myRole = String(me?.role?.name || '').trim();
@@ -261,9 +265,7 @@ const assertManageableTarget = async (me, target) => {
         throw forbid('ไม่มีสิทธิ์จัดการบัญชีที่มีบทบาทเท่ากันหรือสูงกว่า');
     }
 
-    const orgOwner = myRole === 'Owner'
-        ? String(me._id)
-        : String((me.lineage || [])[0] || me.parent || '');
+    const orgOwner = orgOwnerOf(me);
     if (!orgOwner) throw forbid();
 
     const ids = [...(target.lineage || []), target.parent].filter(Boolean).map(String);
@@ -274,10 +276,13 @@ const assertManageableTarget = async (me, target) => {
 };
 
 exports._assertManageableTarget = assertManageableTarget; // ใช้ใน test
+exports.assertManageableTarget = assertManageableTarget;
+exports.getCurrentProfile = getCurrentProfile;
 
 exports.listUsers = async (c) => {
     try {
-        await getCurrentProfile(c); // ensure authenticated & authorized by adminCheck
+        const me = await getCurrentProfile(c); // ensure authenticated & authorized by adminCheck
+        const myRole = String(me.role?.name || '').trim();
 
         const page = Math.max(1, parseInt(c.req.query('page') || '1', 10));
         const limit = Math.min(100, Math.max(1, parseInt(c.req.query('limit') || '20', 10)));
@@ -286,12 +291,19 @@ exports.listUsers = async (c) => {
 
         const filter = {};
         if (search) {
-            filter.$or = [
-                {username: new RegExp(search, 'i')},
-            ];
+            // BUG-004: escape อักขระพิเศษ (กัน regex injection / ReDoS) และจำกัดความยาว
+            const safe = search.slice(0, 64).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            filter.username = new RegExp(safe, 'i');
         }
         if (apartmentId) {
+            if (!Types.ObjectId.isValid(String(apartmentId))) return sendResponseHono(c, 400, 'apartmentId ไม่ถูกต้อง');
             filter.apartmentId = apartmentId;
+        }
+        // BUG-002: เห็นเฉพาะบัญชีในองค์กร (หอ) ของตัวเอง — Developer เห็นทั้งหมด
+        if (myRole !== 'Developer') {
+            const orgOwner = orgOwnerOf(me);
+            if (!orgOwner) return sendResponseHono(c, 403, 'ไม่มีสิทธิ์ดูรายชื่อผู้ใช้');
+            filter.$or = [{_id: orgOwner}, {lineage: orgOwner}, {parent: orgOwner}];
         }
 
         const [users, total] = await Promise.all([
@@ -413,6 +425,7 @@ exports.updateManagedUser = async (c) => {
         if (!target) {
             return sendResponseHono(c, 404, 'ไม่พบผู้ใช้ที่ต้องการแก้ไข');
         }
+        await assertManageableTarget(me, target); // BUG-003
 
         const {role, enabled, password, confirmPassword, apartmentId} = await c.req.json();
         const update = {};
@@ -476,6 +489,7 @@ exports.deleteManagedUser = async (c) => {
         if (!target) {
             return sendResponseHono(c, 404, 'ไม่พบผู้ใช้ที่ต้องการลบ');
         }
+        await assertManageableTarget(me, target); // BUG-003
 
         const targetRoleName = String(target.role?.name || '').trim();
         if (Types.ObjectId.isValid(me.role) && Types.ObjectId.isValid(target.role)) {
@@ -503,10 +517,11 @@ exports.toggleManagedUser = async (c) => {
             return sendResponseHono(c, 400, 'ไม่สามารถเปลี่ยนสถานะบัญชีของตัวเองได้');
         }
 
-        const target = await profile.findById(id).lean();
+        const target = await profile.findById(id).populate('role', 'name').lean();
         if (!target) {
             return sendResponseHono(c, 404, 'ไม่พบผู้ใช้');
         }
+        await assertManageableTarget(me, target); // BUG-003: เช่น Admin ปิดบัญชี Owner ไม่ได้
 
         const updated = await profile.findByIdAndUpdate(id, {$set: {enabled: enabled === true || enabled === 'true'}}, {new: true}).select('-password').populate('role', 'name').lean();
         return sendResponseHono(c, 200, 'อัปเดตสถานะสำเร็จ', updated);

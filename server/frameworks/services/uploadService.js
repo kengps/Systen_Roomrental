@@ -32,21 +32,29 @@ class UploadService {
         }
     }
 
+    /**
+     * file: { buffer, type, ownerId } (type = ชนิดที่ตรวจจากเนื้อไฟล์แล้ว)
+     * หรือ Blob แบบเดิม (ไม่มีเจ้าของ)
+     */
     async uploadFile(file) {
 
         // ตั้งนามสกุลจากชนิดไฟล์จริง ไม่ใช้นามสกุลจากชื่อไฟล์ที่ผู้ใช้ส่งมา
         const EXT = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf'};
         const fileExtension = EXT[file.type] || 'bin';
-        const rand = Math.random().toString(36).slice(2, 8);
+        // ชื่อไฟล์เดาไม่ได้ (เดิมเวลา + สุ่ม 6 ตัว)
+        const rand = require('crypto').randomBytes(12).toString('hex');
         const filename = `${Date.now()}-${rand}.${fileExtension}`;
 
-        const buffer = await file.arrayBuffer(); // Hono file is a Blob
+        const body = file.buffer ? file.buffer : Buffer.from(await file.arrayBuffer());
 
         const params = {
             Bucket: process.env.AWS_S3_BUCKET,
             Key: `apartments/uploads/${filename}`,
-            Body: Buffer.from(buffer),
+            Body: body,
             ContentType: file.type,
+            // แสดงในเบราว์เซอร์ได้ แต่ไม่ให้เดาชนิดไฟล์เอง
+            ContentDisposition: 'inline',
+            ...(file.ownerId ? {Metadata: {uploadedby: String(file.ownerId)}} : {}),
         };
 
         await this.s3.send(new PutObjectCommand(params));
@@ -55,6 +63,17 @@ class UploadService {
             key: `apartments/uploads/${filename}`,
             location: `https://${process.env.AWS_S3_BUCKET}.s3.${process.env.AWS_REGION}.amazonaws.com/apartments/uploads/${filename}`,
         };
+    }
+
+    /** id ผู้อัปโหลด ('' = ไฟล์เก่าที่ไม่มีข้อมูล, undefined = ไม่พบไฟล์) */
+    async fileOwner(key) {
+        try {
+            const head = await this.s3.send(new HeadObjectCommand({Bucket: process.env.AWS_S3_BUCKET, Key: key}));
+            return String(head?.Metadata?.uploadedby || '');
+        } catch (error) {
+            if (error.name === 'NotFound' || error.$metadata?.httpStatusCode === 404) return undefined;
+            throw error;
+        }
     }
 
     async deleteFile(key) {
