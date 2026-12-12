@@ -710,6 +710,8 @@ export default function PaymentsPage() {
             isFullPayment: isFullPayment,
             newPaidAmount: slipPayment.amount,
             newRemainingAmount: newRemainingAmount,
+            // บัญชีที่รับเงิน (ใช้ทำรายงานรายรับแยกบัญชี)
+            ...(selectedBank?._id ? { bankId: selectedBank._id } : {}),
         }
 
 

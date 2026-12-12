@@ -6,11 +6,11 @@
     PictureOutlined,
     ScanOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, ConfigProvider, Drawer, Image, Input, Modal, Select, Space, Typography } from "antd";
+import { Alert, Button, ConfigProvider, Drawer, Image, Input, Modal, Popconfirm, Select, Space, Typography } from "antd";
 import dayjsLib from "dayjs";
 import persistMiddleware from "../../../../service/zustand/middleware/persistMiddleware";
 import FlexiblePaymentModal from './FlexiblePaymentModal';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import FlexiblePaymentCancelModal from './DescriptionCancelModel';
 import { canclePayment, confirmPayment, reversePayment } from '../../../../service/api/bill';
 import Swal from 'sweetalert2';
@@ -336,7 +336,12 @@ const SlipResultPanel = ({ slipResult, isSameAmount, onApprove, onPartial, onRej
                 </Field>
 
                 {slipResult.fromAuto && (
-                    <Text type="secondary" style={{ fontSize: 12 }}>ผลจากการตรวจอัตโนมัติตอนผู้เช่าส่งสลิป ไม่ต้องกดตรวจซ้ำ</Text>
+                    <Alert
+                        type="info"
+                        showIcon
+                        message="ผลตรวจจากตอนผู้เช่าส่งสลิป (ไม่ใช้โควต้าเพิ่ม)"
+                        description="ตรวจรายละเอียดด้านล่าง แล้วกดยืนยันหรือปฏิเสธได้เลย — ถ้าสงสัยค่อยกด “ตรวจสลิปใหม่”"
+                    />
                 )}
                 {slipResult.validation?.blocking?.length > 0 && (
                     <Alert
@@ -516,6 +521,21 @@ const PaymentDrawerAdmin = ({
         },
     } : null;
     const shownResult = slipResult || autoResult;
+
+    // เลือกบัญชีที่รับเงินให้เองจากเลขบัญชีผู้รับบนสลิป (เลขบางหลักถูกปิดเป็น x)
+    const bankList = bankData?.result?.banks || [];
+    const matchedBank = (() => {
+        const mask = String(sc?.receiverAccount || '').replace(/[^0-9xX]/g, '').toLowerCase();
+        if (!mask || !/[0-9]/.test(mask)) return null;
+        return bankList.find((bk) => {
+            const acc = String(bk.accountNumber || '').replace(/\D/g, '');
+            if (acc.length !== mask.length) return false;
+            return [...mask].every((ch, i) => ch === 'x' || ch === acc[i]);
+        }) || null;
+    })();
+    useEffect(() => {
+        if (matchedBank && !selectedBank && setSelectedBank) setSelectedBank(matchedBank);
+    }, [matchedBank?._id]); // eslint-disable-line react-hooks/exhaustive-deps
     const outstandingNow = (Number(billOf?.totalAmount) || 0) + (Number(billOf?.penaltyAmount) || 0) - (Number(billOf?.paidAmount) || 0);
     const shownSameAmount = slipResult ? isSameAmount : (autoResult ? Math.abs(Number(autoResult.amount) - outstandingNow) < 0.01 : false);
 
@@ -570,26 +590,44 @@ const PaymentDrawerAdmin = ({
         <Select
             style={{ width: "100%" }}
             options={options}
+            value={selectedBank?.accountNumber}
             placeholder="เลือกบัญชีที่ได้รับโอน"
             aria-label="เลือกบัญชีที่ได้รับโอน"
             onChange={(value, option) => setSelectedBank(option.data)}
         />
     );
 
+    const runCheck = async () => {
+        setChecking(true);
+        try { await handleCheckSlip(paymentData); } finally { setChecking(false); }
+    };
+    // มีผลตรวจจากตอนผู้เช่าส่งแล้ว → ปุ่มตรวจซ้ำเป็นปุ่มรอง (ใช้โควต้า ถามก่อน)
     const checkSlipButton = (
         <>
-            <Button
-                disabled={!selectedBank}
-                type="primary"
-                block
-                loading={checking}
-                onClick={async () => {
-                    setChecking(true);
-                    try { await handleCheckSlip(paymentData); } finally { setChecking(false); }
-                }}
-            >
-                {checking ? 'กำลังตรวจสลิปกับธนาคาร…' : 'ตรวจสอบสลิปการโอน'}
-            </Button>
+            {autoResult && !slipResult ? (
+                <Popconfirm
+                    title="ตรวจสลิปใหม่กับธนาคาร?"
+                    description="จะใช้โควต้าตรวจสลิป 1 ครั้ง — ผลมักเหมือนเดิม"
+                    okText="ตรวจใหม่"
+                    cancelText="ยกเลิก"
+                    onConfirm={runCheck}
+                    disabled={!selectedBank}
+                >
+                    <Button disabled={!selectedBank} block loading={checking}>
+                        {checking ? 'กำลังตรวจสลิปกับธนาคาร…' : 'ตรวจสลิปใหม่ (ใช้โควต้า)'}
+                    </Button>
+                </Popconfirm>
+            ) : (
+                <Button
+                    disabled={!selectedBank}
+                    type="primary"
+                    block
+                    loading={checking}
+                    onClick={runCheck}
+                >
+                    {checking ? 'กำลังตรวจสลิปกับธนาคาร…' : 'ตรวจสอบสลิปการโอน'}
+                </Button>
+            )}
             {!selectedBank && (
                 <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>เลือกบัญชีที่ได้รับโอนก่อน</Text>
             )}
@@ -716,7 +754,7 @@ const PaymentDrawerAdmin = ({
                                         isSameAmount={shownSameAmount}
                                         onApprove={() => handleConfirmSlip(paymentData, shownResult)}
                                         onPartial={() => setModalVisible(true)}
-                                        onReject={() => handleCanceledSlip(paymentData, slipResult)}
+                                        onReject={() => handleCanceledSlip(paymentData, shownResult)}
                                         onRejectWithReason={() => setModalVisibleCancel(true)}
                                         onManualConfirm={() => setModalVisible(true)}
                                     />
