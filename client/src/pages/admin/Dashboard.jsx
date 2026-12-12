@@ -99,104 +99,31 @@ const THAI_MONTHS = [
 const baht = (n) => (Number(n) || 0).toLocaleString('th-TH');
 
 /* ------------------------------------------------------------------ */
-/* Mock Data (รอผูกฟิลด์จริงจาก API ในอนาคต)                           */
+/* ค่าว่าง (ระหว่างโหลด / ยังไม่มีข้อมูล) และรายการรอบบิลให้เลือก          */
 /* ------------------------------------------------------------------ */
-const MOCK_SUMMARY_BY_PERIOD = {
-    '2026-12': {
-        period: { month: 12, year: 2569 },
-        rooms: { total: 30, occupied: 13, vacant: 17 },
-        bills: {
-            issued: 0,
-            expected: 13,
-            billedAmount: 20000,
-            collectedAmount: 0,
-            previous: { billedAmount: 20000 },
-        },
-        pendingSlips: {
-            count: 1,
-            items: [
-                {
-                    paymentId: 'mock-slip-201',
-                    roomNumber: '201',
-                    tenantName: 'สมคิด โต้แต่นึก',
-                    amount: 4325,
-                    date: '2026-12-11T22:44:00+07:00',
-                },
-            ],
-        },
-        outstanding: { count: 4, amount: 16110 },
-        sparklines: {
-            occupancy: [37, 40, 40, 43, 43, 43],
-            outstanding: [19400, 17850, 18200, 15400, 16900, 16110],
-            slips: [4, 2, 3, 1, 2, 1],
-            collected: [18200, 19500, 17800, 20400, 18805, 0],
-        },
-        trendLabels: ['ก.ค. 69', 'ส.ค. 69', 'ก.ย. 69', 'ต.ค. 69', 'พ.ย. 69', 'ธ.ค. 69'],
-        trendBilled: [19500, 21000, 19000, 22000, 18805, 20000],
-        trendCollected: [18200, 19500, 17800, 20400, 18805, 7915],
-        trendUnpaid: [1300, 1500, 1200, 1600, 0, 12085],
-        revenueBreakdown: {
-            labels: ['ค่าเช่าห้อง', 'ค่าไฟฟ้า', 'ค่าน้ำประปา', 'บริการเสริม'],
-            values: [12800, 4650, 1650, 900],
-            colors: ['#4F46E5', '#0284C7', '#10B981', '#F59E0B'],
-        },
-        floors: [
-            { floor: 1, occupied: 5, vacant: 5, total: 10 },
-            { floor: 2, occupied: 5, vacant: 5, total: 10 },
-            { floor: 3, occupied: 3, vacant: 7, total: 10 },
-        ],
-        overdueBills: [
-            { id: 'ov-1', room: '104', tenant: 'มานี ใจดี', amount: 4250, daysLate: 6 },
-            { id: 'ov-2', room: '201', tenant: 'สมคิด โต้แต่นึก', amount: 4325, daysLate: 4 },
-            { id: 'ov-3', room: '208', tenant: 'วิชัย รุ่งเรือง', amount: 3980, daysLate: 3 },
-            { id: 'ov-4', room: '302', tenant: 'กัญญา สุขใจ', amount: 3555, daysLate: 2 },
-        ],
-        maintenance: [
-            { id: 'mt-1', room: '105', title: 'แอร์ไม่เย็น / น้ำหยด', status: 'กำลังซ่อม' },
-            { id: 'mt-2', room: '204', title: 'ก๊อกน้ำอ่างล้างหน้าหลวม', status: 'รอคิวช่าง' },
-            { id: 'mt-3', room: '306', title: 'หลอดไฟระเบียงขาด', status: 'รออะไหล่' },
-        ],
-    },
-    '2026-11': {
-        period: { month: 11, year: 2569 },
-        rooms: { total: 30, occupied: 13, vacant: 17 },
-        bills: {
-            issued: 13,
-            expected: 13,
-            billedAmount: 18805,
-            collectedAmount: 18805,
-            previous: { billedAmount: 22000 },
-        },
-        pendingSlips: { count: 0, items: [] },
-        outstanding: { count: 0, amount: 0 },
-        sparklines: {
-            occupancy: [37, 40, 40, 43, 43, 43],
-            outstanding: [19400, 17850, 18200, 15400, 16900, 0],
-            slips: [4, 2, 3, 1, 2, 0],
-            collected: [18200, 19500, 17800, 20400, 18805, 18805],
-        },
-        trendLabels: ['ก.ค. 69', 'ส.ค. 69', 'ก.ย. 69', 'ต.ค. 69', 'พ.ย. 69', 'ธ.ค. 69'],
-        trendBilled: [19500, 21000, 19000, 22000, 18805, 20000],
-        trendCollected: [18200, 19500, 17800, 20400, 18805, 7915],
-        trendUnpaid: [1300, 1500, 1200, 1600, 0, 12085],
-        revenueBreakdown: {
-            labels: ['ค่าเช่าห้อง', 'ค่าไฟฟ้า', 'ค่าน้ำประปา', 'บริการเสริม'],
-            values: [12200, 4120, 1585, 900],
-            colors: ['#4F46E5', '#0284C7', '#10B981', '#F59E0B'],
-        },
-        floors: [
-            { floor: 1, occupied: 5, vacant: 5, total: 10 },
-            { floor: 2, occupied: 5, vacant: 5, total: 10 },
-            { floor: 3, occupied: 3, vacant: 7, total: 10 },
-        ],
-        overdueBills: [],
-        maintenance: [
-            { id: 'mt-1', room: '105', title: 'แอร์ไม่เย็น / น้ำหยด', status: 'กำลังซ่อม' },
-            { id: 'mt-2', room: '204', title: 'ก๊อกน้ำอ่างล้างหน้าหลวม', status: 'รอคิวช่าง' },
-            { id: 'mt-3', room: '306', title: 'หลอดไฟระเบียงขาด', status: 'รออะไหล่' },
-        ],
-    },
+const EMPTY_SUMMARY = {
+    period: null,
+    rooms: { total: 0, occupied: 0, vacant: 0 },
+    bills: { issued: 0, expected: 0, billedAmount: 0, collectedAmount: 0, previous: null },
+    pendingSlips: { count: 0, items: [] },
+    outstanding: { count: 0, amount: 0 },
+    sparklines: { occupancy: [], outstanding: [], slips: [], collected: [] },
+    trendLabels: [],
+    trendBilled: [],
+    trendCollected: [],
+    trendUnpaid: [],
+    revenueBreakdown: { labels: [], values: [], colors: [] },
+    floors: [],
+    overdueBills: [],
+    maintenance: [],
 };
+
+const TH_SHORT = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+// 6 รอบบิลล่าสุด (เดือนนี้ก่อน)
+const periodOptions = () => Array.from({ length: 6 }, (_, i) => {
+    const d = dayjs().startOf('month').subtract(i, 'month');
+    return { value: d.format('YYYY-MM'), label: `${TH_SHORT[d.month() + 1]} ${String(d.year() + 543).slice(-2)}` };
+});
 
 const Sparkline = ({ data = [], color = C.primary }) => {
     const chartData = {
@@ -304,28 +231,29 @@ const Step = ({ n, title, sub, state, icon, onClick }) => {
 /**
  * หน้า "ภาพรวม" ของแอดมิน (/admin/dashboard)
  * - คงการเรียก getDashboardSummary และ ReportSection ตามจริง
- * - แสดงข้อมูล Mock ชั่วคราวในส่วนที่ยังไม่เชื่อมฟิลด์ครบ เพื่อให้แสดงกราฟ/ชาร์ตและข้อมูลตัวอย่างได้ทันที
+ * - ข้อมูลทั้งหมดมาจาก /dashboard/summary (เลือกรอบบิลได้ 6 เดือนล่าสุด)
  */
 const Dashboard = () => {
     const navigate = useNavigate();
     const { currentApartmentId, apartmentData } = persistMiddleware();
-    const apartmentName = apartmentData?.result?.apartmentName || 'เรืองมณี อพาร์ทเมนท์';
+    const apartmentName = apartmentData?.result?.apartmentName || '';
 
-    const [selectedPeriodKey, setSelectedPeriodKey] = useState('2026-12');
+    const PERIODS = useMemo(periodOptions, []);
+    const [selectedPeriodKey, setSelectedPeriodKey] = useState(PERIODS[0].value);
+    const [selYear, selMonth] = selectedPeriodKey.split('-').map(Number);
     const [chartType, setChartType] = useState('bar');
     const [opsTab, setOpsTab] = useState('slips');
 
-    // ยังคงเรียก API จริงตามเดิม (ไม่บล็อกการแสดงผล mock)
     const { data, isLoading, isError, error, refetch } = useQuery({
-        queryKey: ['dashboardSummary', currentApartmentId],
-        queryFn: () => getDashboardSummary(currentApartmentId),
+        queryKey: ['dashboardSummary', currentApartmentId, selectedPeriodKey],
+        queryFn: () => getDashboardSummary(currentApartmentId, { month: selMonth, year: selYear }),
         enabled: !!currentApartmentId,
         refetchInterval: 60_000,
+        placeholderData: (prev) => prev, // เปลี่ยนรอบบิลแล้วไม่กระพริบ
     });
 
-    // ใช้ mock เป็นหลักชั่วคราว (สามารถสลับรอบบิลทดสอบได้)
-    const s = MOCK_SUMMARY_BY_PERIOD[selectedPeriodKey] || MOCK_SUMMARY_BY_PERIOD['2026-12'];
-    const period = s ? `${THAI_MONTHS[s.period.month]} ${s.period.year}` : '';
+    const s = useMemo(() => ({ ...EMPTY_SUMMARY, ...(data?.result || {}) }), [data]);
+    const period = s.period ? `${THAI_MONTHS[s.period.month]} ${s.period.year}` : '';
 
     const rooms = s?.rooms || { total: 0, occupied: 0, vacant: 0 };
     const occupancy = rooms.total ? Math.round((rooms.occupied / rooms.total) * 100) : 0;
@@ -428,19 +356,21 @@ const Dashboard = () => {
         []
     );
 
+    const breakdownEmpty = !s.revenueBreakdown.values.some((v) => v > 0);
     const breakdownChartData = useMemo(
         () => ({
-            labels: s.revenueBreakdown.labels,
+            labels: breakdownEmpty ? ['ยังไม่มีบิลรอบนี้'] : s.revenueBreakdown.labels,
             datasets: [
                 {
-                    data: s.revenueBreakdown.values,
-                    backgroundColor: s.revenueBreakdown.colors,
+                    // ยังไม่มีบิล → วงสีเทา
+                    data: breakdownEmpty ? [1] : s.revenueBreakdown.values,
+                    backgroundColor: breakdownEmpty ? ['#EEF0F5'] : s.revenueBreakdown.colors,
                     borderWidth: 0,
                     hoverOffset: 4,
                 },
             ],
         }),
-        [s]
+        [s, breakdownEmpty]
     );
 
     const breakdownTotal = useMemo(
@@ -456,13 +386,14 @@ const Dashboard = () => {
             plugins: {
                 legend: { display: false },
                 tooltip: {
+                    enabled: !breakdownEmpty,
                     callbacks: {
                         label: (ctx) => `${ctx.label}: ฿${baht(ctx.parsed)}`,
                     },
                 },
             },
         }),
-        []
+        [breakdownEmpty]
     );
 
     return (
@@ -478,9 +409,6 @@ const Dashboard = () => {
                             <h1 className="m-0 text-2xl font-bold text-[#0F172A] sm:text-[26px]">
                                 ภาพรวม
                             </h1>
-                            <span className="rounded-full border border-[#C7CCF5] bg-[#EEF0FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#3730A3]">
-                                ข้อมูลจำลอง (Mock Preview)
-                            </span>
                         </div>
                         <p className="m-0 text-xs text-[#5B6478] sm:text-sm">
                             {[apartmentName, period && `รอบบิล ${period}`]
@@ -493,10 +421,7 @@ const Dashboard = () => {
                         <Segmented
                             value={selectedPeriodKey}
                             onChange={setSelectedPeriodKey}
-                            options={[
-                                { label: 'ธ.ค. 69', value: '2026-12' },
-                                { label: 'พ.ย. 69', value: '2026-11' },
-                            ]}
+                            options={PERIODS}
                             className="bg-white"
                         />
                         <Button
@@ -519,7 +444,7 @@ const Dashboard = () => {
                     <Alert
                         type="info"
                         showIcon
-                        message="ยังไม่ได้เลือกอพาร์ทเมนท์ (กำลังแสดงข้อมูลตัวอย่าง)"
+                        message="ยังไม่ได้เลือกอพาร์ทเมนท์"
                         description="สามารถเลือกอพาร์ทเมนท์จากเมนูด้านซ้ายได้ตามปกติ"
                     />
                 )}
@@ -528,7 +453,7 @@ const Dashboard = () => {
                     <Alert
                         type="warning"
                         showIcon
-                        message="โหลดข้อมูล API ไม่สำเร็จ (กำลังแสดงข้อมูล Mock ชั่วคราว)"
+                        message="โหลดข้อมูลภาพรวมไม่สำเร็จ"
                         description={error?.response?.data?.message || error?.message}
                         action={
                             <Button size="small" onClick={() => refetch()}>
@@ -920,7 +845,7 @@ const Dashboard = () => {
                                             <Button
                                                 type="link"
                                                 size="small"
-                                                onClick={() => navigate('/apartment/repair')}
+                                                onClick={() => navigate('/apartment/repairs')}
                                                 className="!p-0 !text-xs !font-semibold"
                                             >
                                                 ดูทั้งหมด

@@ -8,7 +8,7 @@ import { toast } from 'react-toastify';
 // Default toast configuration
 const defaultConfig = {
     position: "top-right",
-    autoClose: 5000,
+    autoClose: 3500, // เท่ากับ ToastContainer ใน App.jsx
     hideProgressBar: false,
     closeOnClick: true,
     pauseOnHover: true,
