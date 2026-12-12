@@ -241,6 +241,40 @@ const getCurrentProfile = async (c) => {
     return me;
 };
 
+/**
+ * ตรวจว่าผู้ใช้ปัจจุบัน (me) มีสิทธิ์จัดการบัญชี target หรือไม่ (BUG-001)
+ * - Developer จัดการได้ทุกบัญชี
+ * - คนอื่น: target ต้องมีบทบาทต่ำกว่าตัวเอง และอยู่ในองค์กร (หอ) เดียวกัน
+ *   องค์กร = เจ้าของ (Owner) ของผู้ใช้ปัจจุบัน; target อยู่ในสายของเจ้าของคนนั้น
+ *   หรือเป็นผู้เช่าของเจ้าของคนนั้น
+ * ไม่ผ่าน → throw 403
+ */
+const assertManageableTarget = async (me, target) => {
+    const forbid = (msg = 'ไม่มีสิทธิ์จัดการบัญชีนี้') => Object.assign(new Error(msg), {status: 403});
+    const myRole = String(me?.role?.name || '').trim();
+    if (myRole === 'Developer') return;
+
+    const targetRole = String(target?.role?.name || '').trim();
+    const myLevel = ROLE_LEVELS[myRole];
+    const targetLevel = ROLE_LEVELS[targetRole];
+    if (myLevel === undefined || targetLevel === undefined || targetLevel >= myLevel) {
+        throw forbid('ไม่มีสิทธิ์จัดการบัญชีที่มีบทบาทเท่ากันหรือสูงกว่า');
+    }
+
+    const orgOwner = myRole === 'Owner'
+        ? String(me._id)
+        : String((me.lineage || [])[0] || me.parent || '');
+    if (!orgOwner) throw forbid();
+
+    const ids = [...(target.lineage || []), target.parent].filter(Boolean).map(String);
+    if (ids.includes(orgOwner)) return;
+    // ผู้เช่าของหอนี้ (บัญชีผู้เช่าอาจไม่มี lineage)
+    if (await Tenant.exists({accountId: target._id, owner: orgOwner})) return;
+    throw forbid();
+};
+
+exports._assertManageableTarget = assertManageableTarget; // ใช้ใน test
+
 exports.listUsers = async (c) => {
     try {
         await getCurrentProfile(c); // ensure authenticated & authorized by adminCheck
@@ -489,6 +523,20 @@ exports.resetPasswordTenant = async (c) => {
         if (!id || !newPassword) {
             return sendResponseHono(c, 400, 'กรุณาระบุข้อมูลให้ครบถ้วน')
         }
+        if (!Types.ObjectId.isValid(String(id))) {
+            return sendResponseHono(c, 400, 'รหัสผู้ใช้ไม่ถูกต้อง')
+        }
+
+        // BUG-001: ต้องเป็นบัญชีที่เรามีสิทธิ์จัดการ (บทบาทต่ำกว่า + อยู่หอเดียวกัน) เท่านั้น
+        const me = await getCurrentProfile(c)
+        if (String(me._id) === String(id)) {
+            return sendResponseHono(c, 400, 'เปลี่ยนรหัสผ่านของตัวเองจากหน้าโปรไฟล์')
+        }
+        const target = await profile.findById(id).select('role lineage parent').populate('role', 'name').lean()
+        if (!target) {
+            return sendResponseHono(c, 404, 'ไม่พบข้อมูลผู้ใช้')
+        }
+        await assertManageableTarget(me, target)
 
         const hashedPassword = await hashPassword(newPassword, newPassword)
 

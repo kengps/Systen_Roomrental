@@ -181,7 +181,7 @@ Route มีแค่ `auth, adminCheck`; controller ตรวจ role hierarchy
 
 | Bug | Severity | Priority | สถานะ |
 |---|---|---|---|
-| BUG-001 reset-password escalation | Critical | P0 | เปิด |
+| BUG-001 reset-password escalation | Critical | P0 | แก้แล้ว (2026-12-12) — `assertManageableTarget` + `test/manageTarget.test.js` |
 | BUG-002 listUsers IDOR | High | P0 | เปิด |
 | BUG-003 user mgmt IDOR | High | P1 | เปิด |
 | BUG-004 ReDoS listUsers | Medium | P2 | เปิด |
