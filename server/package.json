@@ -4,6 +4,11 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
+    "test:unit": "node --test test/lateFee.test.js test/ratePeriods.test.js test/notifySettings.test.js test/billIntegrity.test.js test/subscription.test.js",
+    "test:db": "node --test test/db.test.js",
+    "test:coverage": "node --test --experimental-test-coverage \"test/*.test.js\"",
+    "pretest:report": "node -e \"require('fs').mkdirSync('test-results',{recursive:true})\"",
+    "test:report": "node --test --test-reporter=junit --test-reporter-destination=test-results/junit.xml \"test/*.test.js\"",
     "dev": "nodemon  -L server.js",
     "start": "node server.js",
     "start.dev": "nodemon --legacy-watch server.js"

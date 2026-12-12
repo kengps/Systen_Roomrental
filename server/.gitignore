@@ -66,3 +66,5 @@ node_modules/
 .env
 
 test
+!test/
+!test/*.test.js

@@ -1,17 +1,21 @@
-import { DownloadOutlined, FileExcelOutlined } from "@ant-design/icons";
+import { FileExcelOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, DatePicker, Skeleton, Switch, Tabs, Tooltip } from "antd";
-import Table from "../../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
-import ChangeTag from "../../../../components/common/ChangeTag";
+import { ArcElement, Chart as ChartJS, DoughnutController, Tooltip as ChartTooltip } from "chart.js";
 import dayjs from "dayjs";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import ChangeTag from "../../../../components/common/ChangeTag";
+import Table from "../../../../components/common/ResponsiveTable"; // มือถือ = รายการการ์ด
 import { getReportSummary } from "../../../../service/api/reports";
+
+ChartJS.register(DoughnutController, ArcElement, ChartTooltip);
 
 const TH_M = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const ymLabel = (ym) => { const [y, m] = ym.split("-").map(Number); return `${TH_M[m - 1]} ${String(y + 543).slice(2)}`; };
 const baht = (n) => (Number(n) || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
 const METHOD = { transfer: "โอน", cash: "เงินสด", card: "บัตร", cheque: "เช็ค" };
+const CHART_COLORS = ["#4F46E5", "#7C3AED", "#0EA5E9", "#10B981", "#F59E0B", "#EC4899"];
 
 const loadExcelJS = async () => {
     const mod = await import("exceljs/dist/exceljs.min.js");
@@ -87,6 +91,113 @@ async function exportExcel(data, apartmentName) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+function AccountDoughnutCard({ accounts, totalReceived, primaryColor }) {
+    const canvasRef = useRef(null);
+
+    const { activeAccounts, zeroLabel } = useMemo(() => {
+        const active = accounts
+            .filter((a) => a.total > 0)
+            .sort((a, b) => b.total - a.total);
+
+        const zeroNames = accounts
+            .filter((a) => !a.total || a.total <= 0)
+            .map((a) => a.label.split(" ")[0])
+            .filter(Boolean);
+
+        return {
+            activeAccounts: active,
+            zeroLabel: zeroNames.length > 0 ? zeroNames.join(" / ") : null,
+        };
+    }, [accounts]);
+
+    useEffect(() => {
+        if (!canvasRef.current) return;
+        const ctx = canvasRef.current.getContext("2d");
+
+        const hasData = activeAccounts.length > 0 && totalReceived > 0;
+        const labels = hasData ? activeAccounts.map((a) => a.label) : ["ไม่มีข้อมูล"];
+        const values = hasData ? activeAccounts.map((a) => a.total) : [1];
+        const bgColors = hasData
+            ? activeAccounts.map((_, i) => (i === 0 && primaryColor ? primaryColor : CHART_COLORS[i % CHART_COLORS.length]))
+            : ["#E2E8F0"];
+
+        const chart = new ChartJS(ctx, {
+            type: "doughnut",
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: bgColors,
+                    borderWidth: hasData && activeAccounts.length > 1 ? 2 : 0,
+                    borderColor: "#FFFFFF",
+                    hoverOffset: 4,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "66%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        enabled: hasData,
+                        callbacks: {
+                            label: (item) => {
+                                const val = Number(item.raw) || 0;
+                                const pct = totalReceived > 0 ? ((val / totalReceived) * 100).toFixed(1) : "0.0";
+                                return ` ฿${baht(val)} (${pct}%)`;
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        return () => chart.destroy();
+    }, [activeAccounts, totalReceived, primaryColor]);
+
+    return (
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E6E8F0] bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-slate-800">สัดส่วนเงินเข้าแต่ละบัญชี</span>
+                <span className="text-sm font-bold" style={{ color: primaryColor }}>฿{baht(totalReceived)}</span>
+            </div>
+
+            <div className="relative mx-auto my-2 h-[185px] w-full">
+                <canvas ref={canvasRef} />
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2 text-[13px]">
+                {activeAccounts.map((a, idx) => {
+                    const color = idx === 0 && primaryColor ? primaryColor : CHART_COLORS[idx % CHART_COLORS.length];
+                    const pct = totalReceived > 0 ? ((a.total / totalReceived) * 100).toFixed(1) : "0.0";
+                    return (
+                        <div key={a.key} className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                                <span className="truncate text-slate-700">{a.label}</span>
+                            </div>
+                            <span className="shrink-0 font-semibold text-slate-800">
+                                ฿{baht(a.total)} ({pct}%)
+                            </span>
+                        </div>
+                    );
+                })}
+
+                {zeroLabel && (
+                    <div className="flex items-center justify-between gap-2 text-slate-400">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-slate-300" />
+                            <span className="truncate">{zeroLabel}</span>
+                        </div>
+                        <span className="shrink-0">฿0 (0%)</span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
     const [range, setRange] = useState(() => [dayjs().subtract(5, "month").startOf("month"), dayjs().startOf("month")]);
     const [busy, setBusy] = useState(false);
@@ -98,20 +209,50 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
         enabled: !!apartmentId,
     });
 
+    const primaryColor = C.primary || "#4F46E5";
+
     const accountColumns = useMemo(() => {
         if (!data) return [];
         return [
-            { title: "บัญชีที่รับเงิน", key: "acc", fixed: "left", width: 190, render: (_, a) => <><div style={{ fontWeight: 600 }}>{a.label}</div>{a.accountName && <div style={{ fontSize: 12, color: "#64748B" }}>{a.accountName}</div>}</> },
-            ...data.range.months.map((m) => ({ title: ymLabel(m), key: m, align: "right", width: 100, render: (_, a) => (a.byMonth[m] ? baht(a.byMonth[m]) : <span style={{ color: "#CBD5E1" }}>–</span>) })),
-            { title: "รวม", key: "total", align: "right", fixed: "right", width: 120, render: (_, a) => <strong>{baht(a.total)}</strong> },
+            {
+                title: "บัญชีที่รับเงิน",
+                key: "acc",
+                fixed: "left",
+                width: 190,
+                render: (_, a) => (
+                    <>
+                        <div className="font-semibold text-slate-900">{a.label}</div>
+                        {a.accountName && <div className="text-xs text-slate-500">{a.accountName}</div>}
+                    </>
+                ),
+            },
+            ...data.range.months.map((m) => ({
+                title: ymLabel(m),
+                key: m,
+                align: "right",
+                width: 100,
+                render: (_, a) => (a.byMonth[m] ? baht(a.byMonth[m]) : <span className="text-slate-300">–</span>),
+            })),
+            {
+                title: "รวม",
+                key: "total",
+                align: "right",
+                fixed: "right",
+                width: 120,
+                render: (_, a) => (
+                    <strong style={{ color: a.key === "__total" ? primaryColor : undefined }}>
+                        {baht(a.total)}
+                    </strong>
+                ),
+            },
         ];
-    }, [data]);
+    }, [data, primaryColor]);
 
     const prevMonthRow = (r) => { const i = (data?.months || []).findIndex((x) => x.month === r.month); return i > 0 ? data.months[i - 1] : null; };
     const withChange = (k, kind) => (v, r) => {
         const p = prevMonthRow(r);
         return (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+            <div className="flex flex-col items-end gap-0.5">
                 <span>{v ? baht(v) : "–"}</span>
                 {p && (p[k] || v) ? <ChangeTag cur={v} prev={p[k]} kind={kind} unit="บาท" showDiff={false} size={11} /> : null}
             </div>
@@ -133,7 +274,7 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
         .filter((r) => !onlyBig || bigChange(r.water) || bigChange(r.electric))
         .map((r) => ({ ...r, key: `${r.roomNumber}-${r.tenant}` }));
     const usageCell = (k) => (_, r) => (r[k].current === null ? "–" : (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
             <span>{r[k].current.toLocaleString("th-TH")}</span>
             {r[k].previous !== null && <ChangeTag cur={r[k].current} prev={r[k].previous} unit="หน่วย" size={11} />}
         </div>
@@ -157,69 +298,115 @@ export default function ReportSection({ apartmentId, apartmentName, C = {} }) {
 
     return (
         <section className="db-card" aria-labelledby="db-report-h">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-                <h2 id="db-report-h" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>สรุปรายรับและรายงาน</h2>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <DatePicker.RangePicker picker="month" allowClear={false} value={range}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 id="db-report-h" className="m-0 text-lg font-bold text-slate-900">สรุปรายรับและรายงาน</h2>
+                    <p className="mt-0.5 mb-0 text-[13px] text-slate-500">ข้อมูลสรุปทางการเงิน บัญชีรับเงิน และมิเตอร์น้ำ-ไฟรายห้อง</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <DatePicker.RangePicker
+                        picker="month"
+                        allowClear={false}
+                        value={range}
                         format={(d) => `${TH_M[d.month()]} ${d.year() + 543}`}
                         disabledDate={(d) => d.isAfter(dayjs(), "month")}
-                        onChange={(v) => v && setRange(v)} />
+                        onChange={(v) => v && setRange(v)}
+                    />
                     <Tooltip title="ไฟล์ Excel: สรุปตามรอบบิล · รายรับแยกบัญชี · รายการรับชำระ · การใช้น้ำ-ไฟรายห้อง">
-                        <Button type="primary" icon={<FileExcelOutlined />} loading={busy} disabled={!data} onClick={onExport}>Export Excel</Button>
+                        <Button type="primary" icon={<FileExcelOutlined />} loading={busy} disabled={!data} onClick={onExport}>
+                            Export Excel
+                        </Button>
                     </Tooltip>
                 </div>
             </div>
 
             {isLoading ? <Skeleton active /> : error ? <Alert type="error" showIcon message={error.message} /> : data && (
                 <>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
+                    <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
                         {[
-                            ["ยอดออกบิล", data.totals.billed + data.totals.lateFee, null],
+                            ["ยอดออกบิล", data.totals.billed + data.totals.lateFee, "#0F172A"],
                             ["เก็บได้ (ตามรอบบิล)", data.totals.collected, "#15803D"],
-                            ["ค้างชำระ", data.totals.outstanding, data.totals.outstanding ? "#BE123C" : null],
-                            ["รับเงินเข้าทุกบัญชี", data.totals.received, C.primary || "#4F46E5"],
+                            ["ค้างชำระ", data.totals.outstanding, data.totals.outstanding ? "#BE123C" : "#0F172A"],
+                            ["รับเงินเข้าทุกบัญชี", data.totals.received, primaryColor],
                         ].map(([label, v, color]) => (
-                            <div key={label} style={{ background: "#F7F8FC", border: "1px solid #E6E8F0", borderRadius: 14, padding: "12px 14px" }}>
-                                <div style={{ fontSize: 13, color: "#5B6478" }}>{label}</div>
-                                <div style={{ fontSize: 20, fontWeight: 700, color: color || undefined }}>฿{baht(v)}</div>
+                            <div key={label} className="rounded-2xl border border-[#E6E8F0] bg-white px-4 py-3.5">
+                                <div className="mb-1 text-[13px] text-[#5B6478]">{label}</div>
+                                <div className="text-[22px] font-bold leading-tight" style={{ color }}>฿{baht(v)}</div>
                             </div>
                         ))}
                     </div>
-                    <Tabs items={[
-                        {
-                            key: "acc", label: "รายรับแยกตามบัญชี",
-                            children: (
-                                <>
-                                    <Table rowKey="key" size="small" pagination={false} columns={accountColumns}
-                                        dataSource={[...data.accounts, totalsRow]} scroll={{ x: "max-content" }}
-                                        rowClassName={(r) => (r.key === "__total" ? "db-total-row" : "")} />
-                                    <div style={{ fontSize: 12, color: "#64748B", marginTop: 8 }}>
-                                        นับตามวันที่ยืนยันการชำระ · บัญชีมาจากบัญชีที่เลือกตอนตรวจสลิป หรือเลขบัญชีผู้รับบนสลิป รายการเก่าที่ระบุไม่ได้อยู่ในแถว "ไม่ระบุบัญชี"
+
+                    <Tabs
+                        items={[
+                            {
+                                key: "acc",
+                                label: "รายรับแยกตามบัญชี",
+                                children: (
+                                    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(290px,340px)_minmax(0,1fr)]">
+                                        <AccountDoughnutCard
+                                            accounts={data.accounts}
+                                            totalReceived={data.totals.received}
+                                            primaryColor={primaryColor}
+                                        />
+                                        <div className="min-w-0">
+                                            <Table
+                                                rowKey="key"
+                                                size="small"
+                                                pagination={false}
+                                                columns={accountColumns}
+                                                dataSource={[...data.accounts, totalsRow]}
+                                                scroll={{ x: "max-content" }}
+                                                rowClassName={(r) => (r.key === "__total" ? "[&>td]:!bg-[#F7F8FC] [&>td]:!font-bold" : "")}
+                                            />
+                                            <p className="mt-2.5 mb-0 text-xs text-slate-500">
+                                                นับตามวันที่ยืนยันการชำระ · บัญชีมาจากบัญชีที่เลือกตอนตรวจสลิป หรือเลขบัญชีผู้รับบนสลิป รายการเก่าที่ระบุไม่ได้อยู่ในแถว &quot;ไม่ระบุบัญชี&quot;
+                                            </p>
+                                        </div>
                                     </div>
-                                </>
-                            ),
-                        },
-                        {
-                            key: "month", label: "สรุปตามรอบบิล",
-                            children: <Table rowKey="month" size="small" pagination={false} columns={monthColumns} dataSource={data.months} scroll={{ x: 640 }} />,
-                        },
-                        {
-                            key: "usage", label: "การใช้น้ำ-ไฟรายห้อง",
-                            children: (
-                                <>
-                                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 8, fontSize: 13, color: "#5B6478" }}>
-                                        <span>รอบบิล {ymLabel(data.usage.month)}{data.usage.previousMonth ? ` เทียบ ${ymLabel(data.usage.previousMonth)}` : ""} · กดหัวคอลัมน์เพื่อเรียงตาม %</span>
-                                        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
-                                            <Switch size="small" checked={onlyBig} onChange={setOnlyBig} /> เฉพาะห้องที่เปลี่ยน ≥ 30%
-                                        </label>
-                                    </div>
-                                    <Table rowKey="key" size="small" columns={usageColumns} dataSource={usageRows} scroll={{ x: 520 }}
-                                        pagination={{ pageSize: 20, hideOnSinglePage: true }} locale={{ emptyText: "ไม่มีข้อมูลมิเตอร์ในรอบบิลนี้" }} />
-                                </>
-                            ),
-                        },
-                    ]} />
-                    <style>{`.db-total-row td { font-weight: 700; background: #F7F8FC !important; }`}</style>
+                                ),
+                            },
+                            {
+                                key: "month",
+                                label: "สรุปตามรอบบิล",
+                                children: (
+                                    <Table
+                                        rowKey="month"
+                                        size="small"
+                                        pagination={false}
+                                        columns={monthColumns}
+                                        dataSource={data.months}
+                                        scroll={{ x: 640 }}
+                                    />
+                                ),
+                            },
+                            {
+                                key: "usage",
+                                label: "การใช้น้ำ-ไฟรายห้อง",
+                                children: (
+                                    <>
+                                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#5B6478]">
+                                            <span>
+                                                รอบบิล {ymLabel(data.usage.month)}
+                                                {data.usage.previousMonth ? ` เทียบ ${ymLabel(data.usage.previousMonth)}` : ""} · กดหัวคอลัมน์เพื่อเรียงตาม %
+                                            </span>
+                                            <label className="flex cursor-pointer items-center gap-1.5">
+                                                <Switch size="small" checked={onlyBig} onChange={setOnlyBig} /> เฉพาะห้องที่เปลี่ยน ≥ 30%
+                                            </label>
+                                        </div>
+                                        <Table
+                                            rowKey="key"
+                                            size="small"
+                                            columns={usageColumns}
+                                            dataSource={usageRows}
+                                            scroll={{ x: 520 }}
+                                            pagination={{ pageSize: 20, hideOnSinglePage: true }}
+                                            locale={{ emptyText: "ไม่มีข้อมูลมิเตอร์ในรอบบิลนี้" }}
+                                        />
+                                    </>
+                                ),
+                            },
+                        ]}
+                    />
                 </>
             )}
         </section>

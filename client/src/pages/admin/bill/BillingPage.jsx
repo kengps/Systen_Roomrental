@@ -142,6 +142,28 @@ export default function BillingSystem() {
 
   const detailApartment = data?.apartment;
 
+  // รอบตัดบิลของหอ (ตั้งได้ที่ ตั้งค่าอพาร์ทเมนท์ → "ตัดรอบวันที่")
+  // ออกบิลของเดือนนั้นได้เฉพาะเมื่อถึงวันตัดรอบของเดือนนั้นแล้ว
+  const cutoffDay = Number(detailApartment?.billingSettings?.cutoffDate) || 26;
+
+  const billingGate = useMemo(() => {
+    if (!monthNumber || !year || !detailApartment) return { blocked: false };
+
+    const periodStart = dayjs().startOf("month").year(year - 543).month(monthNumber - 1);
+    const day = Math.min(cutoffDay, periodStart.daysInMonth());
+    const cutoff = periodStart.date(day).startOf("day");
+    const today = dayjs().startOf("day");
+    const blocked = today.isBefore(cutoff);
+
+    return {
+      blocked,
+      cutoffDay: day,
+      cutoffLabel: cutoff.format("D MMMM BBBB"),
+      daysLeft: Math.max(0, cutoff.diff(today, "day")),
+      periodLabel: `${billingPeriodValue?.month || ""} ${year || ""}`.trim(),
+    };
+  }, [monthNumber, year, cutoffDay, detailApartment, billingPeriodValue?.month]);
+
 
   const detailTenant = data?.tenants;
   console.log(`โฉโฉ:โฉโฉ๐จ ~ detailTenant :`, detailTenant);
@@ -563,6 +585,12 @@ export default function BillingSystem() {
 
 
   const handleOkBilling = async () => {
+    // 0. ยังไม่ถึงวันตัดรอบบิลของเดือนที่เลือก → ห้ามออกบิล
+    if (billingGate.blocked) {
+      message.error(`ยังไม่ครบรอบตัดบิล — ออกบิลได้ตั้งแต่วันที่ ${billingGate.cutoffLabel}`);
+      return;
+    }
+
     // 1. ตรวจสอบข้อมูลเบื้องต้น
     if (!formData.tenantInfo?.id) {
       message.error("กรุณาเลือกผู้เช่าก่อนทำการบันทึก");
@@ -751,6 +779,7 @@ export default function BillingSystem() {
         handleOkBilling={handleOkBilling}
         isValid={isValid}
         isFormDisabled={isFormDisabled}
+        billingGate={billingGate}
 
         waterMeter={waterMeter}
         waterCost={waterCost}

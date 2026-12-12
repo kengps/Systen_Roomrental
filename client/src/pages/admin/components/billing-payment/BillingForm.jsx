@@ -1,5 +1,6 @@
 import Icon, {
     CalendarOutlined,
+    ClockCircleOutlined,
     CopyOutlined,
     DeleteOutlined,
     HomeOutlined,
@@ -330,6 +331,8 @@ const BillingForm = ({
                          otherAmount,
                          setOtherAmount,
                          handleNotifyPayment: handleNotifyPaymentProp,
+                         // รอบตัดบิล: { blocked, cutoffDay, cutoffLabel, daysLeft, periodLabel }
+                         billingGate,
                      }) => {
     // ปุ่ม "คัดลอก" บนหัวหน้า: เดิมเรียก handleNotifyPayment ที่ไม่มีอยู่ → หน้าพังทั้งแอป
     // ถ้าหน้าแม่ไม่ได้ส่งฟังก์ชันมา ให้คัดลอกข้อความใบแจ้งยอดที่แสดงอยู่ (printRef) ไปวางส่งผู้เช่าได้
@@ -348,6 +351,10 @@ const BillingForm = ({
     });
     const isWaterPerUnit = waterMeter?.billingType === 'perUnit';
     const isElectricPerUnit = electricMeter?.billingType === 'perUnit';
+
+    // ยังไม่ถึงวันตัดรอบบิลของเดือนที่เลือก → ล็อกฟอร์ม/ปุ่มบันทึก และขึ้นการ์ดแจ้งเตือน
+    const billingBlocked = !!billingGate?.blocked;
+    const locked = isFormDisabled || billingBlocked;
 
     /* ---------------- Service modal ---------------- */
     const renderServiceSelectionModal = () => {
@@ -444,7 +451,7 @@ const BillingForm = ({
                     danger
                     aria-label="ลบส่วนลด"
                     icon={<DeleteOutlined/>}
-                    disabled={isFormDisabled}
+                    disabled={locked}
                     onClick={() => removeDiscount(record.id)}
                 />
             ),
@@ -481,6 +488,34 @@ const BillingForm = ({
                         }
                     />
 
+                    {billingBlocked && (
+                        <div
+                            role="alert"
+                            className="bf-gate-card"
+                            style={{
+                                display: 'flex', gap: 14, alignItems: 'flex-start',
+                                background: '#FFF7E6', border: '1px solid #FFD8A8', borderRadius: 16,
+                                padding: '16px 18px',
+                            }}
+                        >
+                            <ClockCircleOutlined style={{color: '#B45309', fontSize: 24, marginTop: 2}}/>
+                            <div style={{minWidth: 0}}>
+                                <div style={{fontWeight: 700, fontSize: 15, color: '#8A4B00'}}>
+                                    ยังไม่ครบรอบกำหนด — ยังออกบิลเดือนนี้ไม่ได้
+                                </div>
+                                <div style={{fontSize: 13, color: C.muted, marginTop: 6, lineHeight: 1.65}}>
+                                    หอนี้ตัดรอบบิลวันที่ <b>{billingGate.cutoffDay}</b> ของทุกเดือน
+                                    {' '}· รอบบิล <b>{billingGate.periodLabel}</b> จะออกบิลได้ตั้งแต่วันที่{' '}
+                                    <b>{billingGate.cutoffLabel}</b>
+                                    {billingGate.daysLeft > 0 ? ` (อีก ${billingGate.daysLeft} วัน)` : ''}
+                                </div>
+                                <div style={{fontSize: 12, color: C.muted, marginTop: 6}}>
+                                    ถ้าต้องการออกบิลของรอบก่อนหน้า เลือกเดือนในช่อง “บิลของเดือน” ด้านล่างได้เลย
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="bf-layout">
                         {/* ============ LEFT: form ============ */}
                         <div className="bf-col">
@@ -515,7 +550,7 @@ const BillingForm = ({
                                             name="tenantId"
                                             control={control}
                                             render={({field}) => (
-                                                <Select {...field} placeholder="เลือกห้อง" style={{width: '100%'}}>
+                                                <Select {...field} placeholder="เลือกห้อง" style={{width: '100%'}} disabled={locked}>
                                                     {tenantDataForUI
                                                         ?.filter((t) => !t.isBilled)
                                                         .sort((a, b) => a.roomNumber - b.roomNumber)
@@ -566,7 +601,7 @@ const BillingForm = ({
                                     cost={waterCost}
                                     control={control}
                                     getValues={getValues}
-                                    isFormDisabled={isFormDisabled}
+                                    isFormDisabled={locked}
                                 />
                                 <UtilityCard
                                     kind="electric"
@@ -579,7 +614,7 @@ const BillingForm = ({
                                     cost={electricCost}
                                     control={control}
                                     getValues={getValues}
-                                    isFormDisabled={isFormDisabled}
+                                    isFormDisabled={locked}
                                 />
                             </div>
 
@@ -598,7 +633,7 @@ const BillingForm = ({
                                         type="dashed"
                                         icon={<PlusOutlined/>}
                                         onClick={() => setIsServiceModalVisible(true)}
-                                        disabled={isFormDisabled}
+                                        disabled={locked}
                                         block
                                         style={{color: C.primaryDeep, borderColor: '#C7CCF5'}}
                                     >
@@ -620,7 +655,7 @@ const BillingForm = ({
                                         type="dashed"
                                         icon={<PlusOutlined/>}
                                         onClick={addDiscount}
-                                        disabled={isFormDisabled}
+                                        disabled={locked}
                                         block
                                         style={{color: C.success, borderColor: '#BBE5C8'}}
                                     >
@@ -759,11 +794,16 @@ const BillingForm = ({
                                         size="large"
                                         block
                                         onClick={handleOkBilling}
-                                        disabled={!isValid || isFormDisabled}
+                                        disabled={!isValid || locked}
                                         style={{fontWeight: 600, marginTop: 4}}
                                     >
-                                        บันทึก
+                                        {billingBlocked ? 'ยังไม่ครบรอบตัดบิล' : 'บันทึก'}
                                     </Button>
+                                    {billingBlocked && (
+                                        <div className="bf-no-print" style={{fontSize: 12, color: C.muted, textAlign: 'center'}}>
+                                            ออกบิลรอบ {billingGate.periodLabel} ได้ตั้งแต่วันที่ {billingGate.cutoffLabel}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
