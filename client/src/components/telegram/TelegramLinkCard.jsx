@@ -77,7 +77,7 @@ const CH = {
     telegram: {
         name: 'Telegram',
         pick: (d) => d,
-        notSetupOwner: 'หอนี้ยังไม่ได้ตั้งค่าบอท Telegram (เมนู "บอท Telegram")',
+        notSetupOwner: 'หอนี้ยังไม่ได้ตั้งค่าบอท Telegram (เมนู แจ้งเตือน → Telegram)',
         brokenLink: 'เชื่อมต่อบอท Telegram ไม่ได้ ตรวจสอบ token ของบอทในหน้าตั้งค่า',
         howTo: {
             owner: 'ให้ผู้เช่าสแกน QR หรือกดลิงก์ แล้วกดปุ่ม Start ในแชทบอท ระบบจะผูกบัญชีให้เอง',

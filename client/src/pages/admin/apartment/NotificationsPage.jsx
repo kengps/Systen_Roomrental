@@ -304,7 +304,10 @@ function LogsTab({ apartmentId }) {
 
 export default function NotificationsPage() {
     const { currentApartmentId } = persistMiddleware();
-    const [tab, setTab] = useState('settings');
+    // ?tab=bot&view=log → เปิดแท็บ Telegram ส่วนบันทึกข้อความ (ลิงก์เดิมของหน้า บันทึก Telegram)
+    const params = new URLSearchParams(window.location.search);
+    const [tab, setTab] = useState(params.get('tab') || 'settings');
+    const telegramView = params.get('view') === 'log' ? 'log' : 'bot';
 
     return (
         <div style={{ padding: 'clamp(12px, 3vw, 32px)' }}>
@@ -320,7 +323,7 @@ export default function NotificationsPage() {
                     items={[
                         { key: 'settings', label: <span><BellOutlined /> ตั้งค่า</span>, children: <SettingsTab apartmentId={currentApartmentId} /> },
                         { key: 'line', label: <span><MessageOutlined /> LINE OA</span>, children: tab === 'line' ? <LineChannelTab apartmentId={currentApartmentId} /> : null },
-                        { key: 'bot', label: <span><RobotOutlined /> บอท Telegram</span>, children: tab === 'bot' ? <BotTelegram apartmentId={currentApartmentId} showHeader={false} /> : null },
+                        { key: 'bot', label: <span><RobotOutlined /> Telegram</span>, children: tab === 'bot' ? <BotTelegram apartmentId={currentApartmentId} showHeader={false} initialView={telegramView} /> : null },
                         { key: 'logs', label: <span><HistoryOutlined /> ประวัติการส่ง</span>, children: tab === 'logs' ? <LogsTab apartmentId={currentApartmentId} /> : null },
                     ]}
                 />

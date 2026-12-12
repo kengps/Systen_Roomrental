@@ -57,6 +57,8 @@ const theme = {
 const css = `
 .gul-page { background:${C.page}; min-height:100vh; padding: clamp(12px, 3vw, 32px); font-family:${FONT}; }
 .gul-wrap { width:100%; display:flex; flex-direction:column; gap:20px; }
+/* ฝังในหน้า Telegram (ไม่มีหัวข้อ/ระยะขอบของตัวเอง) */
+.gul-page.gul-embedded { padding:0; min-height:0; background:transparent; }
 
 .gul-banner { background:${C.ink}; border-radius:20px; padding:24px 28px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .gul-banner-icon { width:52px; height:52px; border-radius:14px; background:${C.raised}; color:${C.onDarkIcon}; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0; }
@@ -131,7 +133,7 @@ const ProcessedPill = ({ processed }) => (
     )
 );
 
-const GetUpdateLog = () => {
+const GetUpdateLog = ({ embedded = false }) => {
     const { apartmentData } = persistMiddleware();
     const apartmentId = apartmentData?.result?._id;
 
@@ -281,13 +283,15 @@ const GetUpdateLog = () => {
     return (
         <ConfigProvider theme={theme}>
             <style>{css}</style>
-            <div className="gul-page">
+            <div className={`gul-page${embedded ? ' gul-embedded' : ''}`}>
                 <div className="gul-wrap">
-                    <PageHeader
-                        title="บันทึก Telegram Updates"
-                        subtitle="ดูประวัติการอัปเดตจาก Telegram Bot"
-                        icon={<FileSearchOutlined />}
-                    />
+                    {!embedded && (
+                        <PageHeader
+                            title="บันทึก Telegram Updates"
+                            subtitle="ดูประวัติการอัปเดตจาก Telegram Bot"
+                            icon={<FileSearchOutlined />}
+                        />
+                    )}
 
                     <Section icon={<UnorderedListOutlined />}>
                         {/* Filters */}

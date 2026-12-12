@@ -19,6 +19,8 @@ import {
 } from 'antd';
 import Table from '../../../components/common/ResponsiveTable'; // มือถือ = รายการการ์ด
 import { useState } from 'react';
+import { Segmented } from 'antd';
+import GetUpdateLog from '../setting/GetUpdateLog';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import {
     listBots,
@@ -155,7 +157,9 @@ const css = `
 }
 `;
 
-const BotTelegram = ({ apartmentId: propApartmentId, showHeader = true }) => {
+const BotTelegram = ({ apartmentId: propApartmentId, showHeader = true, initialView = 'bot' }) => {
+    // หน้า Telegram: บอท | บันทึกข้อความที่บอทได้รับ (เดิมแยกเป็นอีกแท็บ)
+    const [view, setView] = useState(initialView);
     const { apartmentData } = persistMiddleware();
     const apartmentId = propApartmentId || apartmentData?.result?._id;
     const queryClient = useQueryClient();
@@ -389,30 +393,36 @@ const BotTelegram = ({ apartmentId: propApartmentId, showHeader = true }) => {
                         <header className="bt-banner">
                             <div className="bt-banner-icon" aria-hidden="true"><RobotOutlined /></div>
                             <div className="bt-banner-text">
-                                <h1>บอท Telegram</h1>
-                                <p>เพิ่ม แก้ไข และจัดการ Telegram Bot สำหรับส่งการแจ้งเตือน</p>
+                                <h1>Telegram</h1>
+                                <p>บอทสำหรับส่งการแจ้งเตือน และบันทึกข้อความที่บอทได้รับ</p>
                             </div>
-                            <Button
-                                type="primary"
-                                className="bt-btn"
-                                icon={<PlusOutlined />}
-                                onClick={handleShowAddModal}
-                            >
-                                เพิ่มบอท
-                            </Button>
+                            {view === 'bot' && (
+                                <Button
+                                    type="primary"
+                                    className="bt-btn"
+                                    icon={<PlusOutlined />}
+                                    onClick={handleShowAddModal}
+                                >
+                                    เพิ่มบอท
+                                </Button>
+                            )}
                         </header>
-                    ) : (
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                            <Button
-                                type="primary"
-                                icon={<PlusOutlined />}
-                                onClick={handleShowAddModal}
-                            >
+                    ) : null}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <Segmented
+                            value={view}
+                            onChange={setView}
+                            options={[{ value: 'bot', label: 'บอท' }, { value: 'log', label: 'บันทึกข้อความ' }]}
+                        />
+                        {!showHeader && view === 'bot' && (
+                            <Button type="primary" icon={<PlusOutlined />} onClick={handleShowAddModal}>
                                 เพิ่มบอท
                             </Button>
-                        </div>
-                    )}
+                        )}
+                    </div>
 
+                    {view === 'log' ? <GetUpdateLog embedded /> : (
                     <section className="bt-section">
                         {/* Desktop: Table view */}
                         <div className="bt-table-wrap">
@@ -461,6 +471,7 @@ const BotTelegram = ({ apartmentId: propApartmentId, showHeader = true }) => {
                             )}
                         </div>
                     </section>
+                    )}
                 </div>
 
                 {/* Add/Edit Modal */}

@@ -1,4 +1,5 @@
 import React from "react";
+import { Navigate } from "react-router-dom";
 import { withHub } from "./components/common/HubTabs.jsx";
 import { isChunkError, reloadOnceForNewVersion } from "./utilities/chunkReload";
 
@@ -92,9 +93,7 @@ const Dashboard = lazyPage(() => import("./pages/admin/Dashboard"));
 //     return <Navigate to="/admin/dashboard" replace />;
 // };
 
-const BotTelegram = lazyPage(() => import("./pages/admin/apartment/BotTelegram"));
 
-const GetUpdateLog = lazyPage(() => import("./pages/admin/setting/GetUpdateLog"));
 
 // LINE (LIFF + Rich Menu) — โค้ดอยู่ใน src/line
 const LiffEntry = lazyPage(() => import("./line/LiffEntry"));
@@ -129,8 +128,9 @@ const adminRouteConfig = [
     { path: 'sevices', title: 'sevices', element: withHub('rates', ManageServicesPage) },
     { path: 'bank', title: 'bank', element: withHub('receive', BankAccountPage) },
     { path: 'addUser', title: 'addUser', element: AddUserPage },
-    { path: 'botTelegram', title: 'botTelegram', element: withHub('notify', BotTelegram) },
-    { path: 'log', title: 'log', element: withHub('notify', GetUpdateLog) },
+    // บันทึก Telegram อยู่ในแท็บ Telegram ของหน้าแจ้งเตือนแล้ว — ลิงก์เดิมพาไปที่นั่น
+    { path: 'log', title: 'log', element: () => React.createElement(Navigate, { to: '/apartment/notifications?tab=bot&view=log', replace: true }) },
+    { path: 'botTelegram', title: 'botTelegram', element: () => React.createElement(Navigate, { to: '/apartment/notifications?tab=bot', replace: true }) },
     { path: 'lineMenu', title: 'lineMenu', element: withHub('notify', LineMenuPage) },
     { path: '*', element: PageNotFound },
 ];

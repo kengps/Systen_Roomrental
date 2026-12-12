@@ -1,5 +1,5 @@
 import { Segmented } from 'antd';
-import { AppstoreOutlined, HistoryOutlined, FormOutlined, FileTextOutlined, BankOutlined, CreditCardOutlined, ThunderboltOutlined, AppstoreAddOutlined, BellOutlined, FileSearchOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, HistoryOutlined, FormOutlined, FileTextOutlined, BankOutlined, CreditCardOutlined, ThunderboltOutlined, AppstoreAddOutlined, BellOutlined } from '@ant-design/icons';
 import { startTransition, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -27,8 +27,8 @@ export const HUBS = {
         { key: 'sevices', label: 'ค่าบริการเพิ่มเติม', icon: <AppstoreAddOutlined /> },
     ],
     notify: [
-        { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน', icon: <BellOutlined /> },
-        { key: 'log', label: 'บันทึก Telegram', icon: <FileSearchOutlined /> },
+        // บันทึก Telegram ย้ายไปอยู่ในแท็บ Telegram ของหน้าตั้งค่าแจ้งเตือน (/log เดิมพาไปที่นั่น)
+        { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน', icon: <BellOutlined />, also: ['log', 'botTelegram'] },
         { key: 'lineMenu', label: 'เมนู LINE', icon: <AppstoreOutlined /> },
     ],
 };
