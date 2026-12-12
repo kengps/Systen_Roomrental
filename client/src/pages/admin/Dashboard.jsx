@@ -15,6 +15,7 @@ import {
     Alert,
     Button,
     ConfigProvider,
+    DatePicker,
     Empty,
     Segmented,
     Skeleton,
@@ -32,6 +33,9 @@ import {
     Tooltip as ChartTooltip,
 } from 'chart.js';
 import dayjs from 'dayjs';
+import 'dayjs/locale/th';
+import buddhistEra from 'dayjs/plugin/buddhistEra';
+import thTH from 'antd/locale/th_TH';
 import React, { useMemo, useState } from 'react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { useNavigate } from 'react-router-dom';
@@ -118,12 +122,13 @@ const EMPTY_SUMMARY = {
     maintenance: [],
 };
 
-const TH_SHORT = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-// 6 รอบบิลล่าสุด (เดือนนี้ก่อน)
-const periodOptions = () => Array.from({ length: 6 }, (_, i) => {
-    const d = dayjs().startOf('month').subtract(i, 'month');
-    return { value: d.format('YYYY-MM'), label: `${TH_SHORT[d.month() + 1]} ${String(d.year() + 543).slice(-2)}` };
-});
+dayjs.extend(buddhistEra);
+
+// ปฏิทินเลือกเดือน: แสดงปีเป็น พ.ศ.
+const monthPickerLocale = {
+    ...thTH.DatePicker,
+    lang: { ...thTH.DatePicker.lang, yearFormat: 'BBBB', cellYearFormat: 'BBBB', monthFormat: 'MMM' },
+};
 
 const Sparkline = ({ data = [], color = C.primary }) => {
     const chartData = {
@@ -238,9 +243,11 @@ const Dashboard = () => {
     const { currentApartmentId, apartmentData } = persistMiddleware();
     const apartmentName = apartmentData?.result?.apartmentName || '';
 
-    const PERIODS = useMemo(periodOptions, []);
-    const [selectedPeriodKey, setSelectedPeriodKey] = useState(PERIODS[0].value);
-    const [selYear, selMonth] = selectedPeriodKey.split('-').map(Number);
+    // รอบบิลที่ดู (เลือกจากปฏิทินเดือน — เลือกเดือนในอนาคตไม่ได้)
+    const [selectedMonth, setSelectedMonth] = useState(() => dayjs().startOf('month'));
+    const selectedPeriodKey = selectedMonth.format('YYYY-MM');
+    const selYear = selectedMonth.year();
+    const selMonth = selectedMonth.month() + 1;
     const [chartType, setChartType] = useState('bar');
     const [opsTab, setOpsTab] = useState('slips');
 
@@ -418,11 +425,17 @@ const Dashboard = () => {
                     </div>
 
                     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                        <Segmented
-                            value={selectedPeriodKey}
-                            onChange={setSelectedPeriodKey}
-                            options={PERIODS}
-                            className="bg-white"
+                        <DatePicker
+                            picker="month"
+                            value={selectedMonth}
+                            onChange={(d) => setSelectedMonth((d || dayjs()).startOf('month'))}
+                            format={(d) => `รอบบิล ${d.locale('th').format('MMMM BBBB')}`}
+                            allowClear={false}
+                            inputReadOnly
+                            disabledDate={(d) => d && d.isAfter(dayjs(), 'month')}
+                            locale={monthPickerLocale}
+                            aria-label="เลือกรอบบิล"
+                            className="!min-w-[190px] !flex-1 sm:!flex-initial"
                         />
                         <Button
                             onClick={() => navigate('/setting/unitMeter')}
