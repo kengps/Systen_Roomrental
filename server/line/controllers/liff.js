@@ -19,6 +19,7 @@ exports.config = async (c) => {
         oaName: ch?.displayName || null,
         addFriendUrl: ch?.basicId ? `https://line.me/R/ti/p/${encodeURIComponent(ch.basicId)}` : null,
         pages: Object.fromEntries(Object.entries(host.PAGES).map(([k, v]) => [k, v.path])),
+        adminPages: Object.fromEntries(Object.entries(host.PAGES).map(([k, v]) => [k, v.adminPath])),
     });
 };
 

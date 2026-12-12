@@ -10,13 +10,14 @@ const Tenant = require('../frameworks/database/mongoDB/models/tenant');
 const Profile = require('../frameworks/database/mongoDB/models/profile');
 const { primaryFront } = require('../utils/frontOrigins');
 
-// หน้าในระบบที่ปุ่ม Rich Menu เปิดได้ (key → path ของหน้าเว็บผู้เช่า)
+// หน้าในระบบที่ปุ่ม Rich Menu เปิดได้
+//  path = หน้าของผู้เช่า · adminPath = หน้าที่ตรงกันของเจ้าของหอ/พนักงาน (เปิดเมนูเดียวกันใน LINE)
 const PAGES = {
-    bills: { label: 'บิล / ชำระค่าเช่า', path: '/member/listbills/bills' },
-    history: { label: 'ประวัติการชำระ', path: '/member/listbills/history' },
-    repairs: { label: 'แจ้งซ่อม', path: '/member/repairs' },
-    announcements: { label: 'ประกาศ', path: '/member/announcements' },
-    info: { label: 'ข้อมูลหอพัก', path: '/member/homepage' },
+    bills: { label: 'บิล / ชำระค่าเช่า', path: '/member/listbills/bills', adminPath: '/apartment/payment' },
+    history: { label: 'ประวัติการชำระ', path: '/member/listbills/history', adminPath: '/apartment/payment' },
+    repairs: { label: 'แจ้งซ่อม', path: '/member/repairs', adminPath: '/apartment/repairs' },
+    announcements: { label: 'ประกาศ', path: '/member/announcements', adminPath: '/apartment/announcements' },
+    info: { label: 'ข้อมูลหอพัก', path: '/member/homepage', adminPath: '/admin/dashboard' },
 };
 
 const middleware = {
@@ -35,20 +36,61 @@ const channelOf = (apartmentId) => LineChannel.findOne({ apartmentId, enabled: {
 const tenantInApartment = (t, apartmentId) =>
     String(t?.apartmentId || t?.room?.apartmentId || '') === String(apartmentId);
 
-/** บัญชีที่ผูกกับ LINE user นี้ในหอนี้ (ผู้เช่าที่ยังเช่าอยู่) → profile หรือ null */
-async function findLinkedProfile(apartmentId, lineUserId) {
-    const links = await SocialAccount.find({ socialName: 'line', socialId: lineUserId, role: 'tenant' }).select('tenantId').lean();
-    if (!links.length) return null;
-    const tenants = await Tenant.find({ _id: { $in: links.map((l) => l.tenantId) }, tenancyStatus: 'renting' })
-        .select('accountId apartmentId room').populate('room', 'apartmentId').lean();
-    const t = tenants.find((x) => tenantInApartment(x, apartmentId) && x.accountId);
-    if (!t) return null;
-    return Profile.findById(t.accountId).select('username role enabled').populate('role', 'name').lean();
+const roleOf = (p) => String(p?.role?.name || '').trim();
+
+/** เจ้าของหอ/พนักงานคนนี้ดูแลหอนี้ไหม (เจ้าของหอ = owner ของหอ, พนักงาน = อยู่ใต้ owner นั้น และถ้าผูกหอไว้ต้องเป็นหอนี้) */
+async function staffAllowed(profile, apartmentId) {
+    const role = roleOf(profile);
+    if (role === 'Developer') return true;
+    if (!['Owner', 'Admin'].includes(role)) return false;
+    const { ApartmentSchemaModel } = require('../frameworks/database/mongoDB/models/apartments/apartment');
+    const apt = await ApartmentSchemaModel.findById(apartmentId).select('owner').lean();
+    if (!apt) return false;
+    const org = role === 'Owner' ? String(profile._id) : String((profile.lineage || [])[0] || profile.parent || '');
+    if (String(apt.owner) !== org) return false;
+    if (role === 'Admin' && profile.apartmentId && String(profile.apartmentId) !== String(apartmentId)) return false;
+    return true;
 }
 
-/** ผูก LINE user กับบัญชีผู้เช่าที่ล็อกอินอยู่ (ต้องเป็นผู้เช่าของหอนี้) */
+const loadProfile = (id) => Profile.findById(id).select('username role enabled lineage parent apartmentId').populate('role', 'name').lean();
+
+/**
+ * บัญชีที่ผูกกับ LINE user นี้ในหอนี้ → profile หรือ null
+ *  ผู้เช่าที่ยังเช่าอยู่ก่อน แล้วค่อยดูเจ้าของหอ/พนักงานของหอนี้
+ */
+async function findLinkedProfile(apartmentId, lineUserId) {
+    const links = await SocialAccount.find({ socialName: 'line', socialId: lineUserId, active: { $ne: false } })
+        .select('role tenantId accountId apartmentId').lean();
+    if (!links.length) return null;
+
+    const tenantIds = links.filter((l) => l.role !== 'staff' && l.tenantId).map((l) => l.tenantId);
+    if (tenantIds.length) {
+        const tenants = await Tenant.find({ _id: { $in: tenantIds }, tenancyStatus: 'renting' })
+            .select('accountId apartmentId room').populate('room', 'apartmentId').lean();
+        const t = tenants.find((x) => tenantInApartment(x, apartmentId) && x.accountId);
+        if (t) return loadProfile(t.accountId);
+    }
+    for (const l of links.filter((x) => x.role === 'staff' && String(x.apartmentId) === String(apartmentId) && x.accountId)) {
+        const p = await loadProfile(l.accountId);
+        if (p && (await staffAllowed(p, apartmentId))) return p;
+    }
+    return null;
+}
+
+/** ผูก LINE user กับบัญชีที่ล็อกอินอยู่ — ผู้เช่าของหอนี้ หรือเจ้าของหอ/พนักงานที่ดูแลหอนี้ */
 async function linkProfile(apartmentId, lineUserId, profileId, displayName) {
     if (!mongoose.isValidObjectId(profileId)) return { ok: false, error: 'บัญชีไม่ถูกต้อง' };
+    const profile = await loadProfile(profileId);
+    if (!profile) return { ok: false, error: 'ไม่พบบัญชี' };
+    if (roleOf(profile) !== 'User') {
+        if (!(await staffAllowed(profile, apartmentId))) return { ok: false, error: 'บัญชีนี้ไม่ได้ดูแลหอนี้' };
+        await SocialAccount.findOneAndUpdate(
+            { role: 'staff', accountId: profile._id, apartmentId, socialName: 'line' },
+            { $set: { socialId: lineUserId, socialDisplayName: displayName || null, active: true } },
+            { upsert: true, new: true, setDefaultsOnInsert: true },
+        );
+        return { ok: true };
+    }
     const tenant = await Tenant.findOne({ accountId: profileId, tenancyStatus: 'renting' })
         .select('_id apartmentId room firstName').populate('room', 'apartmentId roomNumber').lean();
     if (!tenant) return { ok: false, error: 'บัญชีนี้ไม่ใช่ผู้เช่าที่กำลังเช่าอยู่' };

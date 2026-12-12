@@ -41,9 +41,12 @@ export default function LiffEntry() {
     const [ctx, setCtx] = useState(null); // { pages, idToken, lineName, picture }
     const [busy, setBusy] = useState(false);
 
-    const goTo = (pages) => {
+    // ผู้เช่า → หน้าผู้เช่า · เจ้าของหอ/พนักงาน → หน้าที่ตรงกันฝั่งเจ้าของหอ
+    const goTo = (cfg, session) => {
         const to = params.get('to');
-        navigate((pages && pages[to]) || '/member/homepage', { replace: true });
+        const isTenant = String(session?.userPayLoad?.user?.role || '').trim() === 'User';
+        const map = isTenant ? cfg?.pages : cfg?.adminPages;
+        navigate((map && map[to]) || (isTenant ? '/member/homepage' : '/admin/dashboard'), { replace: true });
     };
 
     useEffect(() => {
@@ -58,8 +61,8 @@ export default function LiffEntry() {
                 if (!idToken) throw new Error('ไม่ได้รับข้อมูลตัวตนจาก LINE (ตรวจว่า LIFF เปิด scope openid)');
                 const r = await liffLogin(apartmentId, idToken);
                 if (!alive) return;
-                if (r?.linked) { applyLogin(r); goTo(cfg.pages); return; }
-                setCtx({ pages: cfg.pages, idToken, lineName: r?.lineName, picture: r?.picture });
+                if (r?.linked) { applyLogin(r); goTo(cfg, r); return; }
+                setCtx({ cfg, idToken, lineName: r?.lineName, picture: r?.picture });
                 setStage('link');
             } catch (e) {
                 if (!alive) return;
@@ -73,14 +76,25 @@ export default function LiffEntry() {
     const onLink = async (v) => {
         setBusy(true);
         setError('');
+        // ขั้นที่ 1: ตรวจชื่อผู้ใช้/รหัสผ่าน (แยกข้อความ error จากขั้นผูกบัญชี — เดิมรวมกันจนขึ้น "รหัสไม่ถูกต้อง" ทั้งที่รหัสถูก)
+        let res;
         try {
-            const res = (await logged({ username: v.username, password: v.password })).data;
-            await liffLink(apartmentId, ctx.idToken, res.token);
-            applyLogin(res);
-            goTo(ctx.pages);
+            res = (await logged({ username: v.username.trim(), password: v.password })).data;
         } catch (e) {
             const st = e?.response?.status;
-            setError(st === 400 || st === 401 ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' : errMsg(e));
+            setError(st === 400 || st === 401 ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'
+                : st === 403 ? 'บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลหอพัก'
+                : errMsg(e));
+            setBusy(false);
+            return;
+        }
+        // ขั้นที่ 2: ผูก LINE กับบัญชีนี้ (ผู้เช่าของหอนี้ หรือเจ้าของหอ/พนักงานที่ดูแลหอนี้)
+        try {
+            await liffLink(apartmentId, ctx.idToken, res.token);
+            applyLogin(res);
+            goTo(ctx.cfg, res);
+        } catch (e) {
+            setError(errMsg(e));
         } finally {
             setBusy(false);
         }
@@ -112,7 +126,7 @@ export default function LiffEntry() {
                         </div>
                         <h1 className="lf-h">เชื่อมบัญชีครั้งแรก</h1>
                         <p className="lf-p">
-                            ใส่ชื่อผู้ใช้และรหัสผ่านที่ได้รับจากหอพัก <b>ครั้งเดียว</b> — ครั้งต่อไปกดเมนูใน LINE แล้วเข้าได้เลย ไม่ต้องใส่รหัสอีก
+                            ใส่ชื่อผู้ใช้และรหัสผ่าน <b>ครั้งเดียว</b> (ผู้เช่า หรือเจ้าของหอ/พนักงานของหอนี้) — ครั้งต่อไปกดเมนูใน LINE แล้วเข้าได้เลย ไม่ต้องใส่รหัสอีก
                         </p>
                         <Form layout="vertical" onFinish={onLink} requiredMark={false}>
                             <Form.Item name="username" label="ชื่อผู้ใช้" rules={[{ required: true, message: 'กรุณากรอกชื่อผู้ใช้' }]}>
