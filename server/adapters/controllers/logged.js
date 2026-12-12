@@ -104,6 +104,25 @@ const {getConnInfo} = require("@hono/node-server/conninfo");
 // ]
 
 
+/**
+ * ออก session ให้บัญชีที่ยืนยันตัวตนแล้ว (ใช้ร่วมกับการเข้าระบบผ่าน LINE — server/line)
+ * คืนค่ารูปแบบเดียวกับ POST /login
+ */
+exports.issueLoginSession = async (c, user, action = 'login') => {
+    const roleName = user.role?.name?.trim();
+    await session.revokeUser(user._id);
+    const sessionUser = {id: user._id, role: roleName, username: user.username};
+    const token = session.signAccess(sessionUser);
+    const refresh = await session.issueRefresh(sessionUser);
+    setCookie(c, 'refreshToken', refresh.token, refreshCookieOptions(refresh.maxAgeSec, c));
+    await SubmitLogs({ipAddress: getClientIP(c) || '', action, actor: user._id, details: {user: sessionUser}}).catch(() => {});
+    return {
+        messages: 'Login successfully!',
+        token,
+        userPayLoad: {user: {username: user.username, role: roleName, id: String(user._id)}},
+    };
+};
+
 exports.logged = async (c) => {
     try {
         const {username, password} = await c.req.json()

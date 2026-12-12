@@ -4,7 +4,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "test:unit": "node --test test/lateFee.test.js test/ratePeriods.test.js test/notifySettings.test.js test/billIntegrity.test.js test/subscription.test.js test/manageTarget.test.js test/securityFixes.test.js",
+    "test:unit": "node --test test/lateFee.test.js test/ratePeriods.test.js test/notifySettings.test.js test/billIntegrity.test.js test/subscription.test.js test/manageTarget.test.js test/securityFixes.test.js test/lineLayout.test.js",
     "test:db": "node --test test/db.test.js",
     "test:coverage": "node --test --experimental-test-coverage \"test/*.test.js\"",
     "pretest:report": "node -e \"require('fs').mkdirSync('test-results',{recursive:true})\"",

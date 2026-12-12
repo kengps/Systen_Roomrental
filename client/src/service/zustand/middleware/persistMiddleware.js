@@ -16,6 +16,14 @@ const persistMiddleware = create(
             apartmentData: '',
             apartments: [],
             currentApartmentId: null,
+            // ใช้ผลล็อกอินที่ได้มาแล้ว (เช่น เข้าระบบผ่าน LINE) — รูปแบบเดียวกับ /login
+            applyLogin: (data) => {
+                set({ user: data, isAuthenticated: true, token: data.token, expirationTime: null });
+                localStorage.setItem('userId', data.userPayLoad.user.id);
+                if (data.token) localStorage.setItem('token', data.token);
+                localStorage.setItem('isOnline', 1);
+                return data;
+            },
             Login: async (value) => {
                 const response = await logged(value);
 

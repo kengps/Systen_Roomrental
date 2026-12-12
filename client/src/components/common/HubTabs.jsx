@@ -29,6 +29,7 @@ export const HUBS = {
     notify: [
         { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน', icon: <BellOutlined /> },
         { key: 'log', label: 'บันทึก Telegram', icon: <FileSearchOutlined /> },
+        { key: 'lineMenu', label: 'เมนู LINE', icon: <AppstoreOutlined /> },
     ],
 };
 

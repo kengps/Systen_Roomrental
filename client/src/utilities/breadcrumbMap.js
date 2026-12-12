@@ -29,6 +29,7 @@ export const titleBreadcrumbMap = {
   'apartment': 'อพาร์ทเมนท์',
   'apartments': 'อพาร์ทเมนท์',
   'botTelegram': 'บอท',
+  'lineMenu': 'เมนู LINE',
   'log': 'บันทึกการอัปเดต',
   // Billing & Payment
   'billing': 'บิล',

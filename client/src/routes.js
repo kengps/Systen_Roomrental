@@ -96,6 +96,10 @@ const BotTelegram = lazyPage(() => import("./pages/admin/apartment/BotTelegram")
 
 const GetUpdateLog = lazyPage(() => import("./pages/admin/setting/GetUpdateLog"));
 
+// LINE (LIFF + Rich Menu) — โค้ดอยู่ใน src/line
+const LiffEntry = lazyPage(() => import("./line/LiffEntry"));
+const LineMenuPage = lazyPage(() => import("./line/admin/LineMenuPage"));
+
 
 // Route configuration objects
 const adminRouteConfig = [
@@ -127,6 +131,7 @@ const adminRouteConfig = [
     { path: 'addUser', title: 'addUser', element: AddUserPage },
     { path: 'botTelegram', title: 'botTelegram', element: withHub('notify', BotTelegram) },
     { path: 'log', title: 'log', element: withHub('notify', GetUpdateLog) },
+    { path: 'lineMenu', title: 'lineMenu', element: withHub('notify', LineMenuPage) },
     { path: '*', element: PageNotFound },
 ];
 
@@ -157,6 +162,8 @@ const routes = [
     { path: ROUTES.LOGIN, element: IndexForm },
     // สมัครทดลองใช้ฟรี 30 วัน (สาธารณะ)
     { path: '/signup', element: SignupPage },
+    // เปิดจาก LINE (Rich Menu → LIFF) — เข้าระบบอัตโนมัติแล้วไปหน้าที่ปุ่มกำหนด
+    { path: '/liff/:apartmentId', element: LiffEntry },
     { path: '/test/loading', element: LoadingSpinner },
 
     // Protected routes

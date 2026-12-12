@@ -128,6 +128,7 @@ appHono.route(`/${process.env.MY_API}`, appRooms);
 appHono.route(`/${process.env.MY_API}`, appRegister);
 appHono.route(`/${process.env.MY_API}`, appUploads);
 appHono.route(`/${process.env.MY_API}`, appNotifications);
+appHono.route(`/${process.env.MY_API}`, require('./line').routes); // LINE LIFF + Rich Menu (server/line)
 
 
 // Basic route
