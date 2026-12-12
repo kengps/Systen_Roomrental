@@ -2,6 +2,8 @@
  * วาดรูป Rich Menu จากแบบ (ใช้ทั้งพรีวิวและรูปจริงที่ส่งขึ้น LINE)
  * พื้นที่กดคำนวณแบบเดียวกับ server/line/services/layout.js (แถวสูงเท่ากัน ปุ่มในแถวกว้างเท่ากัน)
  */
+import { mediaUrl } from '../api';
+
 export const SIZES = { full: { width: 2500, height: 1686, maxRows: 4 }, half: { width: 2500, height: 843, maxRows: 2 } };
 const FONT = "'IBM Plex Sans Thai','Noto Sans Thai',sans-serif";
 
@@ -60,14 +62,76 @@ function fitLines(ctx, text, maxW) {
     return lines.map((l) => l.trim()).filter(Boolean);
 }
 
-/** วาดลง canvas ขนาดจริง (width × height ของ LINE) */
-export function drawMenu(canvas, design) {
+// ---------- รูป ----------
+const imgCache = new Map(); // key → Promise<HTMLImageElement|null>
+export function loadImage(key) {
+    if (!key) return Promise.resolve(null);
+    if (!imgCache.has(key)) {
+        imgCache.set(key, new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous'; // ต้องได้ CORS ไม่งั้นแปลง canvas เป็นไฟล์ไม่ได้
+            img.onload = () => resolve(img);
+            img.onerror = () => { imgCache.delete(key); resolve(null); };
+            img.src = mediaUrl(key);
+        }));
+    }
+    return imgCache.get(key);
+}
+/** โหลดรูปทั้งหมดที่แบบนี้ใช้ → Map(key → img) */
+export async function loadImages(design) {
+    const keys = [design.bgImage?.key, ...(design.rows || []).flatMap((r) => r.buttons.map((b) => b.image?.key))].filter(Boolean);
+    const pairs = await Promise.all([...new Set(keys)].map(async (k) => [k, await loadImage(k)]));
+    return new Map(pairs.filter(([, v]) => v));
+}
+// วาดรูปให้เต็มกรอบ (ครอปส่วนเกิน)
+function drawCover(ctx, img, x, y, w, h) {
+    const s = Math.max(w / img.width, h / img.height);
+    const sw = w / s, sh = h / s;
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+}
+
+/**
+ * วาดลง canvas ขนาดจริง (width × height ของ LINE)
+ * images: Map(key → img) จาก loadImages · guides: เส้นแบ่งจุดกด (เฉพาะพรีวิว ไม่อยู่ในรูปจริง)
+ */
+export function drawMenu(canvas, design, { images = new Map(), guides = false } = {}) {
     const { width: W, height: H } = SIZES[design.size] || SIZES.full;
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = design.theme?.bg || '#F4F5F9';
     ctx.fillRect(0, 0, W, H);
+
+    // แบบรูปทั้งแผ่น: วางรูปเต็มเมนู + (พรีวิว) เส้นแบ่งจุดกด
+    if (design.mode === 'image') {
+        const img = images.get(design.bgImage?.key);
+        if (img) drawCover(ctx, img, 0, 0, W, H);
+        else {
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = `600 80px ${FONT}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(design.bgImage?.key ? 'กำลังโหลดรูป…' : 'อัปโหลดรูปเมนู', W / 2, H / 2);
+        }
+        if (guides) {
+            ctx.setLineDash([28, 20]);
+            ctx.lineWidth = 6;
+            for (const { button: b, bounds } of computeAreas(design)) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+                ctx.strokeRect(bounds.x + 3, bounds.y + 3, bounds.width - 6, bounds.height - 6);
+                ctx.fillStyle = 'rgba(15,23,42,0.65)';
+                ctx.font = `700 56px ${FONT}`;
+                const tw = ctx.measureText(b.label || '').width + 40;
+                ctx.fillRect(bounds.x + 20, bounds.y + 20, tw, 84);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(b.label || '', bounds.x + 40, bounds.y + 62);
+            }
+            ctx.setLineDash([]);
+        }
+        return;
+    }
     const gap = Math.round(W * 0.012);
 
     for (const { button: b, bounds } of computeAreas(design)) {
@@ -77,12 +141,28 @@ export function drawMenu(canvas, design) {
         const w = bounds.width - gap;
         const h = bounds.height - gap;
         const ww = Math.max(10, w), hh = Math.max(10, h);
+        const radius = Math.min(48, hh * 0.16);
         ctx.fillStyle = b.bg || '#FFFFFF';
-        roundRect(ctx, x, y, ww, hh, Math.min(48, hh * 0.16));
+        roundRect(ctx, x, y, ww, hh, radius);
         ctx.fill();
+        // รูปพื้นหลังของปุ่ม (+ เงาทับให้อ่านตัวหนังสือออก)
+        const bgImg = images.get(b.image?.key);
+        if (bgImg) {
+            ctx.save();
+            roundRect(ctx, x, y, ww, hh, radius);
+            ctx.clip();
+            drawCover(ctx, bgImg, x, y, ww, hh);
+            if (b.overlay > 0) {
+                ctx.fillStyle = `rgba(0,0,0,${b.overlay})`;
+                ctx.fillRect(x, y, ww, hh);
+            }
+            ctx.restore();
+        }
+        roundRect(ctx, x, y, ww, hh, radius);
         ctx.strokeStyle = 'rgba(15,23,42,0.08)';
         ctx.lineWidth = 3;
         ctx.stroke();
+        if (b.showText === false) continue;
 
         const color = b.color || '#0F172A';
         const icon = ICONS[b.icon];
@@ -117,8 +197,11 @@ export function drawMenu(canvas, design) {
 /** รูปสำหรับส่งขึ้น LINE: PNG ถ้าไม่เกิน 1 MB ไม่งั้น JPEG */
 export async function menuBlob(design) {
     try { await document.fonts?.load(`700 64px ${FONT}`); } catch { /* ignore */ }
+    const images = await loadImages(design);
+    const need = [design.bgImage?.key, ...design.rows.flatMap((r) => r.buttons.map((b) => b.image?.key))].filter(Boolean);
+    if (need.some((k) => !images.has(k))) throw new Error('โหลดรูปบางรูปไม่สำเร็จ ลองอัปโหลดใหม่');
     const canvas = document.createElement('canvas');
-    drawMenu(canvas, design);
+    drawMenu(canvas, design, { images });
     const toBlob = (type, q) => new Promise((r) => canvas.toBlob(r, type, q));
     let blob = await toBlob('image/png');
     if (blob && blob.size > 1024 * 1024) blob = await toBlob('image/jpeg', 0.88);

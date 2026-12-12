@@ -11,6 +11,9 @@ r.get('/line/liff/:apartmentId/config', liff.config);
 r.post('/line/liff/login', liff.login);
 r.post('/line/liff/link', auth, liff.link);
 
+// รูปที่ใช้ในเมนู (ผ่าน server ให้ canvas ใช้ได้)
+r.get('/line/media', admin.media);
+
 // ตั้งค่า (เจ้าของหอ/พนักงานที่มีสิทธิ์)
 r.get('/line/settings', auth, adminCheck, scope, admin.getSettings);
 r.put('/line/settings', auth, adminCheck, scope, requireLine, admin.saveSettings);

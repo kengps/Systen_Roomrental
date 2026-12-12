@@ -3,6 +3,7 @@ const {
     HeadObjectCommand,
     PutObjectCommand,
     DeleteObjectCommand,
+    GetObjectCommand,
 } = require('@aws-sdk/client-s3');
 
 class UploadService {
@@ -72,6 +73,18 @@ class UploadService {
             return String(head?.Metadata?.uploadedby || '');
         } catch (error) {
             if (error.name === 'NotFound' || error.$metadata?.httpStatusCode === 404) return undefined;
+            throw error;
+        }
+    }
+
+    /** อ่านไฟล์ → { body: Buffer, contentType } หรือ null ถ้าไม่พบ */
+    async getFile(key) {
+        try {
+            const r = await this.s3.send(new GetObjectCommand({Bucket: process.env.AWS_S3_BUCKET, Key: key}));
+            const body = Buffer.from(await r.Body.transformToByteArray());
+            return {body, contentType: r.ContentType || 'application/octet-stream'};
+        } catch (error) {
+            if (error.name === 'NoSuchKey' || error.$metadata?.httpStatusCode === 404) return null;
             throw error;
         }
     }

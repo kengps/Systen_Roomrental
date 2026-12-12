@@ -25,4 +25,24 @@ export const publishRichMenu = async (apartmentId, design, blob) => {
 };
 export const unpublishRichMenu = async (apartmentId) => data(await api.delete('/line/richmenu/publish', { params: { apartmentId } }));
 
+// อัปโหลดรูป (ใช้ /upload เดิมของระบบ) → { key }
+// ย่อรูปก่อนส่ง (ด้านยาวไม่เกิน maxSide) ให้รูปเมนูรวมไม่เกิน 1 MB ได้ง่าย
+export const uploadMenuImage = async (file, maxSide = 1200) => {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * k);
+    cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.86));
+    const fd = new FormData();
+    fd.append('file', blob, 'menu.jpg');
+    const res = await api.post('/upload', fd);
+    const key = res.data?.result?.key;
+    if (!key) throw new Error(res.data?.error || 'อัปโหลดรูปไม่สำเร็จ');
+    return { key };
+};
+// รูปที่ใช้ในเมนู (ผ่าน server เพื่อให้วาดลง canvas ได้)
+export const mediaUrl = (key) => `${BASE}/line/media?key=${encodeURIComponent(key)}`;
+
 export const errMsg = (e) => e?.response?.data?.message || e?.message || 'ทำรายการไม่สำเร็จ';

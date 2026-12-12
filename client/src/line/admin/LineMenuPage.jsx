@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Empty, Input, InputNumber, Popconfirm, Segmented, Select, Space, Spin, Steps, Typography, message } from 'antd';
-import { AppstoreOutlined, CopyOutlined, DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
+import { Alert, Button, Empty, Input, InputNumber, Popconfirm, Segmented, Select, Slider, Space, Spin, Steps, Switch, Typography, message } from 'antd';
+import { AppstoreOutlined, CopyOutlined, DeleteOutlined, PictureOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import PageHeader from '../../components/common/PageHeader';
 import persistMiddleware from '../../service/zustand/middleware/persistMiddleware';
-import { errMsg, getLineSettings, getRichMenu, publishRichMenu, saveLineSettings, saveRichMenuDraft, unpublishRichMenu } from '../api';
-import { ICONS, SIZES, drawMenu, menuBlob } from './renderMenu';
+import { errMsg, getLineSettings, getRichMenu, mediaUrl, publishRichMenu, saveLineSettings, saveRichMenuDraft, unpublishRichMenu, uploadMenuImage } from '../api';
+import { ICONS, SIZES, drawMenu, loadImages, menuBlob } from './renderMenu';
 
 /**
  * LINE เมนู & LIFF (เจ้าของหอ)
@@ -35,6 +35,8 @@ const css = `
 .lm-bar { margin-top: 8px; background: #fff; border-radius: 10px; text-align: center; padding: 8px; font-size: 13px; font-weight: 600; color: #333; }
 .lm-tpl { display: flex; flex-wrap: wrap; gap: 8px; }
 .lm-count { font-size: 12px; color: #5B6478; }
+.lm-img { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5B6478; }
+.lm-img img { width: 44px; height: 32px; object-fit: cover; border-radius: 6px; border: 1px solid #E6E8F0; }
 .lm-copy { display: flex; gap: 8px; align-items: center; background: #F4F5F9; border-radius: 10px; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: 12.5px; word-break: break-all; }
 @media (max-width: 1100px) { .lm-grid { grid-template-columns: 1fr; } .lm-sticky { position: static; order: -1; } }
 `;
@@ -71,6 +73,30 @@ const TEMPLATES = {
     },
 };
 const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// ปุ่มเลือกรูป → ย่อ + อัปโหลด (/upload) → onDone({ key })
+function ImagePicker({ value, onChange, maxSide, label = 'รูปพื้นหลัง' }) {
+    const ref = useRef(null);
+    const [busy, setBusy] = useState(false);
+    const pick = async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { message.error('รองรับ JPG, PNG, WebP'); return; }
+        setBusy(true);
+        try { onChange(await uploadMenuImage(f, maxSide)); } catch (err) { message.error(errMsg(err)); } finally { setBusy(false); }
+    };
+    return (
+        <div className="lm-img">
+            {value?.key && <img src={mediaUrl(value.key)} alt="" crossOrigin="anonymous" />}
+            <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
+            <Button size="small" icon={<PictureOutlined />} loading={busy} onClick={(e) => { e.stopPropagation(); ref.current?.click(); }}>
+                {value?.key ? 'เปลี่ยนรูป' : label}
+            </Button>
+            {value?.key && <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={(e) => { e.stopPropagation(); onChange(null); }} aria-label="เอารูปออก" />}
+        </div>
+    );
+}
 const newButton = () => B('ปุ่มใหม่', 'star', page('bills'));
 
 /* ---------------------------- Rich Menu ---------------------------- */
@@ -90,13 +116,15 @@ function RichMenuEditor({ apartmentId, settings }) {
         if (data && !design) setDesign(clone(data.design || TEMPLATES.basic.design));
     }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // วาดพรีวิวใหม่ทุกครั้งที่แบบเปลี่ยน (รอฟอนต์ไทยก่อนรอบแรก)
+    // วาดพรีวิวใหม่ทุกครั้งที่แบบเปลี่ยน (รอฟอนต์ไทย และรูปที่ใช้)
     useEffect(() => {
         if (!design || !canvasRef.current) return;
         let alive = true;
-        const draw = () => alive && canvasRef.current && drawMenu(canvasRef.current, design);
+        let images = new Map();
+        const draw = () => alive && canvasRef.current && drawMenu(canvasRef.current, design, { images, guides: true });
         draw();
         document.fonts?.load(`700 64px 'IBM Plex Sans Thai'`).then(draw).catch(() => {});
+        loadImages(design).then((m) => { images = m; draw(); });
         return () => { alive = false; };
     }, [design]);
 
@@ -188,6 +216,17 @@ function RichMenuEditor({ apartmentId, settings }) {
                     <Space direction="vertical" style={{ width: '100%' }} size={10}>
                         <Segmented block value={design.size} onChange={setSize}
                             options={[{ value: 'full', label: 'เต็ม (สูง) · สูงสุด 4 แถว' }, { value: 'half', label: 'ครึ่ง (เตี้ย) · สูงสุด 2 แถว' }]} />
+                        <Segmented block value={design.mode === 'image' ? 'image' : 'buttons'}
+                            onChange={(v) => set((d) => { d.mode = v; })}
+                            options={[{ value: 'buttons', label: 'ออกแบบปุ่มในระบบ' }, { value: 'image', label: 'ใช้รูปเมนูทั้งแผ่น' }]} />
+                        {design.mode === 'image' && (
+                            <Alert type="info" showIcon
+                                message={<>อัปโหลดรูปที่ออกแบบเอง (เช่นจาก Canva) ขนาด <b>{spec.width}×{spec.height}px</b></>}
+                                description={<>
+                                    <div style={{ marginBottom: 8 }}>จุดกดแบ่งตามแถวและจำนวนปุ่มด้านล่าง — ดูเส้นประในตัวอย่างว่าตรงกับรูปไหม</div>
+                                    <ImagePicker value={design.bgImage} maxSide={2500} label="อัปโหลดรูปเมนู" onChange={(img) => set((d) => { d.bgImage = img; })} />
+                                </>} />
+                        )}
                         <Input addonBefore="ข้อความแถบเมนู" value={design.chatBarText} maxLength={MAX_CHATBAR} showCount
                             onChange={(e) => set((d) => { d.chatBarText = e.target.value; })} />
                         <div className="lm-colors">สีพื้นหลังเมนู
@@ -215,12 +254,32 @@ function RichMenuEditor({ apartmentId, settings }) {
                                 {row.buttons.map((b, i) => (
                                     <div key={i} id={`lm-b-${r}-${i}`} className={`lm-btn${sel === `${r}-${i}` ? ' sel' : ''}`} onClick={() => setSel(`${r}-${i}`)}>
                                         <Input value={b.label} maxLength={30} placeholder="ชื่อปุ่ม" onChange={(e) => upd(r, i, { label: e.target.value })} />
-                                        <Select value={b.icon || ''} onChange={(v) => upd(r, i, { icon: v || null })}
-                                            options={[{ value: '', label: 'ไม่มีไอคอน' }, ...Object.entries(ICONS).map(([k, v]) => ({ value: k, label: v.label }))]} />
-                                        <div className="lm-colors">
-                                            พื้น <input type="color" value={b.bg || '#FFFFFF'} onChange={(e) => upd(r, i, { bg: e.target.value })} />
-                                            ตัวอักษร <input type="color" value={b.color || '#0F172A'} onChange={(e) => upd(r, i, { color: e.target.value })} />
-                                        </div>
+                                        {design.mode !== 'image' && (<>
+                                            <Select value={b.icon || ''} onChange={(v) => upd(r, i, { icon: v || null })}
+                                                options={[{ value: '', label: 'ไม่มีไอคอน' }, ...Object.entries(ICONS).map(([k, v]) => ({ value: k, label: v.label }))]} />
+                                            <div className="lm-colors">
+                                                พื้น <input type="color" value={b.bg || '#FFFFFF'} onChange={(e) => upd(r, i, { bg: e.target.value })} />
+                                                ตัวอักษร <input type="color" value={b.color || '#0F172A'} onChange={(e) => upd(r, i, { color: e.target.value })} />
+                                            </div>
+                                            <ImagePicker value={b.image}
+                                                onChange={(img) => upd(r, i, img
+                                                    // ใส่รูปครั้งแรก: ตัวอักษรขาว + เงาทับให้อ่านออก
+                                                    ? { image: img, ...(b.image ? {} : { color: '#FFFFFF', overlay: 0.35 }) }
+                                                    : { image: null })} />
+                                            {b.image?.key && (
+                                                <>
+                                                    <div className="lm-colors" style={{ alignItems: 'center' }}>
+                                                        <span style={{ whiteSpace: 'nowrap' }}>เงาทับรูป</span>
+                                                        <Slider style={{ flex: 1, margin: '0 6px' }} min={0} max={0.8} step={0.05}
+                                                            value={b.overlay ?? 0} onChange={(v) => upd(r, i, { overlay: v })} />
+                                                    </div>
+                                                    <div className="lm-colors">
+                                                        <Switch size="small" checked={b.showText !== false} onChange={(v) => upd(r, i, { showText: v })} />
+                                                        แสดงไอคอนและชื่อบนรูป
+                                                    </div>
+                                                </>
+                                            )}
+                                        </>)}
                                         <Select value={b.action?.type || 'page'}
                                             onChange={(t) => upd(r, i, { action: t === 'page' ? { type: 'page', page: 'bills' } : t === 'uri' ? { type: 'uri', uri: '' } : { type: 'message', text: '' } })}
                                             options={[{ value: 'page', label: 'เปิดหน้าในระบบ' }, { value: 'uri', label: 'เปิดลิงก์' }, { value: 'message', label: 'ส่งข้อความเข้าแชท' }]} />

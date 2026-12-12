@@ -97,6 +97,17 @@ exports.saveSettings = async (c) => {
     return settingsView(c, apartmentId);
 };
 
+// GET /line/media?key=apartments/uploads/...  (สาธารณะ เหมือน URL รูปบน S3)
+//  ส่งรูปผ่าน server เพื่อให้หน้าเว็บวาดลง canvas ได้ (มี CORS ของ server) แล้วสร้างรูปเมนู
+exports.media = async (c) => {
+    const key = String(c.req.query('key') || '');
+    if (!host.UPLOAD_KEY.test(key) || key.includes('..')) return host.respond(c, 400, 'key ไม่ถูกต้อง');
+    const f = await host.readUpload(key);
+    if (!f) return host.respond(c, 404, 'ไม่พบรูป');
+    if (!/^image\/(jpeg|png|webp)$/.test(f.contentType)) return host.respond(c, 400, 'ไม่ใช่ไฟล์รูป');
+    return c.body(f.body, 200, { 'Content-Type': f.contentType, 'Cache-Control': 'public, max-age=86400' });
+};
+
 // GET /line/richmenu?apartmentId=
 exports.getRichMenu = async (c) => {
     const apartmentId = aptOf(c);

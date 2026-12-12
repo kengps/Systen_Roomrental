@@ -66,4 +66,8 @@ const issueSession = (c, profile) => require('../adapters/controllers/logged').i
 
 const frontUrl = () => primaryFront();
 
-module.exports = { PAGES, middleware, respond, channelOf, findLinkedProfile, linkProfile, issueSession, frontUrl };
+// รูปที่อัปโหลดผ่าน /upload (S3) — ใช้เป็นรูปพื้นหลังปุ่ม/เมนู
+const UPLOAD_KEY = /^apartments\/uploads\/[\w.-]+\.(jpe?g|png|webp)$/i;
+const readUpload = (key) => require('../frameworks/services/uploadService').getFile(key);
+
+module.exports = { PAGES, middleware, respond, channelOf, findLinkedProfile, linkProfile, issueSession, frontUrl, UPLOAD_KEY, readUpload };

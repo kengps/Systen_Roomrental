@@ -11,6 +11,10 @@
 const { SIZES, MAX_AREAS, MAX_CHATBAR, MAX_PER_ROW, MAX_LABEL } = require('../config');
 
 const HEX = /^#[0-9a-f]{6}$/i;
+// key ของรูปที่อัปโหลดผ่าน /upload
+const IMG_KEY = /^apartments\/uploads\/[\w.-]+\.(jpe?g|png|webp)$/i;
+const imageOf = (v) => (v && IMG_KEY.test(String(v.key || '')) ? { key: String(v.key) } : null);
+const clamp01 = (v, max = 0.8) => Math.max(0, Math.min(max, Number(v) || 0));
 const clean = (v, n) => String(v ?? '').trim().slice(0, n);
 
 /** คืน { ok, design } หรือ { ok:false, error } */
@@ -38,7 +42,7 @@ function normalizeDesign(input, pages = {}) {
             const b = bIn[i] || {};
             const where = `ปุ่มที่ ${i + 1} แถวที่ ${r + 1}`;
             const label = clean(b.label, MAX_LABEL);
-            if (!label) return { ok: false, error: `${where}: กรุณาใส่ชื่อปุ่ม` };
+            if (!label) return { ok: false, error: `${where}: กรุณาใส่ชื่อปุ่ม (ใช้เป็นชื่อปุ่มใน LINE แม้จะซ่อนบนรูป)` };
             const a = b.action || {};
             let action;
             if (a.type === 'page') {
@@ -60,13 +64,20 @@ function normalizeDesign(input, pages = {}) {
                 icon: clean(b.icon, 40) || null,
                 bg: HEX.test(b.bg || '') ? b.bg : '#FFFFFF',
                 color: HEX.test(b.color || '') ? b.color : '#0F172A',
+                image: imageOf(b.image),           // รูปพื้นหลังของปุ่ม
+                overlay: clamp01(b.overlay),       // ความเข้มเงาทับรูป 0–0.8
+                showText: b.showText !== false,    // แสดงไอคอน+ชื่อบนปุ่ม
                 action,
             });
         }
         rows.push({ buttons });
     }
     if (total > MAX_AREAS) return { ok: false, error: `ปุ่มรวมทั้งหมดได้ไม่เกิน ${MAX_AREAS} ปุ่ม (ตอนนี้ ${total})` };
-    return { ok: true, design: { size, chatBarText, rows, theme: { bg: HEX.test(d.theme?.bg || '') ? d.theme.bg : '#F4F5F9' } } };
+    // mode 'image' = รูปเมนูทั้งแผ่น (ออกแบบเอง) วางจุดกดตามแถว/ปุ่ม
+    const mode = d.mode === 'image' ? 'image' : 'buttons';
+    const bgImage = imageOf(d.bgImage);
+    if (mode === 'image' && !bgImage) return { ok: false, error: 'อัปโหลดรูปเมนูทั้งแผ่นก่อน' };
+    return { ok: true, design: { size, chatBarText, mode, bgImage, rows, theme: { bg: HEX.test(d.theme?.bg || '') ? d.theme.bg : '#F4F5F9' } } };
 }
 
 /** พื้นที่กดของทุกปุ่ม (พิกัดบนรูปจริง) — แถวสูงเท่ากัน ปุ่มในแถวกว้างเท่ากัน */

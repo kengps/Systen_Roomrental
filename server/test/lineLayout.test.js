@@ -62,3 +62,20 @@ test('LINE object: page buttons open LIFF url, message buttons send text, labels
     assert.ok(obj.areas[0].action.label.length <= 20);
     assert.deepEqual(obj.areas[1].action, { type: 'message', label: 'ติดต่อ', text: 'ติดต่อเจ้าของหอ' });
 });
+
+test('button background image: only uploaded image keys, overlay clamped', () => {
+    const mk = (image, overlay) => normalizeDesign({ size: 'full', chatBarText: 'เมนู', rows: [{ buttons: [{ label: 'a', image, overlay, action: { type: 'page', page: 'bills' } }] }] }, PAGES);
+    const ok = mk({ key: 'apartments/uploads/1700-abc.jpg' }, 2);
+    assert.deepEqual(ok.design.rows[0].buttons[0].image, { key: 'apartments/uploads/1700-abc.jpg' });
+    assert.equal(ok.design.rows[0].buttons[0].overlay, 0.8);
+    assert.equal(mk({ key: '../../etc/passwd' }).design.rows[0].buttons[0].image, null);
+    assert.equal(mk({ key: 'https://evil.example/x.jpg' }).design.rows[0].buttons[0].image, null);
+});
+
+test('whole-image mode requires an uploaded image', () => {
+    const base = { size: 'full', chatBarText: 'เมนู', mode: 'image', rows: [{ buttons: [btn('a'), btn('b')] }] };
+    assert.equal(normalizeDesign(base, PAGES).ok, false);
+    const r = normalizeDesign({ ...base, bgImage: { key: 'apartments/uploads/menu.png' } }, PAGES);
+    assert.ok(r.ok);
+    assert.equal(r.design.mode, 'image');
+});
