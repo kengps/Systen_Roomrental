@@ -155,9 +155,9 @@ const css = `
 }
 `;
 
-const BotTelegram = () => {
+const BotTelegram = ({ apartmentId: propApartmentId, showHeader = true }) => {
     const { apartmentData } = persistMiddleware();
-    const apartmentId = apartmentData?.result?._id;
+    const apartmentId = propApartmentId || apartmentData?.result?._id;
     const queryClient = useQueryClient();
 
     const [isModalVisible, setIsModalVisible] = useState(false);
@@ -385,21 +385,33 @@ const BotTelegram = () => {
             <style>{css}</style>
             <div className="bt-page">
                 <div className="bt-stack">
-                    <header className="bt-banner">
-                        <div className="bt-banner-icon" aria-hidden="true"><RobotOutlined /></div>
-                        <div className="bt-banner-text">
-                            <h1>บอท Telegram</h1>
-                            <p>เพิ่ม แก้ไข และจัดการ Telegram Bot สำหรับส่งการแจ้งเตือน</p>
+                    {showHeader ? (
+                        <header className="bt-banner">
+                            <div className="bt-banner-icon" aria-hidden="true"><RobotOutlined /></div>
+                            <div className="bt-banner-text">
+                                <h1>บอท Telegram</h1>
+                                <p>เพิ่ม แก้ไข และจัดการ Telegram Bot สำหรับส่งการแจ้งเตือน</p>
+                            </div>
+                            <Button
+                                type="primary"
+                                className="bt-btn"
+                                icon={<PlusOutlined />}
+                                onClick={handleShowAddModal}
+                            >
+                                เพิ่มบอท
+                            </Button>
+                        </header>
+                    ) : (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                            <Button
+                                type="primary"
+                                icon={<PlusOutlined />}
+                                onClick={handleShowAddModal}
+                            >
+                                เพิ่มบอท
+                            </Button>
                         </div>
-                        <Button
-                            type="primary"
-                            className="bt-btn"
-                            icon={<PlusOutlined />}
-                            onClick={handleShowAddModal}
-                        >
-                            เพิ่มบอท
-                        </Button>
-                    </header>
+                    )}
 
                     <section className="bt-section">
                         {/* Desktop: Table view */}

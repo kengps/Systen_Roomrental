@@ -2,6 +2,7 @@ const mongoose = require('mongoose')
 const { sendResponseHono } = require('../../frameworks/webserver/utils/responseMessage')
 const {
     linkInfoByTenantId, linkInfoByAccountId, staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode,
+    unlinkByAccountId, resetCodeByAccountId,
 } = require('../services/telegramLink')
 const { normalizeSettings, DEFAULT_SETTINGS } = require('../services/telegramNotify')
 const { NotifyLog } = require('../../frameworks/database/mongoDB/models/notifyModels')
@@ -50,6 +51,21 @@ exports.myTelegramLink = wrap('myTelegramLink', async (c) => {
     const data = await linkInfoByAccountId(me(c), { refresh: c.req.query('refresh') === '1' })
     if (!data) return sendResponseHono(c, 404, 'ไม่พบข้อมูลผู้เช่า')
     return ok(c, data)
+})
+
+// DELETE /my-telegram-link?channel=line|telegram  (ผู้เช่ายกเลิกการเชื่อมของตัวเอง)
+exports.myUnlinkTelegram = wrap('myUnlinkTelegram', async (c) => {
+    if (!me(c)) return sendResponseHono(c, 401, 'Unauthorized')
+    const channel = c.req.query('channel') === 'line' ? 'line' : 'telegram'
+    await unlinkByAccountId(me(c), channel)
+    return ok(c, await linkInfoByAccountId(me(c)))
+})
+
+// POST /my-telegram-link/reset  (ผู้เช่าสร้างรหัสใหม่ของตัวเอง ลิงก์/QR เดิมใช้ไม่ได้)
+exports.myResetTelegram = wrap('myResetTelegram', async (c) => {
+    if (!me(c)) return sendResponseHono(c, 401, 'Unauthorized')
+    await resetCodeByAccountId(me(c))
+    return ok(c, await linkInfoByAccountId(me(c)))
 })
 
 // ---------- เจ้าของหอ/staff ----------

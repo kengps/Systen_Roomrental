@@ -7,7 +7,7 @@ const mongoose = require('mongoose')
 const Announcement = require('../../frameworks/database/mongoDB/models/apartments/announcement')
 const Tenant = require('../../frameworks/database/mongoDB/models/tenant')
 const { sendResponseHono } = require('../../frameworks/webserver/utils/responseMessage')
-const { sendToTenant, esc, publicUrl, tenantApartmentId } = require('../services/telegramNotify')
+const { sendToTenant, esc, publicUrl, tenantApartmentId, normalizeSettings } = require('../services/telegramNotify')
 const { SubmitLogs } = require('../repositories/logactions/logactionsRepository')
 
 const me = (c) => c.get('user')?.id
@@ -61,8 +61,15 @@ async function activeTenantsOf(apartmentId) {
     }).select('firstName lastName tenancyStatus apartmentId room').populate('room', 'roomNumber apartmentId').lean()
 }
 
-/** ส่งประกาศทาง Telegram (ทำเบื้องหลัง) แล้วบันทึกผล */
+/** ส่งประกาศทาง LINE/Telegram (ทำเบื้องหลัง) แล้วบันทึกผล */
 async function broadcast(ann) {
+    const Apartment = mongoose.model('Apartment')
+    const apt = await Apartment.findById(ann.apartmentId).select('notifySettings').lean().catch(() => null)
+    if (apt && normalizeSettings(apt.notifySettings).announcements === false) {
+        const result = { sent: 0, failed: 0, skipped: 0, disabled: true }
+        await Announcement.updateOne({ _id: ann._id }, { $set: { telegramSentAt: new Date(), telegramResult: result } })
+        return result
+    }
     const tenants = await activeTenantsOf(ann.apartmentId)
     const lines = [`${LEVEL_ICON[ann.level] || '📢'} <b>ประกาศ: ${esc(ann.title)}</b>`]
     if (ann.body) lines.push('', esc(ann.body))

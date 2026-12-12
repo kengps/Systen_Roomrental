@@ -1,4 +1,4 @@
-import { BellOutlined, HistoryOutlined, MessageOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
+import { BellOutlined, HistoryOutlined, MessageOutlined, RobotOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     Alert,
@@ -27,6 +27,7 @@ import {
 } from '../../../service/api/notify.js';
 import persistMiddleware from '../../../service/zustand/middleware/persistMiddleware';
 import LineChannelTab from './components/LineChannelTab.jsx';
+import BotTelegram from './BotTelegram';
 import PageHeader from '../../../components/common/PageHeader';
 
 const { Title, Text } = Typography;
@@ -109,7 +110,8 @@ function SettingsTab({ apartmentId }) {
         <Row gutter={[16, 16]}>
             <Col xs={24} lg={14}>
                 <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                    <Card size="small" title="แจ้งผู้เช่าทาง Telegram">
+                    <Card size="small" title="แจ้งผู้เช่า"
+                        extra={<Text type="secondary" style={{ fontSize: 12 }}>มีผลทุกช่องทางที่เปิดใช้ (LINE / Telegram)</Text>}>
                         <SwitchRow checked={form.billIssued} onChange={set('billIssued')}
                             title="แจ้งบิลใหม่" desc="ส่งทันทีเมื่อออกบิล หรือส่งบิลฉบับแก้ไข พร้อมยอดและวันครบกำหนด" />
                         <SwitchRow checked={form.paymentResult} onChange={set('paymentResult')}
@@ -118,6 +120,8 @@ function SettingsTab({ apartmentId }) {
                             title="แจ้งเมื่อบิลเปลี่ยน" desc="ดึงบิลกลับเพื่อแก้ไข ยกเลิกบิล หรือแก้/ยกเว้นค่าปรับ" />
                         <SwitchRow checked={form.repairUpdates} onChange={set('repairUpdates')}
                             title="แจ้งความคืบหน้าแจ้งซ่อม" desc="รับเรื่อง นัดวันซ่อม ซ่อมเสร็จ ค่าซ่อม และข้อความจากเจ้าของหอ" />
+                        <SwitchRow checked={form.announcements} onChange={set('announcements')}
+                            title="แจ้งประกาศ" desc="เมื่อเจ้าของหอออกประกาศใหม่ ส่งให้ผู้เช่าทางช่องทางที่เปิดใช้" />
                     </Card>
 
                     <Card size="small" title="เตือนค่าเช่าอัตโนมัติ">
@@ -316,6 +320,7 @@ export default function NotificationsPage() {
                     items={[
                         { key: 'settings', label: <span><BellOutlined /> ตั้งค่า</span>, children: <SettingsTab apartmentId={currentApartmentId} /> },
                         { key: 'line', label: <span><MessageOutlined /> LINE OA</span>, children: tab === 'line' ? <LineChannelTab apartmentId={currentApartmentId} /> : null },
+                        { key: 'bot', label: <span><RobotOutlined /> บอท Telegram</span>, children: tab === 'bot' ? <BotTelegram apartmentId={currentApartmentId} showHeader={false} /> : null },
                         { key: 'logs', label: <span><HistoryOutlined /> ประวัติการส่ง</span>, children: tab === 'logs' ? <LogsTab apartmentId={currentApartmentId} /> : null },
                     ]}
                 />

@@ -162,8 +162,11 @@ const css = `
 .mu-table .ant-table-tbody > tr:hover > td { background: #FAFBFD !important; }
 
 @media (max-width: 768px) {
-    .mu-stats { grid-template-columns: 1fr; }
+    .mu-stats { grid-template-columns: repeat(2, 1fr); }
     .mu-section { padding: 16px; border-radius: 16px; }
+}
+@media (max-width: 420px) {
+    .mu-stats { grid-template-columns: 1fr; }
 }
 `
 
@@ -354,6 +357,7 @@ const ManageUserForm = () => {
             dataIndex: 'username',
             key: 'username',
             width: 230,
+            mobile: 'title',
             render: (text) => (
                 <div className="mu-user-cell">
                     <span className="mu-avatar" aria-hidden="true">
@@ -414,6 +418,7 @@ const ManageUserForm = () => {
             dataIndex: 'createdAt',
             key: 'createdAt',
             width: 175,
+            mobile: false,
             render: (text) =>
                 text ? (
                     <Text type="secondary" style={{ fontSize: 13 }}>

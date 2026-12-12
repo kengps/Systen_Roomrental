@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
     ownerAutoConfirmed: true,  // แจ้งเจ้าของหอเมื่อระบบยืนยันสลิปให้อัตโนมัติ
     ownerRepair: true,         // แจ้งเจ้าของหอเมื่อมีแจ้งซ่อมใหม่ / ผู้เช่าตอบ
     repairUpdates: true,       // แจ้งผู้เช่าเมื่อเรื่องแจ้งซ่อมคืบหน้า / เจ้าของหอตอบ
+    announcements: true,       // แจ้งประกาศ (ทุกช่องทางที่เปิดใช้)
     channels: { line: true, telegram: true }, // ช่องทางที่หอเปิดใช้ (อย่างน้อย 1 ช่องทาง)
 }
 
@@ -60,6 +61,7 @@ function normalizeSettings(s = {}) {
         ownerAutoConfirmed: bool('ownerAutoConfirmed'),
         ownerRepair: bool('ownerRepair'),
         repairUpdates: bool('repairUpdates'),
+        announcements: bool('announcements'),
         channels,
     }
 }

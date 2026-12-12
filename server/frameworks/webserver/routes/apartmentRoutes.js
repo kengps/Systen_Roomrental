@@ -19,7 +19,7 @@ const {
 const {saveSlip, checkSlip, fullkey, getNotifications} = require('../../../adapters/controllers/slipuploadController')
 const {checkBotUpdate, addSocialAccount, sendMessage} = require('../../../adapters/controllers/checkBotUpdate')
 const {
-    tenantTelegramLink, myTelegramLink, unlinkTenantTelegram, resetTenantTelegram, staffTelegramLink, unlinkStaffTelegram,
+    tenantTelegramLink, myTelegramLink, myUnlinkTelegram, myResetTelegram, unlinkTenantTelegram, resetTenantTelegram, staffTelegramLink, unlinkStaffTelegram,
     getNotifySettings, updateNotifySettings, listNotifyLogs,
 } = require('../../../adapters/controllers/telegramLinkController')
 const {
@@ -130,6 +130,8 @@ appApartment.get('/tenants/:tenantId/telegram-link', auth, adminCheck, scope, ow
 appApartment.delete('/tenants/:tenantId/telegram-link', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), unlinkTenantTelegram);
 appApartment.post('/tenants/:tenantId/telegram-link/reset', auth, adminCheck, scope, ownsDoc('Tenant', 'tenantId', {ownerField: 'owner'}), resetTenantTelegram);
 appApartment.get('/my-telegram-link', auth, myTelegramLink);
+appApartment.delete('/my-telegram-link', auth, myUnlinkTelegram);
+appApartment.post('/my-telegram-link/reset', auth, myResetTelegram);
 
 // เจ้าของหอ/staff ผูก Telegram ของตัวเอง + ตั้งค่า/ประวัติการแจ้งเตือน (ต้องส่ง apartmentId เสมอ)
 appApartment.get('/telegram-staff-link', auth, adminCheck, scope, staffTelegramLink);

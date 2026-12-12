@@ -30,3 +30,11 @@ export const getTenantTelegramLink = async (tenantId, refresh = false) =>
 /** ผู้เช่า: ลิงก์/QR ของตัวเอง */
 export const getMyTelegramLink = async (refresh = false) =>
     unwrap(await axios.get(`${API}/my-telegram-link${refresh ? '?refresh=1' : ''}`, opts()).catch(pass));
+
+/** ผู้เช่า: ยกเลิกการเชื่อมช่องทางของตัวเอง (channel = 'telegram' | 'line') */
+export const unlinkMyTelegram = async (channel = 'telegram') =>
+    unwrap(await axios.delete(`${API}/my-telegram-link`, { ...opts(), params: { channel } }).catch(pass));
+
+/** ผู้เช่า: สร้างรหัสใหม่ของตัวเอง (ลิงก์/QR เดิมใช้ไม่ได้) */
+export const resetMyTelegram = async () =>
+    unwrap(await axios.post(`${API}/my-telegram-link/reset`, {}, opts()).catch(pass));

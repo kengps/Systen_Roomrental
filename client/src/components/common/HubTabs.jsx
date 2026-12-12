@@ -1,5 +1,5 @@
 import { Segmented } from 'antd';
-import { AppstoreOutlined, HistoryOutlined, FormOutlined, FileTextOutlined, BankOutlined, CreditCardOutlined, ThunderboltOutlined, AppstoreAddOutlined, BellOutlined, RobotOutlined, FileSearchOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, HistoryOutlined, FormOutlined, FileTextOutlined, BankOutlined, CreditCardOutlined, ThunderboltOutlined, AppstoreAddOutlined, BellOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { startTransition, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -28,7 +28,6 @@ export const HUBS = {
     ],
     notify: [
         { key: 'notifications', label: 'ตั้งค่าแจ้งเตือน', icon: <BellOutlined /> },
-        { key: 'botTelegram', label: 'บอท Telegram', icon: <RobotOutlined /> },
         { key: 'log', label: 'บันทึก Telegram', icon: <FileSearchOutlined /> },
     ],
 };

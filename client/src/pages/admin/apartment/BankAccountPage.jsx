@@ -136,7 +136,7 @@ const css = `
 .bk-search { width: 280px; max-width: 100%; }
 
 /* Bank Cards List */
-.bk-list { display: flex; flex-direction: column; gap: 12px; }
+.bk-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .bk-row {
     position: relative;
     display: flex; align-items: center; gap: 16px;
@@ -167,8 +167,9 @@ const css = `
     letter-spacing: 0.4px; font-variant-numeric: tabular-nums;
     background: ${C.primarySoft}; padding: 2px 10px; border-radius: 8px;
     border: 1px solid ${C.primarySoftLine};
+    white-space: nowrap;
 }
-.bk-acc-name { font-size: 14px; color: ${C.muted}; font-weight: 500; }
+.bk-acc-name { font-size: 14px; color: ${C.muted}; font-weight: 500; word-break: break-word; }
 
 /* Action Buttons */
 .bk-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -224,13 +225,16 @@ const css = `
     .bk-banner h1 { font-size: 20px; }
     .bk-banner .bk-primary-btn { width: 100%; }
     .bk-section { padding: 16px; border-radius: 16px; }
+    .bk-list { grid-template-columns: 1fr; }
     .bk-row { flex-wrap: wrap; padding: 14px; gap: 12px; }
     .bk-actions { width: 100%; justify-content: flex-end; border-top: 1px solid ${C.line}; padding-top: 10px; }
     .bk-search { width: 100%; }
 }
 @media (max-width: 520px) {
-    .bk-stats-grid { grid-template-columns: 1fr; }
     .bk-hide-xs { display: none; }
+}
+@media (max-width: 420px) {
+    .bk-stats-grid { grid-template-columns: 1fr; }
 }
 `;
 

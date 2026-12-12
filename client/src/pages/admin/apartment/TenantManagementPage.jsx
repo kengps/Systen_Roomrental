@@ -194,6 +194,8 @@ const css = `
 }
 .tm-detail-short { display: none; }
 
+.tm-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
 .tm-seg { font-family: ${FONT}; }
 .tm-seg .ant-segmented-item-label { min-height: 34px; line-height: 34px; font-weight: 600; }
 
@@ -211,7 +213,7 @@ const css = `
 
 @media (max-width: 768px) {
     .tm-root { padding: 14px 12px 40px; }
-    .tm-stats { grid-template-columns: 1fr; }
+    .tm-stats { grid-template-columns: repeat(2, 1fr); }
     .tm-banner { padding: 20px; border-radius: 16px; }
     .tm-banner h1 { font-size: 20px; }
     .tm-banner .tm-btn { width: 100%; }
@@ -222,10 +224,14 @@ const css = `
     .tm-toolbar .ant-segmented-group { display: flex; }
     .tm-toolbar .ant-segmented-item { flex: 1; text-align: center; }
     .tm-search { max-width: 100%; width: 100%; }
-    .tm-row { padding: 12px; gap: 10px; }
+    .tm-row { padding: 12px; gap: 10px; flex-wrap: wrap; }
+    .tm-actions { width: 100%; justify-content: flex-end; border-top: 1px solid ${C.line}; padding-top: 10px; margin-top: 2px; }
     .tm-detail-full { display: none; }
     .tm-detail-short { display: inline; }
     .tm-pagination { justify-content: center; }
+}
+@media (max-width: 420px) {
+    .tm-stats { grid-template-columns: 1fr; }
 }
 `;
 
@@ -597,24 +603,26 @@ const TenantManagementPage = () => {
                                                         )}
                                                     </div>
                                                 </div>
-                                                <Button
-                                                    type="text"
-                                                    icon={<HistoryOutlined />}
-                                                    onClick={() => openRoomHistory(item.room?._id)}
-                                                    disabled={!item.room?._id}
-                                                    title={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
-                                                    aria-label={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
-                                                />
-                                                <Button
-                                                    className="tm-detail"
-                                                    icon={<RightOutlined />}
-                                                    iconPosition="end"
-                                                    onClick={() => handleViewDetails(item)}
-                                                    aria-label={`ดูรายละเอียด ${fullName}`}
-                                                >
-                                                    <span className="tm-detail-full">ดูรายละเอียด</span>
-                                                    <span className="tm-detail-short">ดู</span>
-                                                </Button>
+                                                <div className="tm-actions">
+                                                    <Button
+                                                        type="text"
+                                                        icon={<HistoryOutlined />}
+                                                        onClick={() => openRoomHistory(item.room?._id)}
+                                                        disabled={!item.room?._id}
+                                                        title={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
+                                                        aria-label={`ประวัติห้อง ${item.room?.roomNumber ?? ""}`}
+                                                    />
+                                                    <Button
+                                                        className="tm-detail"
+                                                        icon={<RightOutlined />}
+                                                        iconPosition="end"
+                                                        onClick={() => handleViewDetails(item)}
+                                                        aria-label={`ดูรายละเอียด ${fullName}`}
+                                                    >
+                                                        <span className="tm-detail-full">ดูรายละเอียด</span>
+                                                        <span className="tm-detail-short">ดู</span>
+                                                    </Button>
+                                                </div>
                                             </div>
                                         );
                                     })}

@@ -98,6 +98,7 @@ const ApartmentSchema = new Schema(
             ownerAutoConfirmed: Boolean,
             ownerRepair: Boolean,
             repairUpdates: Boolean,
+            announcements: Boolean,
             channels: {
                 line: { type: Boolean, default: true },
                 telegram: { type: Boolean, default: true },

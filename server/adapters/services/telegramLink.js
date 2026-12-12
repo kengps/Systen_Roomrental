@@ -325,7 +325,22 @@ async function resetTenantCode(tenantId) {
     return signature
 }
 
+/** ผู้เช่า: ยกเลิกการเชื่อมช่องทางของตัวเอง (ใช้ accountId จากล็อกอิน) */
+async function unlinkByAccountId(accountId, channel = 'all') {
+    const tenant = await Tenant.findOne({ accountId }).select('_id').lean()
+    if (!tenant) return 0
+    return unlinkTenant(tenant._id, channel)
+}
+
+/** ผู้เช่า: สร้างรหัสใหม่ของตัวเอง (ลิงก์/QR เดิมใช้ไม่ได้) */
+async function resetCodeByAccountId(accountId) {
+    const tenant = await Tenant.findOne({ accountId }).select('_id').lean()
+    if (!tenant) throw new Error('ไม่พบข้อมูลผู้เช่า')
+    return resetTenantCode(tenant._id)
+}
+
 module.exports = {
     startTelegramPoller, syncBot, syncApartment, getBotUsername, linkInfoByTenantId, linkInfoByAccountId,
-    staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode, verifyStaffPayload, staffPayload,
+    staffLinkInfo, unlinkStaff, unlinkTenant, resetTenantCode, unlinkByAccountId, resetCodeByAccountId,
+    verifyStaffPayload, staffPayload,
 }

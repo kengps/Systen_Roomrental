@@ -140,10 +140,9 @@ export default function TelegramLinkContent({
         mutationFn: () => fetcher(true),
         onSuccess: (d) => {
             qc.setQueryData(queryKey, d);
-            message.success(
-                "ตรวจสอบสถานะสำเร็จ"
-            );
+            message.success("ตรวจสอบสถานะสำเร็จ");
         },
+        onError: (e) => message.error(e.message || 'ตรวจสอบสถานะไม่สำเร็จ'),
     });
 
     const action = useMutation({
