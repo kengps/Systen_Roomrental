@@ -241,6 +241,8 @@ const updateTenancy = handleRequestError(async (c) => {
     if (data && tenancyStatus === 'moved' && before?.tenancyStatus !== 'moved') {
         await require('../services/contracts').endForTenant(data._id, {at: moveOutDate, by: c.get('user')?.id});
     }
+    // LINE: ย้ายออก → เห็นเมนูคนทั่วไป / กลับมาเช่า → เมนูผู้เช่า (ไม่รอ)
+    if (data && before?.tenancyStatus !== tenancyStatus) require('../../line').onTenantStatusChanged(data._id);
     if (data?.room && before?.tenancyStatus !== tenancyStatus) {
         await logRoomEvent({
             room: data.room, apartmentId: data.apartmentId,

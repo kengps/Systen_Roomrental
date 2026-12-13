@@ -127,6 +127,7 @@ async function linkTenant(channel, userId, signature) {
         { $set: { socialId: userId, socialDisplayName: profile?.displayName || null, active: true, role: 'tenant' } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
     )
+    require('../../line').onLineLinked(channel.apartmentId, userId, 'tenant') // เมนูผู้เช่า
     const name = [tenant.firstName, tenant.lastName].filter(Boolean).join(' ')
     return `✅ เชื่อมต่อสำเร็จ\nคุณ ${name}${tenant.room?.roomNumber ? ` ห้อง ${tenant.room.roomNumber}` : ''}\nต่อไปจะได้รับแจ้งเตือนค่าเช่าทางแชทนี้`
 }
@@ -142,6 +143,7 @@ async function linkStaff(channel, userId, payload) {
         { $set: { socialId: userId, socialDisplayName: profile?.displayName || null, active: true } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
     )
+    require('../../line').onLineLinked(channel.apartmentId, userId, 'staff') // เมนูเจ้าของหอ/พนักงาน
     return `✅ เชื่อมต่อสำเร็จ\nบัญชี ${v.username} จะได้รับแจ้งเตือนของหอทางแชทนี้ (เช่น มีสลิปรอตรวจ แจ้งซ่อมใหม่)`
 }
 

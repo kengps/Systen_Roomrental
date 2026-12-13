@@ -4,6 +4,7 @@ const host = require('../host');
 const LiffConfig = require('../models/LiffConfig');
 const { verifyIdToken } = require('../services/lineApi');
 const { LIFF_SDK } = require('../config');
+const menus = require('../services/menus');
 
 const aptOk = (id) => id && mongoose.isValidObjectId(id);
 
@@ -18,8 +19,9 @@ exports.config = async (c) => {
         sdk: LIFF_SDK,
         oaName: ch?.displayName || null,
         addFriendUrl: ch?.basicId ? `https://line.me/R/ti/p/${encodeURIComponent(ch.basicId)}` : null,
-        pages: Object.fromEntries(Object.entries(host.PAGES).map(([k, v]) => [k, v.path])),
-        adminPages: Object.fromEntries(Object.entries(host.PAGES).map(([k, v]) => [k, v.adminPath])),
+        // ?to=<key> → หน้าที่จะเปิด (ผู้เช่า / เจ้าของหอ-พนักงาน)
+        pages: Object.fromEntries([...Object.entries(host.PAGES), ...Object.entries(host.GUEST_PAGES)].map(([k, v]) => [k, v.path])),
+        adminPages: Object.fromEntries([...Object.entries(host.PAGES), ...Object.entries(host.ADMIN_PAGES), ...Object.entries(host.GUEST_PAGES)].map(([k, v]) => [k, v.adminPath])),
     });
 };
 
@@ -41,6 +43,8 @@ exports.login = async (c) => {
     if (!profile) return host.respond(c, 200, 'not linked', { linked: false, lineName: v.name, picture: v.picture });
     if (!profile.enabled) return host.respond(c, 403, 'บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลหอพัก');
     const session = await host.issueSession(c, profile);
+    // ให้เห็นเมนูของกลุ่มตัวเอง (เผื่อผูกไว้ก่อนมีเมนูแยกกลุ่ม)
+    menus.assign(apartmentId, v.sub, host.audienceOf(profile)).catch(() => {});
     return host.respond(c, 200, 'ok', { linked: true, lineName: v.name, ...session });
 };
 
@@ -52,5 +56,6 @@ exports.link = async (c) => {
     if (!v.ok) return host.respond(c, v.status, v.error);
     const r = await host.linkProfile(apartmentId, v.sub, c.get('user')?.id, v.name);
     if (!r.ok) return host.respond(c, 400, r.error);
+    menus.assign(apartmentId, v.sub, r.audience).catch(() => {});
     return host.respond(c, 200, 'เชื่อมบัญชี LINE แล้ว', { linked: true });
 };

@@ -17,7 +17,12 @@ const pageUriFor = (cfg, apartmentId) => (page) => (cfg?.liffId
     ? `https://liff.line.me/${cfg.liffId}?to=${encodeURIComponent(page)}`
     : `${liffEndpoint(apartmentId)}?to=${encodeURIComponent(page)}`);
 
-const pagesList = () => Object.entries(host.PAGES).map(([key, v]) => ({ key, label: v.label }));
+const pagesList = (audience) => Object.entries(host.pagesFor(audience)).map(([key, v]) => ({ key, label: v.label }));
+const audienceOf = (c, body) => {
+    const a = body?.audience || c.req.query('audience');
+    return RichMenuDesign.AUDIENCES.includes(a) ? a : 'guest';
+};
+const menus = require('../services/menus');
 
 async function settingsView(c, apartmentId) {
     const [cfg, ch] = await Promise.all([LiffConfig.findOne({ apartmentId }).lean(), host.channelOf(apartmentId)]);
@@ -108,27 +113,39 @@ exports.media = async (c) => {
     return c.body(f.body, 200, { 'Content-Type': f.contentType, 'Cache-Control': 'public, max-age=86400' });
 };
 
-// GET /line/richmenu?apartmentId=
+// GET /line/richmenu?apartmentId=&audience=guest|tenant|staff
 exports.getRichMenu = async (c) => {
     const apartmentId = aptOf(c);
     if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
-    const doc = await RichMenuDesign.findOne({ apartmentId }).lean();
+    const audience = audienceOf(c);
+    await RichMenuDesign.ready();
+    const [doc, all, linked] = await Promise.all([
+        RichMenuDesign.findOne({ apartmentId, audience }).lean(),
+        RichMenuDesign.find({ apartmentId }).select('audience published.at').lean(),
+        audience === 'guest' ? Promise.resolve(null) : host.lineUsersOf(apartmentId, audience).then((u) => u.length).catch(() => null),
+    ]);
     return host.respond(c, 200, 'ok', {
+        audience,
         design: doc?.design || null,
         published: doc?.published?.richMenuId ? { at: doc.published.at, design: doc.published.design } : null,
-        pages: pagesList(),
+        // สถานะเผยแพร่ของทุกกลุ่ม (แสดงบนแท็บ)
+        status: Object.fromEntries(RichMenuDesign.AUDIENCES.map((a) => [a, !!all.find((d) => d.audience === a && d.published?.at)])),
+        linkedUsers: linked,
+        pages: pagesList(audience),
         limits: { sizes: SIZES, maxAreas: MAX_AREAS, maxChatBar: MAX_CHATBAR, maxPerRow: MAX_PER_ROW, maxImageBytes: MAX_IMAGE_BYTES },
     });
 };
 
-// PUT /line/richmenu { apartmentId, design }  → บันทึกร่าง
+// PUT /line/richmenu { apartmentId, audience, design }  → บันทึกร่าง
 exports.saveDraft = async (c) => {
     const body = await c.req.json().catch(() => ({}));
     const apartmentId = aptOf(c, body);
     if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
-    const n = normalizeDesign(body.design, host.PAGES);
+    const audience = audienceOf(c, body);
+    const n = normalizeDesign(body.design, host.pagesFor(audience));
     if (!n.ok) return host.respond(c, 400, n.error);
-    await RichMenuDesign.findOneAndUpdate({ apartmentId }, { $set: { design: n.design, updatedBy: me(c) } }, { upsert: true, setDefaultsOnInsert: true });
+    await RichMenuDesign.ready();
+    await RichMenuDesign.findOneAndUpdate({ apartmentId, audience }, { $set: { design: n.design, updatedBy: me(c) } }, { upsert: true, setDefaultsOnInsert: true });
     return host.respond(c, 200, 'บันทึกร่างแล้ว', { design: n.design });
 };
 
@@ -138,18 +155,19 @@ const sniff = (buf) => {
     return null;
 };
 
-// POST /line/richmenu/publish?apartmentId=  (multipart: image, design=JSON)
-//  สร้างเมนูบน LINE → อัปโหลดรูป → ตั้งเป็นเมนูหลัก → ลบเมนูเก่า
+// POST /line/richmenu/publish?apartmentId=&audience=  (multipart: image, design=JSON)
+//  สร้างเมนูบน LINE → อัปโหลดรูป → guest: ตั้งเป็นเมนูหลัก / tenant,staff: ผูกให้ทุกคนในกลุ่ม → ลบเมนูเก่าของกลุ่ม
 exports.publish = async (c) => {
     const apartmentId = aptOf(c);
     if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
+    const audience = audienceOf(c);
     const ch = await host.channelOf(apartmentId);
     if (!ch) return host.respond(c, 400, 'ยังไม่ได้เชื่อม LINE OA ของหอ (ตั้งค่าที่เมนู แจ้งเตือน)');
 
     const form = await c.req.parseBody().catch(() => ({}));
     let designIn = null;
     try { designIn = JSON.parse(String(form.design || '')); } catch { /* ignore */ }
-    const n = normalizeDesign(designIn, host.PAGES);
+    const n = normalizeDesign(designIn, host.pagesFor(audience));
     if (!n.ok) return host.respond(c, 400, n.error);
     const file = form.image;
     if (!file || typeof file === 'string') return host.respond(c, 400, 'ไม่มีรูปเมนู');
@@ -159,7 +177,7 @@ exports.publish = async (c) => {
     if (buf.length > MAX_IMAGE_BYTES) return host.respond(c, 400, 'รูปเมนูใหญ่เกิน 1 MB');
 
     const cfg = await LiffConfig.findOne({ apartmentId }).lean();
-    const obj = toLineRichMenu(n.design, { name: `apt-${apartmentId}-${Date.now()}`, pageUri: pageUriFor(cfg, apartmentId) });
+    const obj = toLineRichMenu(n.design, { name: `apt-${apartmentId}-${audience}-${Date.now()}`, pageUri: pageUriFor(cfg, apartmentId) });
     const token = ch.accessToken;
 
     const val = await richMenu.validate(token, obj);
@@ -169,29 +187,38 @@ exports.publish = async (c) => {
     const id = created.data.richMenuId;
     const up = await richMenu.uploadImage(token, id, buf, type);
     if (!up.ok) { await richMenu.remove(token, id); return host.respond(c, 502, `อัปโหลดรูปไม่สำเร็จ: ${errText(up)}`); }
-    const def = await richMenu.setDefault(token, id);
-    if (!def.ok) { await richMenu.remove(token, id); return host.respond(c, 502, `ตั้งเป็นเมนูหลักไม่สำเร็จ: ${errText(def)}`); }
+    if (audience === 'guest') {
+        const def = await richMenu.setDefault(token, id);
+        if (!def.ok) { await richMenu.remove(token, id); return host.respond(c, 502, `ตั้งเป็นเมนูหลักไม่สำเร็จ: ${errText(def)}`); }
+    }
 
-    const prev = await RichMenuDesign.findOne({ apartmentId }).select('published').lean();
-    if (prev?.published?.richMenuId && prev.published.richMenuId !== id) await richMenu.remove(token, prev.published.richMenuId);
+    await RichMenuDesign.ready();
+    const prev = await RichMenuDesign.findOne({ apartmentId, audience }).select('published').lean();
     await RichMenuDesign.findOneAndUpdate(
-        { apartmentId },
+        { apartmentId, audience },
         { $set: { design: n.design, published: { richMenuId: id, at: new Date(), design: n.design }, updatedBy: me(c) } },
         { upsert: true, setDefaultsOnInsert: true },
     );
-    return host.respond(c, 200, 'เผยแพร่เมนูขึ้น LINE แล้ว', { at: new Date(), usesLiff: !!cfg?.liffId });
+    // ผูกเมนูใหม่ให้ทุกคนในกลุ่มก่อน แล้วค่อยลบเมนูเก่า (ไม่ให้มีช่วงที่ไม่มีเมนู)
+    const applied = await menus.syncAudience(apartmentId, audience, token);
+    if (prev?.published?.richMenuId && prev.published.richMenuId !== id) await richMenu.remove(token, prev.published.richMenuId);
+    return host.respond(c, 200, 'เผยแพร่เมนูขึ้น LINE แล้ว', { at: new Date(), usesLiff: !!cfg?.liffId, applied });
 };
 
-// DELETE /line/richmenu/publish?apartmentId=  → เอาเมนูออกจาก LINE (ร่างยังอยู่)
+// DELETE /line/richmenu/publish?apartmentId=&audience=  → เอาเมนูของกลุ่มออกจาก LINE (ร่างยังอยู่)
+//  guest: ไม่มีเมนูหลัก · tenant/staff: กลับไปเห็นเมนูคนทั่วไป
 exports.unpublish = async (c) => {
     const apartmentId = aptOf(c);
     if (!apartmentId) return host.respond(c, 400, 'apartmentId is required');
+    const audience = audienceOf(c);
+    await RichMenuDesign.ready();
     const ch = await host.channelOf(apartmentId);
-    const doc = await RichMenuDesign.findOne({ apartmentId }).select('published').lean();
+    const doc = await RichMenuDesign.findOne({ apartmentId, audience }).select('published').lean();
+    await RichMenuDesign.updateOne({ apartmentId, audience }, { $unset: { published: 1 } });
     if (ch && doc?.published?.richMenuId) {
-        await richMenu.clearDefault(ch.accessToken);
+        if (audience === 'guest') await richMenu.clearDefault(ch.accessToken);
+        else await menus.syncAudience(apartmentId, audience, ch.accessToken); // ไม่มีเมนูกลุ่มแล้ว → ถอดออก
         await richMenu.remove(ch.accessToken, doc.published.richMenuId);
     }
-    await RichMenuDesign.updateOne({ apartmentId }, { $unset: { published: 1 } });
     return host.respond(c, 200, 'เอาเมนูออกจาก LINE แล้ว', null);
 };

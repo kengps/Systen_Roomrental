@@ -15,15 +15,16 @@ export const liffLink = async (apartmentId, idToken, token) =>
 // --- ตั้งค่า (เจ้าของหอ) ---
 export const getLineSettings = async (apartmentId) => data(await api.get('/line/settings', { params: { apartmentId } }));
 export const saveLineSettings = async (body) => data(await api.put('/line/settings', body));
-export const getRichMenu = async (apartmentId) => data(await api.get('/line/richmenu', { params: { apartmentId } }));
-export const saveRichMenuDraft = async (apartmentId, design) => data(await api.put('/line/richmenu', { apartmentId, design }));
-export const publishRichMenu = async (apartmentId, design, blob) => {
+// audience: 'tenant' (ผู้เช่า) | 'staff' (เจ้าของหอ/พนักงาน) | 'guest' (คนทั่วไป)
+export const getRichMenu = async (apartmentId, audience) => data(await api.get('/line/richmenu', { params: { apartmentId, audience } }));
+export const saveRichMenuDraft = async (apartmentId, design, audience) => data(await api.put('/line/richmenu', { apartmentId, design, audience }));
+export const publishRichMenu = async (apartmentId, design, blob, audience) => {
     const fd = new FormData();
     fd.append('design', JSON.stringify(design));
     fd.append('image', blob, blob.type === 'image/jpeg' ? 'menu.jpg' : 'menu.png');
-    return data(await api.post('/line/richmenu/publish', fd, { params: { apartmentId } }));
+    return data(await api.post('/line/richmenu/publish', fd, { params: { apartmentId, audience } }));
 };
-export const unpublishRichMenu = async (apartmentId) => data(await api.delete('/line/richmenu/publish', { params: { apartmentId } }));
+export const unpublishRichMenu = async (apartmentId, audience) => data(await api.delete('/line/richmenu/publish', { params: { apartmentId, audience } }));
 
 // อัปโหลดรูป (ใช้ /upload เดิมของระบบ) → { key }
 // ย่อรูปก่อนส่ง (ด้านยาวไม่เกิน maxSide) ให้รูปเมนูรวมไม่เกิน 1 MB ได้ง่าย

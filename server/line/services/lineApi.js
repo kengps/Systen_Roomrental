@@ -72,6 +72,11 @@ const richMenu = {
     create: (token, obj) => call(API, token, 'POST', '/v2/bot/richmenu', obj),
     uploadImage: (token, id, buf, type) => call(API_DATA, token, 'POST', `/v2/bot/richmenu/${encodeURIComponent(id)}/content`, buf, { 'Content-Type': type }),
     setDefault: (token, id) => call(API, token, 'POST', `/v2/bot/user/all/richmenu/${encodeURIComponent(id)}`),
+    linkUser: (token, userId, id) => call(API, token, 'POST', `/v2/bot/user/${encodeURIComponent(userId)}/richmenu/${encodeURIComponent(id)}`),
+    unlinkUser: (token, userId) => call(API, token, 'DELETE', `/v2/bot/user/${encodeURIComponent(userId)}/richmenu`),
+    // ทีละไม่เกิน 500 คน
+    bulkLink: (token, id, userIds) => call(API, token, 'POST', '/v2/bot/richmenu/bulk/link', { richMenuId: id, userIds }),
+    bulkUnlink: (token, userIds) => call(API, token, 'POST', '/v2/bot/richmenu/bulk/unlink', { userIds }),
     clearDefault: (token) => call(API, token, 'DELETE', '/v2/bot/user/all/richmenu'),
     remove: (token, id) => call(API, token, 'DELETE', `/v2/bot/richmenu/${encodeURIComponent(id)}`),
 };

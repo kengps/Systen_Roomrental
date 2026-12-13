@@ -10,8 +10,8 @@ const Tenant = require('../frameworks/database/mongoDB/models/tenant');
 const Profile = require('../frameworks/database/mongoDB/models/profile');
 const { primaryFront } = require('../utils/frontOrigins');
 
-// หน้าในระบบที่ปุ่ม Rich Menu เปิดได้
-//  path = หน้าของผู้เช่า · adminPath = หน้าที่ตรงกันของเจ้าของหอ/พนักงาน (เปิดเมนูเดียวกันใน LINE)
+// หน้าในระบบที่ปุ่ม Rich Menu เปิดได้ (แยกตามกลุ่มของเมนู)
+//  path = หน้าของผู้เช่า · adminPath = หน้าที่ตรงกันของเจ้าของหอ/พนักงาน (เผื่อกดเมนูผู้เช่า)
 const PAGES = {
     bills: { label: 'บิล / ชำระค่าเช่า', path: '/member/listbills/bills', adminPath: '/apartment/payment' },
     history: { label: 'ประวัติการชำระ', path: '/member/listbills/history', adminPath: '/apartment/payment' },
@@ -19,6 +19,23 @@ const PAGES = {
     announcements: { label: 'ประกาศ', path: '/member/announcements', adminPath: '/apartment/announcements' },
     info: { label: 'ข้อมูลหอพัก', path: '/member/homepage', adminPath: '/admin/dashboard' },
 };
+
+// เมนูเจ้าของหอ/พนักงาน
+const ADMIN_PAGES = {
+    payments: { label: 'ตรวจการชำระเงิน', adminPath: '/apartment/payment' },
+    billing: { label: 'ออกบิล', adminPath: '/apartment/billing' },
+    meter: { label: 'จดมิเตอร์', adminPath: '/setting/unitMeter' },
+    repairs: { label: 'แจ้งซ่อม', adminPath: '/apartment/repairs' },
+    announcements: { label: 'ประกาศ', adminPath: '/apartment/announcements' },
+    tenants: { label: 'ผู้เช่า', adminPath: '/admin/dashboard/tenantManagement' },
+    rooms: { label: 'ห้องพัก', adminPath: '/admin/dashboard/listroom' },
+    dashboard: { label: 'ภาพรวม', adminPath: '/admin/dashboard' },
+};
+// เมนูคนทั่วไป: ยังไม่ได้ผูกบัญชี → ปุ่มพาไปเข้าสู่ระบบ/เชื่อมบัญชี (แล้วไปหน้าแรกตามบทบาท)
+const GUEST_PAGES = {
+    login: { label: 'เข้าสู่ระบบ / เชื่อมบัญชี', path: '/member/homepage', adminPath: '/admin/dashboard' },
+};
+const pagesFor = (audience) => (audience === 'staff' ? ADMIN_PAGES : audience === 'tenant' ? PAGES : GUEST_PAGES);
 
 const middleware = {
     auth: require('../frameworks/webserver/middleware/auth').auth,
@@ -89,7 +106,7 @@ async function linkProfile(apartmentId, lineUserId, profileId, displayName) {
             { $set: { socialId: lineUserId, socialDisplayName: displayName || null, active: true } },
             { upsert: true, new: true, setDefaultsOnInsert: true },
         );
-        return { ok: true };
+        return { ok: true, audience: 'staff' };
     }
     const tenant = await Tenant.findOne({ accountId: profileId, tenancyStatus: 'renting' })
         .select('_id apartmentId room firstName').populate('room', 'apartmentId roomNumber').lean();
@@ -100,7 +117,7 @@ async function linkProfile(apartmentId, lineUserId, profileId, displayName) {
         { $set: { socialId: lineUserId, socialDisplayName: displayName || null, active: true, role: 'tenant' } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
     );
-    return { ok: true };
+    return { ok: true, audience: 'tenant' };
 }
 
 /** ออก session ของระบบ (เหมือนล็อกอินปกติ) */
@@ -108,8 +125,34 @@ const issueSession = (c, profile) => require('../adapters/controllers/logged').i
 
 const frontUrl = () => primaryFront();
 
+/** LINE userId ของผู้ใช้ที่ผูกแล้วในหอนี้ ตามกลุ่ม (tenant = ผู้เช่าที่ยังเช่าอยู่, staff = เจ้าของหอ/พนักงาน) */
+async function lineUsersOf(apartmentId, audience) {
+    if (audience === 'staff') {
+        const links = await SocialAccount.find({ socialName: 'line', role: 'staff', apartmentId, active: { $ne: false } }).select('socialId').lean();
+        return [...new Set(links.map((l) => l.socialId).filter(Boolean))];
+    }
+    if (audience !== 'tenant') return [];
+    const tenants = await Tenant.find({ tenancyStatus: 'renting', $or: [{ apartmentId }, { apartmentId: null }, { apartmentId: { $exists: false } }] })
+        .select('_id apartmentId room').populate('room', 'apartmentId').lean();
+    const ids = tenants.filter((t) => tenantInApartment(t, apartmentId)).map((t) => t._id);
+    if (!ids.length) return [];
+    const links = await SocialAccount.find({ socialName: 'line', role: { $ne: 'staff' }, tenantId: { $in: ids }, active: { $ne: false } }).select('socialId').lean();
+    return [...new Set(links.map((l) => l.socialId).filter(Boolean))];
+}
+
+/** สถานะ LINE ของผู้เช่าคนหนึ่ง → { apartmentId, renting, userIds } */
+async function tenantLineInfo(tenantId) {
+    const t = await Tenant.findById(tenantId).select('apartmentId room tenancyStatus').populate('room', 'apartmentId').lean();
+    if (!t) return null;
+    const links = await SocialAccount.find({ socialName: 'line', tenantId, active: { $ne: false } }).select('socialId').lean();
+    return { apartmentId: String(t.apartmentId || t.room?.apartmentId || ''), renting: t.tenancyStatus === 'renting', userIds: links.map((l) => l.socialId).filter(Boolean) };
+}
+
+/** กลุ่มเมนูของบัญชีนี้ */
+const audienceOf = (profile) => (roleOf(profile) === 'User' ? 'tenant' : 'staff');
+
 // รูปที่อัปโหลดผ่าน /upload (S3) — ใช้เป็นรูปพื้นหลังปุ่ม/เมนู
 const UPLOAD_KEY = /^apartments\/uploads\/[\w.-]+\.(jpe?g|png|webp)$/i;
 const readUpload = (key) => require('../frameworks/services/uploadService').getFile(key);
 
-module.exports = { PAGES, middleware, respond, channelOf, findLinkedProfile, linkProfile, issueSession, frontUrl, UPLOAD_KEY, readUpload };
+module.exports = { PAGES, ADMIN_PAGES, GUEST_PAGES, pagesFor, lineUsersOf, tenantLineInfo, audienceOf, middleware, respond, channelOf, findLinkedProfile, linkProfile, issueSession, frontUrl, UPLOAD_KEY, readUpload };

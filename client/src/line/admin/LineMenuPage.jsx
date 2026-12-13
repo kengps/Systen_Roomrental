@@ -43,35 +43,82 @@ const css = `
 
 const B = (label, icon, action, bg = '#FFFFFF', color = '#0F172A') => ({ label, icon, bg, color, action });
 const page = (p) => ({ type: 'page', page: p });
-const TEMPLATES = {
-    basic: {
-        label: 'พื้นฐาน 6 ปุ่ม',
-        design: {
-            size: 'full', chatBarText: 'เมนูหอพัก', theme: { bg: '#EEF0FF' },
-            rows: [
-                { buttons: [B('ดูบิล / จ่ายเงิน', 'bill', page('bills'), '#4F46E5', '#FFFFFF'), B('ส่งสลิป', 'slip', page('bills')), B('ประวัติการชำระ', 'history', page('history'))] },
-                { buttons: [B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements')), B('ข้อมูลหอพัก', 'home', page('info'))] },
-            ],
+const msg = (text) => ({ type: 'message', text });
+// แบบสำเร็จรูปของแต่ละกลุ่ม
+const TEMPLATES_BY_AUD = {
+    tenant: {
+        basic: {
+            label: 'พื้นฐาน 6 ปุ่ม',
+            design: {
+                size: 'full', chatBarText: 'เมนูหอพัก', theme: { bg: '#EEF0FF' },
+                rows: [
+                    { buttons: [B('ดูบิล / จ่ายเงิน', 'bill', page('bills'), '#4F46E5', '#FFFFFF'), B('ส่งสลิป', 'slip', page('bills')), B('ประวัติการชำระ', 'history', page('history'))] },
+                    { buttons: [B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements')), B('ข้อมูลหอพัก', 'home', page('info'))] },
+                ],
+            },
+        },
+        focusPay: {
+            label: 'เน้นจ่ายบิล (1 + 3)',
+            design: {
+                size: 'full', chatBarText: 'เมนูหอพัก', theme: { bg: '#F4F5F9' },
+                rows: [
+                    { buttons: [B('ดูบิล / จ่ายค่าเช่า', 'card', page('bills'), '#4F46E5', '#FFFFFF')] },
+                    { buttons: [B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements')), B('ติดต่อหอพัก', 'chat', msg('ติดต่อเจ้าของหอ'))] },
+                ],
+            },
+        },
+        half: {
+            label: 'แบบครึ่ง 3 ปุ่ม',
+            design: {
+                size: 'half', chatBarText: 'เมนู', theme: { bg: '#EEF0FF' },
+                rows: [{ buttons: [B('บิล', 'bill', page('bills'), '#4F46E5', '#FFFFFF'), B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements'))] }],
+            },
         },
     },
-    focusPay: {
-        label: 'เน้นจ่ายบิล (1 + 3)',
-        design: {
-            size: 'full', chatBarText: 'เมนูหอพัก', theme: { bg: '#F4F5F9' },
-            rows: [
-                { buttons: [B('ดูบิล / จ่ายค่าเช่า', 'card', page('bills'), '#4F46E5', '#FFFFFF')] },
-                { buttons: [B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements')), B('ติดต่อหอพัก', 'chat', { type: 'message', text: 'ติดต่อเจ้าของหอ' })] },
-            ],
+    staff: {
+        manage: {
+            label: 'งานประจำ 6 ปุ่ม',
+            design: {
+                size: 'full', chatBarText: 'จัดการหอ', theme: { bg: '#0F172A' },
+                rows: [
+                    { buttons: [B('ตรวจการชำระ', 'card', page('payments'), '#4F46E5', '#FFFFFF'), B('ออกบิล', 'bill', page('billing')), B('จดมิเตอร์', 'info', page('meter'))] },
+                    { buttons: [B('แจ้งซ่อม', 'repair', page('repairs')), B('ผู้เช่า', 'chat', page('tenants')), B('ภาพรวม', 'home', page('dashboard'))] },
+                ],
+            },
+        },
+        half: {
+            label: 'แบบครึ่ง 3 ปุ่ม',
+            design: {
+                size: 'half', chatBarText: 'จัดการหอ', theme: { bg: '#0F172A' },
+                rows: [{ buttons: [B('ตรวจการชำระ', 'card', page('payments'), '#4F46E5', '#FFFFFF'), B('แจ้งซ่อม', 'repair', page('repairs')), B('ภาพรวม', 'home', page('dashboard'))] }],
+            },
         },
     },
-    half: {
-        label: 'แบบครึ่ง 3 ปุ่ม',
-        design: {
-            size: 'half', chatBarText: 'เมนู', theme: { bg: '#EEF0FF' },
-            rows: [{ buttons: [B('บิล', 'bill', page('bills'), '#4F46E5', '#FFFFFF'), B('แจ้งซ่อม', 'repair', page('repairs')), B('ประกาศ', 'news', page('announcements'))] }],
+    guest: {
+        welcome: {
+            label: 'ต้อนรับ (1 + 2)',
+            design: {
+                size: 'full', chatBarText: 'เมนู', theme: { bg: '#EEF0FF' },
+                rows: [
+                    { buttons: [B('เข้าสู่ระบบ / เชื่อมบัญชี', 'star', page('login'), '#4F46E5', '#FFFFFF')] },
+                    { buttons: [B('สอบถามห้องว่าง', 'home', msg('สอบถามห้องว่าง')), B('ติดต่อเจ้าของหอ', 'chat', msg('ติดต่อเจ้าของหอ'))] },
+                ],
+            },
+        },
+        half: {
+            label: 'แบบครึ่ง 2 ปุ่ม',
+            design: {
+                size: 'half', chatBarText: 'เมนู', theme: { bg: '#EEF0FF' },
+                rows: [{ buttons: [B('เข้าสู่ระบบ', 'star', page('login'), '#4F46E5', '#FFFFFF'), B('ติดต่อเจ้าของหอ', 'chat', msg('ติดต่อเจ้าของหอ'))] }],
+            },
         },
     },
 };
+const AUDIENCES = [
+    { value: 'tenant', label: 'ผู้เช่า', hint: 'ผู้เช่าที่ผูก LINE แล้วเห็นเมนูนี้' },
+    { value: 'staff', label: 'เจ้าของหอ / พนักงาน', hint: 'เจ้าของหอและพนักงานที่ผูก LINE แล้วเห็นเมนูนี้ — ปุ่มเปิดหน้าฝั่งเจ้าของหอ' },
+    { value: 'guest', label: 'คนทั่วไป', hint: 'ทุกคนที่เพิ่มเพื่อน OA แต่ยังไม่ผูกบัญชี (เป็นเมนูหลักของ OA) — และกลุ่มที่ยังไม่มีเมนูของตัวเอง' },
+];
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 // ปุ่มเลือกรูป → ย่อ + อัปโหลด (/upload) → onDone({ key })
@@ -97,14 +144,15 @@ function ImagePicker({ value, onChange, maxSide, label = 'รูปพื้น�
         </div>
     );
 }
-const newButton = () => B('ปุ่มใหม่', 'star', page('bills'));
+const newButton = (firstPage) => B('ปุ่มใหม่', 'star', firstPage ? page(firstPage) : msg('สวัสดี'));
 
 /* ---------------------------- Rich Menu ---------------------------- */
-function RichMenuEditor({ apartmentId, settings }) {
+function RichMenuEditor({ apartmentId, settings, audience }) {
     const qc = useQueryClient();
+    const TEMPLATES = TEMPLATES_BY_AUD[audience];
     const { data, isLoading } = useQuery({
-        queryKey: ['lineRichMenu', apartmentId],
-        queryFn: () => getRichMenu(apartmentId),
+        queryKey: ['lineRichMenu', apartmentId, audience],
+        queryFn: () => getRichMenu(apartmentId, audience),
         enabled: !!apartmentId,
     });
     const [design, setDesign] = useState(null);
@@ -113,7 +161,7 @@ function RichMenuEditor({ apartmentId, settings }) {
     const canvasRef = useRef(null);
 
     useEffect(() => {
-        if (data && !design) setDesign(clone(data.design || TEMPLATES.basic.design));
+        if (data && !design) setDesign(clone(data.design || Object.values(TEMPLATES)[0].design));
     }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // วาดพรีวิวใหม่ทุกครั้งที่แบบเปลี่ยน (รอฟอนต์ไทย และรูปที่ใช้)
@@ -139,10 +187,11 @@ function RichMenuEditor({ apartmentId, settings }) {
         const row = d.rows[r];
         const others = total - row.buttons.length;
         const n = Math.max(1, Math.min(MAX_PER_ROW, count, MAX_AREAS - others));
-        while (row.buttons.length < n) row.buttons.push(newButton());
+        while (row.buttons.length < n) row.buttons.push(newButton(pages[0]?.key));
         row.buttons.length = n;
     });
-    const addRow = () => set((d) => { d.rows.push({ buttons: [newButton()] }); });
+    const firstPage = pages[0]?.key;
+    const addRow = () => set((d) => { d.rows.push({ buttons: [newButton(firstPage)] }); });
     const removeRow = (r) => set((d) => { d.rows.splice(r, 1); });
     const setSize = (size) => set((d) => { d.size = size; d.rows = d.rows.slice(0, SIZES[size].maxRows); });
     const upd = (r, i, patch) => set((d) => { Object.assign(d.rows[r].buttons[i], patch); });
@@ -160,7 +209,7 @@ function RichMenuEditor({ apartmentId, settings }) {
     const saveDraft = async () => {
         setBusy('draft');
         try {
-            const r = await saveRichMenuDraft(apartmentId, design);
+            const r = await saveRichMenuDraft(apartmentId, design, audience);
             setDesign(r.design);
             message.success('บันทึกร่างแล้ว');
             qc.invalidateQueries({ queryKey: ['lineRichMenu', apartmentId] });
@@ -171,15 +220,16 @@ function RichMenuEditor({ apartmentId, settings }) {
         try {
             const blob = await menuBlob(design);
             if (!blob) throw new Error('สร้างรูปเมนูไม่สำเร็จ');
-            const r = await publishRichMenu(apartmentId, design, blob);
-            message.success(r?.usesLiff ? 'เผยแพร่เมนูขึ้น LINE แล้ว — เปิดแชท OA ในมือถือเพื่อดู' : 'เผยแพร่แล้ว (ยังไม่ได้ตั้งค่า LIFF: ปุ่มจะเปิดหน้าเว็บ ผู้เช่าต้องล็อกอินเอง)');
+            const r = await publishRichMenu(apartmentId, design, blob, audience);
+            const who = audience === 'guest' ? '' : ` · ส่งให้ ${r?.applied || 0} คนที่ผูก LINE แล้ว`;
+            message.success(r?.usesLiff ? `เผยแพร่เมนูขึ้น LINE แล้ว${who}` : `เผยแพร่แล้ว${who} (ยังไม่ได้ตั้งค่า LIFF: ปุ่มจะเปิดหน้าเว็บ ต้องล็อกอินเอง)`);
             qc.invalidateQueries({ queryKey: ['lineRichMenu', apartmentId] });
         } catch (e) { message.error(errMsg(e)); } finally { setBusy(''); }
     };
     const unpublish = async () => {
         setBusy('unpublish');
         try {
-            await unpublishRichMenu(apartmentId);
+            await unpublishRichMenu(apartmentId, audience);
             message.success('เอาเมนูออกจาก LINE แล้ว');
             qc.invalidateQueries({ queryKey: ['lineRichMenu', apartmentId] });
         } catch (e) { message.error(errMsg(e)); } finally { setBusy(''); }
@@ -281,7 +331,7 @@ function RichMenuEditor({ apartmentId, settings }) {
                                             )}
                                         </>)}
                                         <Select value={b.action?.type || 'page'}
-                                            onChange={(t) => upd(r, i, { action: t === 'page' ? { type: 'page', page: 'bills' } : t === 'uri' ? { type: 'uri', uri: '' } : { type: 'message', text: '' } })}
+                                            onChange={(t) => upd(r, i, { action: t === 'page' ? { type: 'page', page: firstPage } : t === 'uri' ? { type: 'uri', uri: '' } : { type: 'message', text: '' } })}
                                             options={[{ value: 'page', label: 'เปิดหน้าในระบบ' }, { value: 'uri', label: 'เปิดลิงก์' }, { value: 'message', label: 'ส่งข้อความเข้าแชท' }]} />
                                         {actionField(b, r, i)}
                                     </div>
@@ -298,7 +348,13 @@ function RichMenuEditor({ apartmentId, settings }) {
 
             <div className="lm-sticky">
                 <div className="lm-card">
-                    <div className="lm-h">ตัวอย่างในแชท LINE</div>
+                    <div className="lm-h">
+                        <span>ตัวอย่างในแชท LINE</span>
+                        <span className="lm-count">
+                            {data?.published ? 'เผยแพร่แล้ว' : 'ยังไม่เผยแพร่'}
+                            {audience !== 'guest' && data?.linkedUsers != null && ` · ผูก LINE แล้ว ${data.linkedUsers} คน`}
+                        </span>
+                    </div>
                     <div className="lm-phone">
                         <canvas ref={canvasRef} onClick={onPreviewClick} aria-label="ตัวอย่าง Rich Menu (กดปุ่มเพื่อแก้ไข)" />
                         <div className="lm-bar">{design.chatBarText || 'เมนู'} ▾</div>
@@ -431,6 +487,7 @@ export default function LineMenuPage() {
         enabled: !!currentApartmentId,
     });
     const tabs = useMemo(() => [{ value: 'menu', label: 'Rich Menu' }, { value: 'liff', label: 'ตั้งค่า LIFF (เข้าระบบผ่าน LINE)' }], []);
+    const [audience, setAudience] = useState('tenant');
 
     return (
         <div className="lm">
@@ -439,8 +496,15 @@ export default function LineMenuPage() {
             {!currentApartmentId ? <Empty description="กรุณาเลือกหอพักก่อน" /> : (
                 <>
                     <div style={{ marginBottom: 16 }}><Segmented value={tab} onChange={setTab} options={tabs} /></div>
+                    {tab === 'menu' && (
+                        <div className="lm-card" style={{ marginBottom: 14 }}>
+                            <div className="lm-h">เมนูสำหรับ</div>
+                            <Segmented block value={audience} onChange={setAudience} options={AUDIENCES.map((a) => ({ value: a.value, label: a.label }))} />
+                            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>{AUDIENCES.find((a) => a.value === audience)?.hint}</Text>
+                        </div>
+                    )}
                     {tab === 'menu'
-                        ? <RichMenuEditor apartmentId={currentApartmentId} settings={settings} />
+                        ? <RichMenuEditor key={audience} audience={audience} apartmentId={currentApartmentId} settings={settings} />
                         : <LiffSettings apartmentId={currentApartmentId} settings={settings} refetch={refetch} />}
                 </>
             )}
